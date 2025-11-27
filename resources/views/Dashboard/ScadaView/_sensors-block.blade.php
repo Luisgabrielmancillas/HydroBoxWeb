@@ -37,20 +37,20 @@
         if ($min === null || $max === null) return 'na';
 
         if ($val < $min || $val > $max) {
-            return 'bad';   // rojo
+            return 'bad';
         }
 
         $span = max($max - $min, 0.00001);
-        $tol  = 0.10 * $span; // 10% del rango
+        $tol  = 0.10 * $span;
 
         if ($val <= $min + $tol || $val >= $max - $tol) {
-            return 'warn';  // naranja
+            return 'warn';
         }
 
-        return 'ok';        // verde
+        return 'ok';
     };
 
-    // Devuelve el estado de un sensor concreto (temp_ambiente, humedad, ph, etc.)
+    // Devuelve el estado de un sensor concreto
     $sensorState = function (string $key) use ($latest, $rangesScada, $judgeScada) {
         if (empty($latest)) {
             return 'na';
@@ -82,10 +82,10 @@
     // Clases Tailwind según el estado
     $pillClass = function (string $state) {
         return match ($state) {
-            'bad'  => 'bg-rose-100 border-rose-400 text-rose-800',      // rojo
-            'warn' => 'bg-amber-100 border-amber-400 text-amber-800',   // naranja
-            'ok'   => 'bg-emerald-100 border-emerald-500 text-emerald-900', // verde
-            default=> 'bg-gray-50 border-gray-300 text-slate-900',      // neutro
+            'bad'  => 'bg-rose-100 border-rose-400 text-rose-800',
+            'warn' => 'bg-amber-100 border-amber-400 text-amber-800',
+            'ok'   => 'bg-emerald-100 border-emerald-500 text-emerald-900',
+            default=> 'bg-gray-50 border-gray-300 text-slate-900',
         };
     };
 @endphp

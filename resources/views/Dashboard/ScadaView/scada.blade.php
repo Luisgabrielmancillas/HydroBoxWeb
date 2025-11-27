@@ -1,265 +1,356 @@
 <x-app-layout title="Scada | HydroBox">
     <x-slot name="header">
-        <div class="flex items-center gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                {{ __('Interfaz Scada') }}
-            </h2>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
+                    HydroBox
+                </p>
+                <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    Interfaz SCADA
+                </h2>
+            </div>
 
-            <span class="pill pill-emerald ml-auto inline-flex items-center">
+            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                 Hortaliza seleccionada:
                 @if(!empty($selectedCrop))
-                    <b class="ml-1">{{ $selectedCrop->nombre }}</b>
+                    <b>{{ $selectedCrop->nombre }}</b>
                 @else
-                    <b class="ml-1">No hay</b>
+                    <b>No hay</b>
                 @endif
             </span>
         </div>
     </x-slot>
 
     @php
-        // 👇 Solo los admins pueden controlar actuadores
         $canControlActuators = auth()->check() && auth()->user()->role === 'admin';
     @endphp
 
-    {{-- Mensaje solo para móviles --}}
-    <div class="block md:hidden px-4 py-8">
-        <p class="text-center text-sm text-slate-500 dark:text-slate-400">
-            La interfaz SCADA solo está disponible en pantallas de escritorio.
-        </p>
-    </div>
-
-    {{-- Interfaz SCADA: solo en desktop --}}
-    <div class="bg-container hidden md:block">
-
-        {{-- Efecto de luz de lámpara --}}
-        <img id="lighting"
-             src="{{ asset('images/Iluminacion1.png') }}"
-             alt="Efecto de luz"
-             class="absolute lighting-image z-5 hidden transition-opacity duration-500">
-
-        {{-- LÁMPARA (id_actuador = 5 -> light) --}}
-        <div id="lampControlGroup"
-             data-actuator-id="5"
-             class="absolute lamp-container left-[63%] -translate-x-1/2 flex flex-col items-center z-10
-                    {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-
-            <button id="lampToggle"
-                    class="cursor-pointer focus:outline-none p-0 border-none bg-transparent transform hover:scale-105 transition duration-300">
-                <img id="lampImage" src="{{ asset('images/lampara.png') }}" alt="Lámpara" class="w-96 h-auto">
-            </button>
-
-            <span id="lampStatus"
-                  class="mt-1 text-sm text-black px-3 py-1 rounded-full
-                         bg-gray-50 border border-2 border-gray-300 transition duration-300
-                         flex items-center space-x-2 whitespace-nowrap">
-                <div id="lampDot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="lampText">Lámpara: Off</span>
-            </span>
-        </div>
-
-        {{-- VENTILADOR (id_actuador = 6 -> fan) --}}
-        <div id="fanToggle"
-             data-actuator-id="6"
-             class="absolute top-[55px] left-[37%] z-20 flex flex-col items-center
-                    {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-            <img id="fanImage" src="{{ asset('images/fan_off.png') }}" alt="Ventilador" class="w-24 h-auto transform hover:scale-105 transition duration-300">
-
-            <span id="fanStatus"
-                  class="text-sm text-black px-3 py-1 rounded-full
-                         bg-gray-50 border border-2 border-gray-300 transition duration-300
-                         flex items-center space-x-2 whitespace-nowrap">
-                <div id="fanDot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="fanText">FAN: Off</span>
-            </span>
-        </div>
-
-        {{-- CÁMARA --}}
-        <div id="cameraToggle" class="absolute top-[200px] left-[80%] z-20 flex flex-col items-center">
-
-            <div id="cameraFrame"
-                 class="camera-frame w-82 h-60 border border-gray-300 rounded-xl overflow-hidden mb-2 bg-black">
-                <img
-                    id="cameraStream"
-                    src="http://10.42.62.18:8000/stream.mjpg"
-                    alt="Cámara HydroBox"
-                    class="w-full h-full object-cover"
-                >
+    {{-- Móvil --}}
+    <div class="block md:hidden min-h-screen bg-slate-50 px-4 py-8 dark:bg-slate-950">
+        <div class="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-100 text-3xl dark:bg-cyan-500/15">
+                🖥️
             </div>
 
-            <span id="cameraStatus"
-                  class="mt-2 text-sm text-black px-3 py-1 rounded-full
-                        bg-gray-50 border border-2 border-gray-300 transition duration-300
-                        flex items-center space-x-2 whitespace-nowrap">
-                <div id="cameraDot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="cameraText">Cámara: Off</span>
-            </span>
-        </div>
-
-        {{-- BLOQUE DE SENSORES --}}
-        <div id="scada-sensors">
-            @include('Dashboard.ScadaView._sensors-block', ['latest' => $latest])
-        </div>
-
-        {{-- BOMBAS DOSIFICADORAS --}}
-        {{-- BD1 = Peristáltica A — FloraMicro = id_actuador 2 (IZQUIERDA) --}}
-        <div id="bd1Toggle"
-             data-actuator-id="2"
-             class="absolute top-[45%] left-[20.7%] z-20 flex flex-col items-center
-                    {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-            <img id="bd1Image" src="{{ asset('images/bomba_dosificadora.png') }}" alt="Bomba D. N1" class="w-10 h-auto transform hover:scale-110 transition duration-300">
-            <span id="bd1Status" class="text-sm text-black px-3 py-1 rounded-full bg-gray-50 border border-2 border-gray-300 transition duration-300 flex items-center space-x-2 whitespace-nowrap">
-                <div id="bd1Dot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="bd1Text">BD1: Off</span>
-            </span>
-        </div>
-
-        {{-- BD2 = Peristáltica B — FloraBloom = id_actuador 3 (CENTRO) --}}
-        <div id="bd2Toggle"
-             data-actuator-id="3"
-             class="absolute top-[37%] left-[25.8%] z-20 flex flex-col items-center
-                    {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-            <img id="bd2Image" src="{{ asset('images/bomba_dosificadora.png') }}" alt="Bomba D. N2" class="w-10 h-auto transform hover:scale-110 transition duration-300">
-            <span id="bd2Status" class="text-sm text-black px-3 py-1 rounded-full bg-gray-50 border border-2 border-gray-300 transition duration-300 flex items-center space-x-2 whitespace-nowrap">
-                <div id="bd2Dot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="bd2Text">BD2: Off</span>
-            </span>
-        </div>
-
-        {{-- BD3 = Peristáltica C — FloraGro = id_actuador 1 (DERECHA) --}}
-        <div id="bd3Toggle"
-             data-actuator-id="1"
-             class="absolute top-[30%] left-[31.6%] z-20 flex flex-col items-center
-                    {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-            <img id="bd3Image" src="{{ asset('images/bomba_dosificadora.png') }}" alt="Bomba D. N3" class="w-10 h-auto transform hover:scale-110 transition duration-300">
-            <span id="bd3Status" class="text-sm text-black px-3 py-1 rounded-full bg-gray-50 border border-2 border-gray-300 transition duration-300 flex items-center space-x-2 whitespace-nowrap">
-                <div id="bd3Dot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="bd3Text">BD3: Off</span>
-            </span>
-        </div>
-
-        {{-- BOMBA DE AGUA = id_actuador 4 --}}
-        <div id="baToggle"
-             data-actuator-id="4"
-             class="absolute top-[83.5%] left-[47.8%] z-20 flex flex-col items-center
-                    {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-            <img id="baImage" src="{{ asset('images/bomba_agua.png') }}" alt="Bomba de Agua" class="w-20 h-auto transform hover:scale-105 transition duration-300">
-
-            <span id="baStatus"
-                  class="text-sm text-black px-3 py-1 rounded-full
-                         bg-gray-50 border border-2 border-gray-300 transition duration-300
-                         flex items-center space-x-2 whitespace-nowrap">
-                <div id="baDot" class="w-2 h-2 rounded-full bg-gray-500 transition duration-300"></div>
-                <span id="baText">BA: Off</span>
-            </span>
-        </div>
-
-        {{-- TERMINOLOGÍA --}}
-        <div class="absolute bottom-8 right-16 z-10 p-4 rounded text-xs">
-            <img id="terminologiaImage" src="{{ asset('images/terminologia.jpeg') }}" alt="Terminología" class="w-96 h-auto border border-black">
-        </div>
-
-    </div>
-
-    {{-- ========================================================
-         MODAL DOSIFICACIÓN PERISTÁLTICAS (Automática / Manual)
-       ======================================================== --}}
-    <div id="doseModalOverlay"
-         class="fixed inset-0 z-40 hidden items-center justify-center bg-black/50">
-        <div
-            class="w-full max-w-xl rounded-3xl shadow-2xl px-6 py-6 relative
-                   bg-white text-slate-900
-                   dark:bg-slate-900 dark:text-slate-50"
-        >
-            <h3 class="text-2xl font-semibold mb-5">
-                Dosificar — <span id="doseDeviceName">Peristáltica</span>
+            <h3 class="text-xl font-black text-slate-900 dark:text-white">
+                Interfaz SCADA disponible en escritorio
             </h3>
 
-            {{-- Tabs Automática / Manual --}}
-            <div
-                class="inline-flex mb-5 rounded-full bg-slate-100 dark:bg-slate-800
-                       p-1 gap-1 w-full max-w-xs"
-            >
-                <button
-                    id="doseTabAuto"
-                    type="button"
-                    class="flex-1 px-4 py-1.5 text-sm rounded-full font-medium
-                           transition-colors"
-                >
-                    Automática
-                </button>
-                <button
-                    id="doseTabManual"
-                    type="button"
-                    class="flex-1 px-4 py-1.5 text-sm rounded-full font-medium
-                           transition-colors"
-                >
-                    Manual
-                </button>
+            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Esta vista requiere una pantalla amplia para conservar la posición de sensores, actuadores,
+                cámara y elementos del sistema hidropónico.
+            </p>
+        </div>
+    </div>
+
+    {{-- Desktop --}}
+    <div class="hidden min-h-screen overflow-x-hidden bg-white py-6 dark:bg-slate-950 md:block">
+
+        {{-- Card superior con ancho igual al resto de vistas --}}
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div class="relative p-6 lg:p-8">
+                    <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/10 via-transparent to-emerald-500/10"></div>
+
+                    <div class="relative grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+                        <div>
+                            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300">
+                                <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-500"></span>
+                                Monitoreo activo
+                            </div>
+
+                            <h1 class="max-w-2xl text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
+                                Supervisión y control SCADA
+                            </h1>
+
+                            <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
+                                Visualiza sensores en tiempo real, estado de actuadores, cámara del cultivo y controles de dosificación del sistema.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                                <p class="text-2xl font-black text-cyan-600 dark:text-cyan-300">6</p>
+                                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Sensores</p>
+                            </div>
+
+                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                                <p class="text-2xl font-black text-emerald-600 dark:text-emerald-300">6</p>
+                                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Actuadores</p>
+                            </div>
+
+                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                                <p class="text-2xl font-black {{ $canControlActuators ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}">
+                                    {{ $canControlActuators ? 'Admin' : 'Vista' }}
+                                </p>
+                                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Control</p>
+                            </div>
+
+                            <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+                                    Estado de la interfaz
+                                </p>
+                                <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
+                                    Lectura de sensores cada 10s · Actuadores cada 5s
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        {{-- Escenario SCADA libre, sin card, sin fondo extra y sin scroll horizontal --}}
+        <div class="scada-stage">
+            <div class="bg-container">
+
+                {{-- Efecto de luz --}}
+                <img id="lighting"
+                     src="{{ asset('images/Iluminacion1.png') }}"
+                     alt="Efecto de luz"
+                     class="absolute lighting-image hidden transition-opacity duration-500">
+
+                {{-- LÁMPARA --}}
+                <div id="lampControlGroup"
+                     data-actuator-id="5"
+                     class="absolute lamp-container left-[63%] -translate-x-1/2 z-20 flex flex-col items-center
+                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
+
+                    <button id="lampToggle"
+                            class="border-none bg-transparent p-0 transition duration-300 hover:scale-105 focus:outline-none">
+                        <img id="lampImage"
+                             src="{{ asset('images/lampara.png') }}"
+                             alt="Lámpara"
+                             class="w-96 h-auto drop-shadow-xl">
+                    </button>
+
+                    <span id="lampStatus"
+                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="lampDot" class="scada-dot bg-gray-500"></div>
+                        <span id="lampText">Lámpara: Off</span>
+                    </span>
+                </div>
+
+                {{-- VENTILADOR --}}
+                <div id="fanToggle"
+                     data-actuator-id="6"
+                     class="absolute top-[55px] left-[37%] z-30 flex flex-col items-center
+                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
+                    <img id="fanImage"
+                         src="{{ asset('images/fan_off.png') }}"
+                         alt="Ventilador"
+                         class="w-24 h-auto drop-shadow-lg transition duration-300 hover:scale-105">
+
+                    <span id="fanStatus"
+                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="fanDot" class="scada-dot bg-gray-500"></div>
+                        <span id="fanText">FAN: Off</span>
+                    </span>
+                </div>
+
+                {{-- CÁMARA --}}
+                <div id="cameraToggle" class="absolute top-[200px] left-[80%] z-30 flex flex-col items-center">
+                    <div class="scada-camera-shell">
+                        <div class="scada-camera-header">
+                            <span>Cámara del cultivo</span>
+                            <span class="scada-camera-live">LIVE</span>
+                        </div>
+
+                        <div id="cameraFrame" class="camera-frame">
+                            <img
+                                id="cameraStream"
+                                src="http://10.42.62.18:8000/stream.mjpg"
+                                alt="Cámara HydroBox"
+                            >
+                        </div>
+                    </div>
+
+                    <span id="cameraStatus"
+                          class="scada-status mt-2 bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="cameraDot" class="scada-dot bg-gray-500"></div>
+                        <span id="cameraText">Cámara: Off</span>
+                    </span>
+                </div>
+
+                {{-- SENSORES --}}
+                <div id="scada-sensors">
+                    @include('Dashboard.ScadaView._sensors-block', ['latest' => $latest])
+                </div>
+
+                {{-- BD1 --}}
+                <div id="bd1Toggle"
+                     data-actuator-id="2"
+                     class="absolute top-[45%] left-[20.7%] z-30 flex flex-col items-center
+                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
+                    <img id="bd1Image"
+                         src="{{ asset('images/bomba_dosificadora.png') }}"
+                         alt="Bomba dosificadora 1"
+                         class="w-10 h-auto drop-shadow-lg transition duration-300 hover:scale-110">
+
+                    <span id="bd1Status"
+                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="bd1Dot" class="scada-dot bg-gray-500"></div>
+                        <span id="bd1Text">BD1: Off</span>
+                    </span>
+                </div>
+
+                {{-- BD2 --}}
+                <div id="bd2Toggle"
+                     data-actuator-id="3"
+                     class="absolute top-[37%] left-[25.8%] z-30 flex flex-col items-center
+                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
+                    <img id="bd2Image"
+                         src="{{ asset('images/bomba_dosificadora.png') }}"
+                         alt="Bomba dosificadora 2"
+                         class="w-10 h-auto drop-shadow-lg transition duration-300 hover:scale-110">
+
+                    <span id="bd2Status"
+                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="bd2Dot" class="scada-dot bg-gray-500"></div>
+                        <span id="bd2Text">BD2: Off</span>
+                    </span>
+                </div>
+
+                {{-- BD3 --}}
+                <div id="bd3Toggle"
+                     data-actuator-id="1"
+                     class="absolute top-[30%] left-[31.6%] z-30 flex flex-col items-center
+                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
+                    <img id="bd3Image"
+                         src="{{ asset('images/bomba_dosificadora.png') }}"
+                         alt="Bomba dosificadora 3"
+                         class="w-10 h-auto drop-shadow-lg transition duration-300 hover:scale-110">
+
+                    <span id="bd3Status"
+                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="bd3Dot" class="scada-dot bg-gray-500"></div>
+                        <span id="bd3Text">BD3: Off</span>
+                    </span>
+                </div>
+
+                {{-- BOMBA DE AGUA --}}
+                <div id="baToggle"
+                     data-actuator-id="4"
+                     class="absolute top-[83.5%] left-[47.8%] z-30 flex flex-col items-center
+                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
+                    <img id="baImage"
+                         src="{{ asset('images/bomba_agua.png') }}"
+                         alt="Bomba de agua"
+                         class="w-20 h-auto drop-shadow-lg transition duration-300 hover:scale-105">
+
+                    <span id="baStatus"
+                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
+                        <div id="baDot" class="scada-dot bg-gray-500"></div>
+                        <span id="baText">BA: Off</span>
+                    </span>
+                </div>
+
+                {{-- TERMINOLOGÍA --}}
+                <div class="absolute bottom-8 right-16 z-20">
+                    <img id="terminologiaImage"
+                         src="{{ asset('images/terminologia.jpeg') }}"
+                         alt="Terminología"
+                         class="w-96 h-auto border border-black shadow-sm">
+                </div>
             </div>
+        </div>
+    </div>
 
-            {{-- Sección Automática --}}
-            <div id="doseAutoSection" class="space-y-4">
-                <p id="doseAutoInfo"
-                   class="text-sm text-slate-700 dark:text-slate-200">
-                    Próxima dosis programada para lunes a las 10:00 a.m.
-                </p>
+    {{-- MODAL DOSIFICACIÓN --}}
+    <div id="doseModalOverlay"
+         class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
 
-                <div class="flex gap-3 pt-2">
-                    <button
-                        type="button"
-                        class="px-5 py-2 rounded-full border
-                               border-slate-300 text-sm text-slate-700
-                               dark:border-slate-500 dark:text-slate-200
-                               dose-cancel-btn"
-                    >
-                        Cancelar
+            <div class="border-b border-slate-200 p-6 dark:border-slate-800">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
+                            Dosificación
+                        </p>
+                        <h3 class="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                            Dosificar — <span id="doseDeviceName">Peristáltica</span>
+                        </h3>
+                        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                            Selecciona dosificación automática o manual para la bomba peristáltica.
+                        </p>
+                    </div>
+
+                    <button type="button"
+                            class="dose-cancel-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-300 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                        ✕
                     </button>
                 </div>
             </div>
 
-            {{-- Sección Manual --}}
-            <div id="doseManualSection" class="space-y-4 hidden">
-                <label class="block text-sm font-medium">
-                    Mililitros (ml)
-                    <input
-                        id="doseMlInput"
-                        type="number"
-                        min="0"
-                        max="10"
-                        class="mt-1 w-full rounded-2xl border px-3 py-2 text-sm
-                               bg-slate-50 text-slate-900 border-slate-300
-                               focus:outline-none focus:ring-2 focus:ring-cyan-500
-                               dark:bg-slate-800 dark:text-slate-50
-                               dark:border-slate-600"
-                    />
-                </label>
-
-                <p id="doseMlError"
-                   class="mt-1 text-xs text-red-600 dark:text-red-400 hidden">
-                </p>
-
-                <p class="text-xs text-slate-600 dark:text-slate-400">
-                    Mientras se dosifica, esta ventana permanecerá bloqueada hasta terminar.
-                </p>
-
-                <div class="flex gap-3 pt-2">
-                    <button
-                        id="doseManualStart"
-                        type="button"
-                        class="px-5 py-2 rounded-full bg-cyan-500 text-white
-                               font-semibold text-sm"
-                    >
-                        Dosificar ahora
+            <div class="p-6">
+                <div class="mb-5 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
+                    <button id="doseTabAuto"
+                            type="button"
+                            class="rounded-xl px-4 py-2 text-sm font-black transition">
+                        Automática
                     </button>
-                    <button
-                        type="button"
-                        class="px-5 py-2 rounded-full border
-                               border-slate-300 text-sm text-slate-700
-                               dark:border-slate-500 dark:text-slate-200
-                               dose-cancel-btn"
-                    >
-                        Cancelar
+
+                    <button id="doseTabManual"
+                            type="button"
+                            class="rounded-xl px-4 py-2 text-sm font-black transition">
+                        Manual
                     </button>
+                </div>
+
+                <div id="doseAutoSection" class="space-y-4">
+                    <div class="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-500/30 dark:bg-cyan-500/10">
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">
+                            Programa automático
+                        </p>
+                        <p id="doseAutoInfo" class="mt-2 text-sm font-semibold leading-6 text-slate-700 dark:text-slate-200">
+                            Próxima dosis programada para lunes a las 10:00 a.m.
+                        </p>
+                    </div>
+
+                    <div class="flex justify-end pt-2">
+                        <button type="button"
+                                class="dose-cancel-btn rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+
+                <div id="doseManualSection" class="hidden space-y-4">
+                    <label class="block">
+                        <span class="mb-1 block text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
+                            Mililitros
+                        </span>
+
+                        <input
+                            id="doseMlInput"
+                            type="number"
+                            min="0"
+                            max="10"
+                            class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm focus:border-cyan-400 focus:ring-cyan-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        />
+                    </label>
+
+                    <p id="doseMlError"
+                       class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                    </p>
+
+                    <p class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+                        Mientras se dosifica, esta ventana permanecerá bloqueada hasta terminar.
+                    </p>
+
+                    <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+                        <button type="button"
+                                class="dose-cancel-btn rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                            Cancelar
+                        </button>
+
+                        <button id="doseManualStart"
+                                type="button"
+                                class="rounded-2xl bg-cyan-600 px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-cyan-600/20 transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-60">
+                            Dosificar ahora
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -267,9 +358,6 @@
 
     @push('scripts')
         <script>
-            // =======================================================
-            // CONSTANTES DE RUTAS / ESTADOS INICIALES
-            // =======================================================
             const toggleUrl          = @json(route('scada.toggle'));
             const actuatorStates     = @json($actuatorStatesById ?? []);
             const statesUrl          = @json(route('scada.states'));
@@ -278,15 +366,8 @@
             const manualDoseStopUrl  = @json(route('scada.dose.manual.stop'));
             const csrfTokenMeta      = document.querySelector('meta[name="csrf-token"]');
             const csrfToken          = csrfTokenMeta ? csrfTokenMeta.getAttribute('content') : '';
-
-            // 👇 Flag desde Blade: solo admin puede controlar
             const canControlActuators = @json($canControlActuators ?? false);
 
-            // =======================================================
-            // CÓDIGO JAVASCRIPT SCADA (actuadores + refresco sensores)
-            // =======================================================
-
-            // --- LÁMPARA ---
             const lampToggle       = document.getElementById('lampToggle');
             const lampControlGroup = document.getElementById('lampControlGroup');
             const lampStatus       = document.getElementById('lampStatus');
@@ -296,7 +377,6 @@
             let   isLampOn         = false;
             const lampActuatorId   = lampControlGroup ? lampControlGroup.dataset.actuatorId : null;
 
-            // --- BOMBAS DOSIFICADORAS ---
             const bd1Toggle = document.getElementById('bd1Toggle');
             const bd1Image  = document.getElementById('bd1Image');
             const bd1Dot    = document.getElementById('bd1Dot');
@@ -315,29 +395,23 @@
             const bd3Text   = document.getElementById('bd3Text');
             let   isBD3On   = { value: false };
 
-            // --- BOMBA DE AGUA (BA) ---
             const baToggle = document.getElementById('baToggle');
             const baImage  = document.getElementById('baImage');
             const baDot    = document.getElementById('baDot');
             const baText   = document.getElementById('baText');
             let   isBAOn   = { value: false };
 
-            // --- VENTILADOR (FAN) ---
             const fanToggle = document.getElementById('fanToggle');
             const fanImage  = document.getElementById('fanImage');
             const fanDot    = document.getElementById('fanDot');
             const fanText   = document.getElementById('fanText');
             let   isFanOn   = { value: false };
 
-            // --- CLASES DE ESTADO ---
             const statusClassesOff = ['bg-gray-50', 'border-gray-300'];
             const dotClassesOff    = ['bg-gray-500'];
             const statusClassesOn  = ['bg-green-100', 'border-green-300'];
             const dotClassesOn     = ['bg-green-700'];
 
-            // =======================================================
-            // ESTADO DE CÁMARA SEGÚN SI CARGA EL STREAM
-            // =======================================================
             const cameraStream = document.getElementById('cameraStream');
             const cameraFrame  = document.getElementById('cameraFrame');
             const cameraStatus = document.getElementById('cameraStatus');
@@ -390,9 +464,6 @@
                 });
             }
 
-            // =======================================================
-            // HELPER PARA PINTAR UN ACTUADOR
-            // =======================================================
             function paintActuator(toggleEl, imageEl, dotEl, textEl, label, isOn, imageSrcOn = null, imageSrcOff = null, applyShake = true) {
                 if (!toggleEl) return;
 
@@ -426,11 +497,7 @@
                 }
             }
 
-            // =======================================================
-            // ENVIAR TOGGLE AL BACKEND
-            // =======================================================
             async function sendActuatorToggleToServer(actuatorId, isOn) {
-                // Usuarios normales no pueden mandar comandos
                 if (!canControlActuators) return;
                 if (!toggleUrl || !actuatorId) return;
 
@@ -452,9 +519,6 @@
                 }
             }
 
-            // =======================================================
-            // FUNCIÓN GENÉRICA DE ACTUADORES (BA, FAN)
-            // =======================================================
             function setupActuatorToggle(
                 toggleEl,
                 imageEl,
@@ -474,11 +538,9 @@
                     ? actuatorStates[actuatorId] === 1
                     : false;
 
-                // Siempre pintamos el estado (visible para todos)
                 isActuatorOnRef.value = initial;
                 paintActuator(toggleEl, imageEl, dotEl, textEl, label, initial, imageSrcOn, imageSrcOff, applyShake);
 
-                // Solo admin puede hacer click para cambiar
                 if (!canControlActuators) {
                     return;
                 }
@@ -495,9 +557,6 @@
                 });
             }
 
-            // =======================================================
-            // MODAL DE DOSIFICACIÓN PARA PERISTÁLTICAS
-            // =======================================================
             const doseOverlay       = document.getElementById('doseModalOverlay');
             const doseDeviceNameEl  = document.getElementById('doseDeviceName');
             const doseTabAuto       = document.getElementById('doseTabAuto');
@@ -508,7 +567,7 @@
             const doseMlInput       = document.getElementById('doseMlInput');
             const doseMlError       = document.getElementById('doseMlError');
             const doseManualStart   = document.getElementById('doseManualStart');
-            const doseAutoStart     = document.getElementById('doseAutoStart'); // (si existe)
+            const doseAutoStart     = document.getElementById('doseAutoStart');
             const doseCancelButtons = document.querySelectorAll('.dose-cancel-btn');
 
             let currentDoseActuatorId = null;
@@ -518,7 +577,7 @@
 
             function computeNextMondayText() {
                 const now = new Date();
-                const day = now.getDay(); // 0=Domingo, 1=Lunes...
+                const day = now.getDay();
                 const targetHour = 10;
                 const targetMinute = 0;
 
@@ -552,6 +611,7 @@
                 if (labelToday) {
                     return 'Próxima dosis programada para hoy a las 10:00 a.m.';
                 }
+
                 return `Próxima dosis programada para ${dateStr} a las 10:00 a.m.`;
             }
 
@@ -626,7 +686,6 @@
             }
 
             function openDoseModal(actuatorId, label) {
-                // si no es admin: no abrir
                 if (!canControlActuators) return;
 
                 currentDoseActuatorId = actuatorId;
@@ -634,9 +693,11 @@
                 if (doseDeviceNameEl) {
                     doseDeviceNameEl.textContent = label || 'Peristáltica';
                 }
+
                 if (doseMlInput) {
                     doseMlInput.value = '0';
                 }
+
                 clearDoseMlError();
 
                 if (doseAutoInfo) {
@@ -654,12 +715,15 @@
 
             function closeDoseModal() {
                 if (doseBusy) return;
+
                 currentDoseActuatorId = null;
                 clearDoseMlError();
+
                 if (doseTimer) {
                     clearTimeout(doseTimer);
                     doseTimer = null;
                 }
+
                 if (doseOverlay) {
                     doseOverlay.classList.add('hidden');
                     doseOverlay.classList.remove('flex');
@@ -678,6 +742,7 @@
                 doseTabAuto.addEventListener('click', () => {
                     if (!doseBusy) selectDoseTab('auto');
                 });
+
                 doseTabManual.addEventListener('click', () => {
                     if (!doseBusy) selectDoseTab('manual');
                 });
@@ -689,7 +754,7 @@
 
             if (doseManualStart) {
                 doseManualStart.addEventListener('click', async () => {
-                    if (!canControlActuators) return; // seguridad extra
+                    if (!canControlActuators) return;
                     if (doseBusy) return;
                     if (!currentDoseActuatorId || !manualDoseStartUrl) return;
 
@@ -700,6 +765,7 @@
                         showDoseMlError('Ingresa una cantidad mayor a 0 ml.');
                         return;
                     }
+
                     if (ml > 10) {
                         showDoseMlError('No se pueden suministrar más de 10 ml en una sola dosis.');
                         return;
@@ -729,6 +795,7 @@
                         }
 
                         const json = await resp.json();
+
                         if (!json.ok) {
                             console.error('Respuesta no OK al iniciar dosis manual', json);
                             setDoseBusy(false);
@@ -760,6 +827,7 @@
                                 } finally {
                                     setDoseBusy(false);
                                     closeDoseModal();
+
                                     if (typeof refreshActuatorStates === 'function') {
                                         refreshActuatorStates();
                                     }
@@ -776,9 +844,6 @@
                 });
             }
 
-            // =======================================================
-            // LÓGICA DE LÁMPARA
-            // =======================================================
             function applyLampUi(isOn) {
                 if (!lampControlGroup || !lampStatus || !lampDot || !lightingImage || !lampText) return;
 
@@ -809,7 +874,6 @@
             }
 
             async function toggleLamp() {
-                // Solo admin
                 if (!canControlActuators) return;
 
                 const next = !isLampOn;
@@ -841,9 +905,6 @@
                 });
             }
 
-            // =======================================================
-            // CONFIGURACIÓN DE ACTUADORES (BA y FAN)
-            // =======================================================
             setupActuatorToggle(
                 fanToggle,
                 fanImage,
@@ -865,20 +926,21 @@
                 isBAOn
             );
 
-            // Dosificadoras: abrir modal (solo admin)
             function labelForDoser(actuatorId) {
                 const idNum = parseInt(actuatorId, 10);
+
                 if (idNum === 2) return 'Peristáltica A — FloraMicro';
                 if (idNum === 3) return 'Peristáltica B — FloraBloom';
                 if (idNum === 1) return 'Peristáltica C — FloraGro';
+
                 return 'Peristáltica';
             }
 
             function attachDoseClick(toggleEl) {
                 if (!toggleEl) return;
+
                 const actuatorId = toggleEl.dataset.actuatorId;
                 if (!actuatorId) return;
-
                 if (!canControlActuators) return;
 
                 toggleEl.addEventListener('click', () => {
@@ -890,9 +952,6 @@
             attachDoseClick(bd2Toggle);
             attachDoseClick(bd3Toggle);
 
-            // =======================================================
-            // REFRESCO PERIÓDICO DE SENSORES
-            // =======================================================
             const scadaSensorsContainer = document.getElementById('scada-sensors');
 
             async function refreshSensors() {
@@ -914,16 +973,16 @@
                 }
             }
 
-            // =======================================================
-            // REFRESCO PERIÓDICO DE ESTADOS DE ACTUADORES
-            // =======================================================
             async function refreshActuatorStates() {
                 if (!statesUrl) return;
+
                 try {
                     const resp = await fetch(statesUrl, {
                         headers: { 'X-Requested-With': 'XMLHttpRequest' }
                     });
+
                     if (!resp.ok) return;
+
                     const data = await resp.json();
 
                     if (data['2'] !== undefined) {
@@ -931,25 +990,30 @@
                         isBD1On.value = on;
                         paintActuator(bd1Toggle, bd1Image, bd1Dot, bd1Text, 'BD1', on);
                     }
+
                     if (data['3'] !== undefined) {
                         const on = data['3'] === 1;
                         isBD2On.value = on;
                         paintActuator(bd2Toggle, bd2Image, bd2Dot, bd2Text, 'BD2', on);
                     }
+
                     if (data['1'] !== undefined) {
                         const on = data['1'] === 1;
                         isBD3On.value = on;
                         paintActuator(bd3Toggle, bd3Image, bd3Dot, bd3Text, 'BD3', on);
                     }
+
                     if (data['4'] !== undefined) {
                         const on = data['4'] === 1;
                         isBAOn.value = on;
                         paintActuator(baToggle, baImage, baDot, baText, 'BA', on);
                     }
+
                     if (data['5'] !== undefined) {
                         const on = data['5'] === 1;
                         applyLampUi(on);
                     }
+
                     if (data['6'] !== undefined) {
                         const on = data['6'] === 1;
                         isFanOn.value = on;
@@ -970,21 +1034,29 @@
                 }
             }
 
-            // Timers iniciales
             refreshSensors();
             refreshActuatorStates();
 
-            setInterval(refreshSensors, 10000);       // sensores cada 10s
-            setInterval(refreshActuatorStates, 5000); // actuadores cada 5s
+            setInterval(refreshSensors, 10000);
+            setInterval(refreshActuatorStates, 5000);
         </script>
     @endpush
 
     @push('styles')
         <style>
             :root {
-                --top-offset: 0px;
                 --image-lift: 35px;
                 --scada-shift-x: -120px;
+            }
+
+            .scada-stage {
+                position: relative;
+                width: 100%;
+                min-height: calc(100vh + 70px);
+                overflow-x: hidden;
+                overflow-y: visible;
+                background: transparent;
+                margin-top: 0;
             }
 
             .bg-container {
@@ -1004,7 +1076,9 @@
                 background-image: url('{{ asset('images/Fondo_B.png') }}');
             }
 
-            .lamp-container { top: 0px; }
+            .lamp-container {
+                top: 0px;
+            }
 
             .lighting-image {
                 width: 320px;
@@ -1012,7 +1086,165 @@
                 margin-left: 5px;
                 opacity: 0.8;
                 position: absolute;
+                z-index: 10;
                 transform: translateX(-50%);
+                pointer-events: none;
+            }
+
+            .scada-status {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.5rem;
+                margin-top: 0.35rem;
+                padding: 0.38rem 0.8rem;
+                border-width: 2px;
+                border-style: solid;
+                border-radius: 999px;
+                font-size: 0.78rem;
+                font-weight: 900;
+                line-height: 1;
+                white-space: nowrap;
+                box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+                backdrop-filter: blur(8px);
+            }
+
+            .scada-dot {
+                width: 0.55rem;
+                height: 0.55rem;
+                border-radius: 999px;
+                box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
+            }
+
+            .scada-sensor-chip {
+                min-width: 145px;
+                border-width: 2px;
+                border-style: solid;
+                border-radius: 1rem;
+                padding: 0.45rem 0.7rem;
+                box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+                backdrop-filter: blur(10px);
+            }
+
+            .scada-sensor-meta {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.55rem;
+            }
+
+            .scada-sensor-label {
+                font-size: 0.68rem;
+                font-weight: 900;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                opacity: 0.78;
+            }
+
+            .scada-sensor-status {
+                font-size: 0.62rem;
+                font-weight: 900;
+                border-radius: 999px;
+                padding: 0.12rem 0.38rem;
+                background: rgba(255, 255, 255, 0.55);
+            }
+
+            .scada-sensor-value {
+                margin-top: 0.12rem;
+                font-size: 1.05rem;
+                font-weight: 1000;
+                line-height: 1.1;
+            }
+
+            .scada-sensor-value span {
+                margin-left: 0.12rem;
+                font-size: 0.75rem;
+                font-weight: 900;
+            }
+
+            .scada-sensor-ok {
+                background: rgba(209, 250, 229, 0.92);
+                border-color: #10b981;
+                color: #065f46;
+            }
+
+            .scada-sensor-warn {
+                background: rgba(254, 243, 199, 0.94);
+                border-color: #f59e0b;
+                color: #92400e;
+            }
+
+            .scada-sensor-bad {
+                background: rgba(255, 228, 230, 0.95);
+                border-color: #fb7185;
+                color: #9f1239;
+            }
+
+            .scada-sensor-na {
+                background: rgba(248, 250, 252, 0.94);
+                border-color: #cbd5e1;
+                color: #334155;
+            }
+
+            .scada-camera-shell {
+                width: 330px;
+                border-radius: 1.25rem;
+                border: 1px solid rgba(203, 213, 225, 0.9);
+                background: rgba(255, 255, 255, 0.85);
+                box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+                padding: 0.6rem;
+                backdrop-filter: blur(10px);
+            }
+
+            .dark .scada-camera-shell {
+                border-color: rgba(51, 65, 85, 0.9);
+                background: rgba(15, 23, 42, 0.9);
+            }
+
+            .scada-camera-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0.1rem 0.2rem 0.55rem;
+                font-size: 0.72rem;
+                font-weight: 900;
+                color: #334155;
+            }
+
+            .dark .scada-camera-header {
+                color: #cbd5e1;
+            }
+
+            .scada-camera-live {
+                border-radius: 999px;
+                background: #fee2e2;
+                color: #be123c;
+                padding: 0.12rem 0.45rem;
+                font-size: 0.62rem;
+                letter-spacing: 0.08em;
+            }
+
+            .camera-frame {
+                position: relative;
+                width: 100%;
+                height: 215px;
+                overflow: hidden;
+                border-radius: 1rem;
+                background: #020617;
+                transform-origin: center center;
+                transition: transform 0.25s ease, box-shadow 0.25s ease;
+            }
+
+            .camera-frame img {
+                display: block;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+
+            .camera-frame.camera-online:hover {
+                transform: scale(1.18);
+                box-shadow: 0 24px 55px rgba(0, 0, 0, 0.4);
+                z-index: 60;
             }
 
             @keyframes shake {
@@ -1027,24 +1259,18 @@
                 animation: shake 0.2s infinite;
             }
 
-            .camera-frame {
-                position: relative;
-                overflow: hidden;
-                transform-origin: center center;
-                transition: transform 0.25s ease, box-shadow 0.25s ease;
-            }
+            @media (max-width: 1535px) {
+                :root {
+                    --scada-shift-x: -90px;
+                }
 
-            .camera-frame img {
-                display: block;
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-            }
+                .scada-camera-shell {
+                    width: 300px;
+                }
 
-            .camera-frame.camera-online:hover {
-                transform: scale(1.25);
-                box-shadow: 0 20px 40px rgba(0,0,0,0.35);
-                z-index: 40;
+                .camera-frame {
+                    height: 195px;
+                }
             }
         </style>
     @endpush
