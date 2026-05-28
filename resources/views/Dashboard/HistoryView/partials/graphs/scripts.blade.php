@@ -57,13 +57,14 @@
   }
   function makeCard() {
     const wrap = document.createElement('div');
-    wrap.className = 'rounded-xl ring-1 ring-slate-200/60 dark:ring-slate-700/60 p-4 bg-white dark:bg-slate-900';
+    wrap.className = 'rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6';
     host.appendChild(wrap);
     return wrap;
   }
+
   function noDataEl(msg) {
     const d = document.createElement('div');
-    d.className = 'w-full rounded-lg border border-dashed border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-800/60 p-8 text-center text-sm text-gray-700 dark:text-gray-300';
+    d.className = 'grid place-items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center text-sm font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-400';
     d.textContent = msg;
     return d;
   }
