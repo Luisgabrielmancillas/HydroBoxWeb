@@ -6,18 +6,20 @@
         <div class="flex justify-between h-16 items-center">
             <div class="flex items-center gap-6">
                 @php
-                    $homeRoute = route('landing');
+                    $user = auth()->user();
+
+                    $homeRoute = $user
+                        ? route('scada.index')
+                        : route('landing');
+
                     $isScad = request()->routeIs('scada.index');
                     $isDash = request()->routeIs('dashboard');
                     $isComp = request()->routeIs('comparacion');
                     $isHort = request()->routeIs('hortalizas');
                     $isHist = request()->routeIs('history') || request()->routeIs('history.*');
                     $isGest = request()->routeIs('gestion.index');
-                    $user = auth()->user();
-                    $isAdmin = method_exists($user, 'hasRole')
-                        ? $user->hasRole('admin')
-                        : (($user->role ?? null) === 'admin');
-                    $homeRoute = route('scada.index');
+
+                    $isAdmin = $user?->isAdmin() ?? false;
                 @endphp
                 <!-- Logo -->
                 <a href="{{ $homeRoute }}" class="shrink-0">

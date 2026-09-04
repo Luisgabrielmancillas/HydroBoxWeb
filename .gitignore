@@ -2,6 +2,7 @@
 .DS_Store
 .env
 .env.backup
+.github
 .env.production
 .phpactor.json
 .phpunit.result.cache
