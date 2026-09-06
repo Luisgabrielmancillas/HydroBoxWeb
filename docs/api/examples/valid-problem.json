@@ -1,0 +1,14 @@
+{
+  "type": "/problems/validation",
+  "title": "Request validation failed",
+  "status": 422,
+  "code": "request.validation_failed",
+  "detail": "One or more fields are invalid.",
+  "instance": "/api/v1/sites/greenhouse_a/commands",
+  "request_id": "bdc07d1c-a54f-4e1a-a77f-23c931f09c9e",
+  "errors": {
+    "expires_at": [
+      "The expires_at field is required."
+    ]
+  }
+}

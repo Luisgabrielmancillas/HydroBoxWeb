@@ -52,3 +52,16 @@ una repetición rápida con dependencias presentes, usar `-SkipInstall`.
 Consulta [docs/WEB_BASELINE.md](docs/WEB_BASELINE.md) para el inventario,
 límites conocidos y la transición planificada. La continuidad global del
 proyecto está en `../Desktop/docs/project/`.
+
+## API central v1 propuesta
+
+WB-002 define una superficie aditiva `/api/v1` sin implementar endpoints ni
+retirar las rutas legacy. Consultar:
+
+- [diseño funcional](docs/API_V1_DESIGN.md);
+- [modelo de seguridad](docs/API_SECURITY.md);
+- [OpenAPI 3.1](docs/api/openapi.json);
+- [ejemplos contractuales](docs/api/examples/).
+
+Todo este contrato permanece **PROPOSED** hasta cerrar sus hard gates de
+autorización, identidad Edge, retención idempotente y schemas de sync.

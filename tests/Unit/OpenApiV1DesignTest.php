@@ -1,0 +1,229 @@
+<?php
+
+function openApiV1Document(): array
+{
+    $json = file_get_contents(__DIR__.'/../../docs/api/openapi.json');
+
+    return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+}
+
+function openApiV1LocalReferences(array $document): array
+{
+    $references = [];
+
+    array_walk_recursive($document, function ($value, $key) use (&$references) {
+        if ($key === '$ref' && is_string($value) && str_starts_with($value, '#/')) {
+            $references[] = $value;
+        }
+    });
+
+    return array_values(array_unique($references));
+}
+
+test('OpenAPI v1 draft is valid JSON with an additive versioned surface', function () {
+    $document = openApiV1Document();
+
+    expect($document['openapi'])->toBe('3.1.0')
+        ->and($document['x-hydrobox-status'])->toBe('PROPOSED')
+        ->and($document['info']['version'])->toBe('1.0.0-draft')
+        ->and($document['paths'])->toHaveCount(25);
+
+    foreach (array_keys($document['paths']) as $path) {
+        expect($path)->toStartWith('/api/v1/');
+    }
+
+    expect($document['paths'])->not->toHaveKey('/api/login')
+        ->and($document['paths'])->not->toHaveKey('/api/sensores');
+});
+
+test('every local OpenAPI reference resolves', function () {
+    $document = openApiV1Document();
+
+    foreach (openApiV1LocalReferences($document) as $reference) {
+        $target = $document;
+
+        foreach (explode('/', substr($reference, 2)) as $segment) {
+            $segment = str_replace(['~1', '~0'], ['/', '~'], $segment);
+            expect($target)->toBeArray()->toHaveKey($segment);
+            $target = $target[$segment];
+        }
+    }
+});
+
+test('every operation has a stable id and explicit responses', function () {
+    $document = openApiV1Document();
+    $verbs = ['get', 'post', 'put', 'patch', 'delete'];
+    $operationIds = [];
+
+    foreach ($document['paths'] as $pathItem) {
+        foreach ($verbs as $verb) {
+            if (! isset($pathItem[$verb])) {
+                continue;
+            }
+
+            $operation = $pathItem[$verb];
+            expect($operation)->toHaveKeys(['operationId', 'responses']);
+            $operationIds[] = $operation['operationId'];
+        }
+    }
+
+    expect($operationIds)->toHaveCount(count(array_unique($operationIds)));
+});
+
+test('only health and token issuance override user authentication', function () {
+    $document = openApiV1Document();
+    $anonymous = [];
+
+    foreach ($document['paths'] as $path => $pathItem) {
+        foreach (['get', 'post', 'put', 'patch', 'delete'] as $verb) {
+            if (($pathItem[$verb]['security'] ?? null) === []) {
+                $anonymous[] = strtoupper($verb).' '.$path;
+            }
+        }
+    }
+
+    sort($anonymous);
+
+    expect($anonymous)->toBe([
+        'GET /api/v1/health',
+        'POST /api/v1/auth/refresh',
+        'POST /api/v1/auth/token',
+    ])->and($document['components']['securitySchemes'])
+        ->toHaveKeys(['bearerAuth', 'edgeBearer']);
+});
+
+test('canonical logical keys and UTC network time are frozen in v1', function () {
+    $schemas = openApiV1Document()['components']['schemas'];
+
+    expect($schemas['Sensor']['properties']['sensor_key']['enum'])->toBe([
+        'ph',
+        'water_temperature',
+        'orp',
+        'water_level',
+        'air_temperature',
+        'air_humidity',
+    ])->and($schemas['Actuator']['properties']['actuator_key']['enum'])->toBe([
+        'flora_grow_pump',
+        'flora_micro_pump',
+        'flora_bloom_pump',
+        'water_pump',
+        'led_lamp',
+        'fan',
+    ])->and($schemas['Crop']['properties']['crop_key']['enum'])->toBe([
+        'lettuce',
+        'spinach',
+        'chard',
+        'arugula',
+        'basil',
+        'mustard',
+    ])->and($schemas['UtcTimestamp']['pattern'])->toBe('Z$');
+});
+
+test('telemetry preserves missing versus zero and bounds each batch', function () {
+    $schemas = openApiV1Document()['components']['schemas'];
+    $readings = $schemas['Readings'];
+    $batch = $schemas['MeasurementBatchCreate']['properties']['measurements'];
+
+    expect($readings['minProperties'])->toBe(1)
+        ->and($readings)->not->toHaveKey('required')
+        ->and($readings['properties'])->toHaveKey('water_level')
+        ->and($readings['description'])->toContain('zero is a real reading')
+        ->and($batch['minItems'])->toBe(1)
+        ->and($batch['maxItems'])->toBe(100);
+});
+
+test('command creation cannot claim sent or physical acknowledgement', function () {
+    $document = openApiV1Document();
+    $schemas = $document['components']['schemas'];
+    $response = $document['paths']['/api/v1/sites/{site_key}/commands']['post']['responses']['202'];
+
+    expect($schemas['Command']['properties']['status_key']['enum'])->toBe([
+        'pending',
+        'sent',
+        'acknowledged',
+        'failed',
+        'expired',
+    ])->and($schemas['PhysicalEvidence']['required'])->toContain('reported_state')
+        ->and($schemas['PhysicalEvidence']['description'])->toContain('remain separate')
+        ->and($response['description'])->toContain('not sent or physical ACK');
+});
+
+test('sync is site scoped versioned bounded and returns per-event receipts', function () {
+    $document = openApiV1Document();
+    $schemas = $document['components']['schemas'];
+    $sync = $document['paths']['/api/v1/sites/{site_key}/sync/events']['post'];
+
+    expect($sync['security'])->toBe([['edgeBearer' => []]])
+        ->and($sync['x-required-scopes'])->toBe(['sync:write'])
+        ->and($schemas['SyncEventBatch']['required'])->toContain('device_key')
+        ->and($schemas['SyncEventBatch']['properties']['events']['maxItems'])->toBe(100)
+        ->and($schemas['SyncEvent']['properties']['payload_version']['const'])->toBe(1)
+        ->and($schemas['IngestReceipt']['properties']['status']['enum'])->toBe([
+            'accepted',
+            'duplicate',
+            'rejected',
+        ]);
+});
+
+test('pagination and confirmed nutrient applications match current Core semantics', function () {
+    $schemas = openApiV1Document()['components']['schemas'];
+    $pageMeta = $schemas['PageMeta'];
+    $application = $schemas['NutrientApplication'];
+
+    expect($pageMeta)->not->toHaveKey('allOf')
+        ->and($pageMeta['additionalProperties'])->toBeFalse()
+        ->and($pageMeta['required'])->toBe([
+            'api_version',
+            'request_id',
+            'has_more',
+            'next_cursor',
+        ])
+        ->and($application['required'])->not->toContain('command_uuid')
+        ->and($application['properties'])->not->toHaveKey('command_uuid')
+        ->and($application['description'])->toContain('must not fabricate');
+});
+
+test('protected operations declare scopes and Edge routes use service identity', function () {
+    $document = openApiV1Document();
+    $edgeOperations = [];
+
+    foreach ($document['paths'] as $path => $pathItem) {
+        foreach (['get', 'post', 'put', 'patch', 'delete'] as $verb) {
+            if (! isset($pathItem[$verb])) {
+                continue;
+            }
+
+            $operation = $pathItem[$verb];
+
+            if (($operation['security'] ?? null) === []) {
+                continue;
+            }
+
+            expect($operation['x-required-scopes'] ?? [])->not->toBeEmpty();
+
+            if (($operation['security'] ?? null) === [['edgeBearer' => []]]) {
+                $edgeOperations[] = strtoupper($verb).' '.$path;
+            }
+        }
+    }
+
+    sort($edgeOperations);
+
+    expect($edgeOperations)->toBe([
+        'GET /api/v1/sites/{site_key}/sync/commands',
+        'POST /api/v1/sites/{site_key}/sync/events',
+        'POST /api/v1/sites/{site_key}/telemetry/batches',
+    ]);
+});
+
+test('legacy current crop has a key based v1 transition without numeric ids', function () {
+    $operation = openApiV1Document()['paths']['/api/v1/sites/{site_key}/cycles']['get'];
+    $active = collect($operation['parameters'])
+        ->firstWhere('name', 'active');
+
+    expect($active)->not->toBeNull()
+        ->and($active['in'])->toBe('query')
+        ->and($active['schema']['type'])->toBe('boolean')
+        ->and($operation['responses']['200']['description'])
+        ->toContain('zero or one item');
+});

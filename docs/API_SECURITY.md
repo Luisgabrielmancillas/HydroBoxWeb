@@ -1,0 +1,120 @@
+# HydroBox API v1 — modelo de seguridad
+
+Actualizado: **2026-09-06**
+
+Estado: **PROPOSED / WB-002 / REQUIERE APROBACIÓN**.
+
+## Principios
+
+- Denegar por defecto; autenticar no implica autorizar.
+- HTTPS obligatorio; HTTP solo para test loopback aislado.
+- MariaDB y MQTT no se exponen a clientes Mobile/Web.
+- Passwords, access tokens, refresh tokens y credenciales Edge se almacenan
+  hasheados o en secret stores; nunca en logs, URLs, analytics ni Git.
+- Cada operación comprueba estado activo, scopes y membresía de `site_key`.
+- Identidades humanas y de servicio son diferentes. Edge no suplanta usuarios.
+- El backend registra request UUID, principal UUID, sitio, operación, resultado
+  y latencia sin registrar bodies sensibles.
+
+## Autenticación humana propuesta
+
+Mobile usa un access token opaco breve y un refresh token rotatorio. El login
+recibe email/password una vez; Mobile debe borrar `passwordPlain` y guardar
+tokens solo en almacenamiento seguro del sistema.
+
+Parámetros iniciales a aprobar:
+
+- access token: 15 minutos;
+- refresh token: 30 días máximos;
+- rotación en cada refresh;
+- detección de reuse revoca toda la familia;
+- logout revoca la familia actual;
+- cambio de password, suspensión o baja revoca todas las familias;
+- tokens guardados hasheados en servidor y comparados en tiempo constante.
+
+La sesión Blade Web puede continuar con cookie `Secure`, `HttpOnly`,
+`SameSite=Lax/Strict` y CSRF. No se entrega refresh token al JavaScript del
+navegador. CORS usa allowlist exacta y nunca `*` con credenciales.
+
+## Identidad Edge propuesta
+
+Edge usa un principal de servicio distinto, ligado a un único `site_key` y
+`device_key`, con scopes `telemetry:write`, `sync:write` y `sync:read`. No puede
+administrar usuarios ni definir reglas por sí mismo.
+
+El bootstrap/rotación concreta permanece GATED: no se crea una clave real en
+WB-002. La infraestructura debe permitir revocación por dispositivo, rotación
+sin reinstalar la aplicación y, posteriormente, mTLS si el servidor
+universitario lo soporta.
+
+## Scopes
+
+| Scope | Capacidad |
+|---|---|
+| `profile:read` | identidad/sesión propia |
+| `catalog:read` | catálogos/rangos lógicos |
+| `cycle:read`, `cycle:write` | consultar o gestionar ciclos |
+| `telemetry:read`, `telemetry:write` | consultar o ingerir mediciones |
+| `command:read`, `command:write` | consultar o crear órdenes |
+| `dosing:read`, `dosing:write` | historial o dosis manual |
+| `automation:read`, `automation:write` | reglas/ejecuciones |
+| `alert:read`, `alert:acknowledge` | alertas y acuse humano |
+| `sync:read`, `sync:write` | feed/outbox exclusivo Edge |
+
+## Matriz rol→scope propuesta
+
+Esta matriz es conservadora y no está Accepted:
+
+| Capacidad | Operator | Administrator | Edge service |
+|---|---:|---:|---:|
+| Perfil, catálogos, ciclos, telemetría, commands, alertas — lectura | sí | sí | no |
+| Acusar alerta | sí | sí | no |
+| Crear command físico | no | sí | no |
+| Dosificación manual | no | sí | no |
+| Crear/cambiar ciclos | no | sí | no |
+| Gestionar Automation | no | sí | no |
+| Ingerir telemetría/eventos y leer feed Edge | no | no | sí, solo su sitio |
+| Gestionar usuarios/sitios/credenciales | no | sí | no |
+
+Razón del gate: Desktop deja a operator entrar a ActuatorView, Web exige admin
+para mutaciones SCADA y Mobile legacy no recibe rol. Elegir otra matriz cambia
+capacidad de producto y debe quedar Accepted explícitamente.
+
+## Rate limit y abuso propuestos
+
+| Clase | Límite inicial | Clave |
+|---|---:|---|
+| login/refresh | 5/min | cuenta + IP, respuesta uniforme |
+| lectura humana | 120/min | principal + sitio |
+| mutación no física | 30/min | principal + sitio |
+| command/dosing | 10/min | principal + sitio |
+| batches Edge | 60/min | device + sitio; backpressure con Retry-After |
+
+Los valores son configuración, no constantes de dominio. Dosing además necesita
+límites físicos Edge/firmware; rate limiting HTTP no es protección de hardware.
+
+## Respuestas y filtrado
+
+- 401: credencial ausente/inválida/expirada/revocada.
+- 403: autenticado sin scope; nunca revela recursos de otro sitio.
+- 404: recurso inexistente o fuera de membresía, para evitar enumeración.
+- 409: conflicto de lifecycle/idempotencia.
+- 412: versión ETag obsoleta.
+- 422: validación por campo sin echo de passwords/tokens.
+- 429: límite excedido con `Retry-After`.
+
+Los errores de DB/MQTT/Edge se traducen a códigos estables; no retornan SQL,
+stack traces, broker host, topic privado ni payload serial.
+
+## Operación requerida antes de deployment
+
+- TLS y headers seguros en reverse proxy.
+- Secret manager/rotación y separación DEV/TEST/PROD.
+- Logs estructurados con redacción y retención.
+- auditoría de login, revocación, cambios de permisos y órdenes físicas;
+- backups/restores probados y DB no pública;
+- ACL MQTT por sitio, comandos no-retained y autenticación backend↔Edge;
+- alertas por abuso, fallos de auth y credenciales Edge revocadas;
+- pruebas de autorización cross-site, token reuse, CSRF/CORS y rate limit.
+
+Nada de esta lista autoriza deployment real ni introducir credenciales.

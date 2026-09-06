@@ -1,0 +1,229 @@
+# HydroBox API central v1 — diseño funcional
+
+Actualizado: **2026-09-06**
+
+Estado: **PROPOSED / WB-002 / DESIGN ONLY**. No hay rutas v1 implementadas.
+El contrato machine-readable está en `docs/api/openapi.json` y es aditivo: las
+rutas `/api/*` legacy continúan intactas durante la transición.
+
+## Fuentes contrastadas
+
+- Core v3 y `Desktop/docs/project/CONTRACTS.md`.
+- `DEC-005`, `DEC-007`, `DEC-008`, `DEC-012`–`DEC-017`, `DEC-028`–`DEC-035` y
+  `DEC-044`–`DEC-045`.
+- Runtime/SQLite Edge y auditoría `SYNC_OFFLINE_AUDIT.md`.
+- Cliente Android `HydroApi.kt` y characterization tests de WB-001.
+- Rutas/controladores/MQTT legacy del Web.
+
+El código real tiene prioridad. El OpenAPI no convierte campos futuros en
+tablas existentes ni autoriza migraciones.
+
+## Frontera v1
+
+- Major version en URI: `/api/v1`.
+- JSON UTF-8; respuestas de éxito `{data, meta}`.
+- Errores `application/problem+json` compatibles con Problem Details y un
+  `code` estable de dominio.
+- `meta.api_version="1"` y `meta.request_id` UUID en cada respuesta con cuerpo.
+- Recursos compartidos usan keys lógicas; ocurrencias usan UUID. IDs numéricos
+  de Laravel/Core nunca son identidad externa.
+- Timestamps de red se normalizan a RFC 3339 UTC terminado en `Z`, con
+  precisión de hasta microsegundos. La presentación local ocurre en clientes.
+- Colecciones grandes usan cursor opaco, `limit` 1–100, `has_more` y
+  `next_cursor`; no offset.
+- El path incluye `site_key`; autorización siempre vuelve a comprobar la
+  membresía. Un recurso fuera del sitio autorizado responde 404 para evitar
+  enumeración.
+
+Los filtros se nombran por el dato estable que restringen. Telemetría acepta
+`captured_from`/`captured_before`; ciclos acepta `active=true` para proyectar el
+ciclo global actual. Cada colección conserva orden estable antes de aplicar su
+cursor; no se añaden filtros por IDs numéricos legacy.
+
+## Recursos incluidos
+
+| Dominio | Superficie propuesta | Semántica clave |
+|---|---|---|
+| Health | `GET /api/v1/health` | liveness mínimo, sin configuración interna |
+| Auth | token, refresh, logout, `me` | bearer opaco, expiración y rotación |
+| Catálogos | sensors, actuators, nutrients, crops, ranges | keys/units canónicas |
+| Cycles | list/create/get/patch | UUID y un solo ciclo activo global |
+| Telemetry | query + ingest batch | missing ≠ zero, UUID/UTC/device |
+| Commands | list/create/get | `202 pending` no equivale a envío ni ACK |
+| Dosing | manual request + applications | solicitud ≠ aplicación confirmada |
+| Automation | CRUD lógico + executions | calendario local/IANA, cursor UTC |
+| Alerts | list + acknowledgement | proyección; generación queda posterior |
+| Sync | event batch + command feed | Edge service, receipts parciales explícitos |
+
+## Ejemplos contractuales
+
+`docs/api/examples/` contiene casos ejecutables, no fragmentos ilustrativos:
+
+- válidos: command `set_state`, telemetry con cero real y sensores ausentes,
+  batch sync y Problem Details;
+- inválidos: command sin expiry, lectura `null` usada como sustituto de missing y
+  batch sync con `event_uuid` repetido.
+
+Los tests resuelven los `$ref` locales del OpenAPI y validan tipos, campos
+requeridos, límites, enums, patrones y unicidad por `event_uuid`. Añadir o
+cambiar un ejemplo exige mantener su resultado esperado en la suite.
+
+## Catálogo inicial de errores
+
+Todos usan `application/problem+json`; `detail` es humano y `code` es la clave
+estable para clientes.
+
+| HTTP | `code` | Cuándo aplica |
+|---:|---|---|
+| 401 | `auth.invalid_credentials` | Login inválido sin revelar qué campo falló |
+| 401 | `auth.token_expired` / `auth.token_revoked` | Token no utilizable |
+| 403 | `authorization.scope_denied` | Principal válido sin capacidad requerida |
+| 404 | `resource.not_found` | Inexistente o fuera del sitio autorizado |
+| 409 | `request.idempotency_conflict` | Misma key/UUID con otra intención |
+| 409 | `command.lifecycle_conflict` | Transición terminal o incompatible |
+| 412 | `resource.version_conflict` | `If-Match` obsoleto |
+| 422 | `request.validation_failed` | Campos inválidos, con `errors` por campo |
+| 429 | `rate_limit.exceeded` | Presupuesto agotado, con `Retry-After` |
+| 503 | `service.unavailable` | Dependencia temporal no disponible |
+
+La implementación puede añadir códigos específicos sin cambiar el status
+semántico, pero no devolver SQL, stacks, hosts internos, topics ni secretos.
+
+## Idempotencia y concurrencia
+
+Las mutaciones de creación exigen `Idempotency-Key` UUID. La implementación
+debe almacenar principal, sitio, operación, hash del body canónico y respuesta:
+
+- misma key + mismo body devuelve el status/body original;
+- misma key + body distinto devuelve 409 `*.idempotency_conflict`;
+- UUID de dominio repetido con payload distinto también devuelve 409;
+- un timeout del cliente no autoriza generar una key nueva para la misma
+  intención física.
+
+Automation usa `If-Match` con una versión entera/ETag fuerte. Un writer con
+versión obsoleta recibe 412; no hay last-write-wins silencioso. La retención
+exacta de registros de idempotencia se fija junto a HD-012 y debe superar el
+máximo periodo válido de retry/offline.
+
+## Telemetría
+
+Cada medición contiene `event_uuid`, `device_key`, `captured_at` y `readings`.
+Una propiedad ausente significa lectura no válida/no disponible; `0` es un
+valor real. `ingested_at` lo asigna el servidor y no sustituye `captured_at`.
+
+El batch acepta 1–100 mediciones y devuelve receipt por evento. Un duplicado
+idéntico es éxito idempotente; un UUID con contenido diferente es conflicto.
+Las columnas legacy `ph_value`, `ce_value`, `tagua_value`, `us_value`,
+`tam_value`, `hum_value` se adaptan en frontera y nunca aparecen en v1.
+
+## Commands, ACK y estado reportado
+
+Crear un command devuelve HTTP 202 con `status_key=pending`. El lifecycle Core
+permanece:
+
+```text
+pending → sent → acknowledged
+pending/sent → failed
+pending → expired
+```
+
+- persistencia API no es `sent`;
+- publicación MQTT/lectura de feed no es ACK;
+- `ACK accepted` del Arduino se conserva como evidencia, pero Core sigue
+  `sent`;
+- solo `ACK completed` válido permite `acknowledged`;
+- `reported_state` cambia únicamente por un evento STATE válido;
+- `desired_state` nunca se copia como `reported_state`.
+
+`set_state` requiere `target_state`; `run_for` requiere `duration_ms`; ambos
+requieren `command_uuid` y `expires_at`. El transporte backend↔Edge seguirá
+TLS/no-retained/idempotente, pero OpenAPI no fija todavía topics MQTT.
+
+## Dosificación
+
+`POST dosing-requests` conserva `command_uuid`, `nutrient_key`, `amount_ml` y
+expiry y termina creando una orden durable `run_for`. La respuesta 202 no crea
+`nutrient_applications`. Una aplicación solo aparece tras evidencia terminal
+real y mantiene su propio `application_uuid`/`applied_at`.
+
+Core v3 no persiste hoy una relación durable entre `nutrient_applications` y
+`actuator_commands`. Por ello la representación v1 no expone ni inventa un
+`command_uuid` en la aplicación confirmada. Si HD-012 necesita esa correlación,
+debe diseñarla y persistirla explícitamente antes de incorporarla al contrato.
+
+Manual dosing permanece; Automation no lo reemplaza ni llama una ruta
+semánticamente manual.
+
+## Automation
+
+La representación v1 conserva acciones `set_state`, `run_for` y
+`nutrient_dose`, schedules `once`, `daily`, `weekdays`, timezone IANA, días ISO
+1–7 y grace 1–3600 s. Crear una regla la deja deshabilitada; habilitarla exige
+PATCH versionado. DELETE es lógico y deshabilita la regla.
+
+`automation_executions.dispatched` solo enlaza un command aceptado por el
+adaptador. No significa ACK físico. El Edge headless ejecutará una copia
+versionada cuando HD-012 diseñe publicación/sync y dedupe de ocurrencias.
+
+## Sync/offline
+
+El OpenAPI fija la frontera exterior mínima que HD-012 necesita:
+
+- batch versionado con `batch_uuid`, `device_key` y máximo 100 eventos;
+- cada evento tiene UUID, tipo, versión, timestamp, agregado/key y payload;
+- respuesta por evento: `accepted`, `duplicate` o `rejected`;
+- aceptación parcial es visible, nunca se infiere por HTTP global;
+- feed de commands usa cursor; leerlo no confirma recepción/ejecución;
+- el bearer Edge está ligado a un sitio/dispositivo y scopes de sync.
+
+Los schemas particulares de cada `event_type`, backoff durable, receipt de
+command al journal, retención y resolución de conflictos pertenecen a HD-012.
+No se confunden Core `sync_outbox`, Edge SQLite outbox ni la tabla de
+idempotencia API.
+
+## Compatibilidad legacy
+
+WB-001 congeló los endpoints que usa Mobile: login, sensores, mediciones,
+hortaliza actual y cambio. El rollout será side-by-side:
+
+1. implementar `/api/v1` detrás de tests sin tocar `/api/*`;
+2. migrar Mobile a tokens, keys y DTO v1;
+3. medir uso legacy y mantener adapter explícito para IDs/campos antiguos;
+4. retirar MQTT directo y `passwordPlain` en tareas Mobile coordinadas;
+5. deprecar/eliminar legacy solo mediante issue, evidencia de cero consumidores
+   y aprobación de cambio incompatible.
+
+No se promete compatibilidad por ID de cultivo. En particular, los IDs 3/4 de
+Mobile contradicen el orden Core; v1 solo usa `crop_key`.
+
+### Matriz de transición comprobada
+
+| Consumidor actual | Contrato legacy | Destino v1 | Regla de migración |
+|---|---|---|---|
+| Mobile login | `POST /api/login` sin token | `POST /api/v1/auth/token` + refresh | Migrar almacenamiento a token seguro; no persistir password plano |
+| Mobile sensores | `GET /api/sensores` | `GET .../catalogs/sensors` | Adaptar IDs/nombres a `sensor_key` |
+| Mobile mediciones | `GET /api/registro-mediciones` | `GET .../telemetry/measurements` | Mapear columnas legacy; conservar zero/missing y UTC |
+| Mobile cultivo actual | `GET /api/hortaliza/actual` | `GET .../cycles?active=true` | Usar `crop_key`/`cycle_uuid`, nunca ID remoto |
+| Mobile cambio cultivo | `POST /api/hortaliza/cambiar` | `POST/PATCH .../cycles` | Aplicar permiso y single-active guard |
+| Web/Mobile actuadores | MQTT directo y estado optimista | `POST .../commands` + `GET .../commands/{uuid}` | Retirar publish directo; mostrar lifecycle y STATE real |
+| Web dosing/Automation | DB/MQTT legacy | recursos v1 versionados | Migración posterior, sin crear ACK/aplicación ficticios |
+| Edge simulado | `FakeCentralApi` interno | sync/events + sync/commands | HD-012 especializa eventos, identidad y retry durable |
+
+Las rutas legacy permanecen caracterizadas por tests WB-001 hasta que cada
+consumidor migre. Una retirada exige evidencia de cero consumidores y el gate
+de contrato incompatible.
+
+## Decisiones abiertas / HARD GATE
+
+Antes de marcar WB-002 Accepted e implementar se requiere aprobar:
+
+1. matriz rol→scope propuesta en `API_SECURITY.md`, porque Desktop, Web y
+   Mobile legacy no aplican la misma autorización;
+2. lifecycle exacto de tokens (duraciones/refresh) y bootstrap de identidad
+   Edge;
+3. retención mínima de idempotencia y ventana offline;
+4. si el contrato genérico `SyncEvent.payload` se especializa en OpenAPI v1 o
+   en un catálogo HD-012 versionado separado.
+
+No hay endpoint implementado, migration ejecutada, credencial creada, push ni
+deployment como resultado de este diseño.

@@ -1,0 +1,7 @@
+{
+  "command_uuid": "6d225f7f-690f-4dfa-b699-d25f2286cbba",
+  "actuator_key": "fan",
+  "command_key": "set_state",
+  "target_state": 1,
+  "expires_at": "2026-09-06T18:05:00Z"
+}

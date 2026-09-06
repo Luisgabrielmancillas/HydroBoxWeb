@@ -1,0 +1,1632 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HydroBox Central API",
+    "version": "1.0.0-draft",
+    "description": "PROPOSED additive API contract. It does not describe the unversioned legacy routes."
+  },
+  "x-hydrobox-status": "PROPOSED",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same-origin server; deployment host remains environment-specific"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    { "name": "Health" },
+    { "name": "Auth" },
+    { "name": "Catalogs" },
+    { "name": "Cycles" },
+    { "name": "Telemetry" },
+    { "name": "Commands" },
+    { "name": "Dosing" },
+    { "name": "Automation" },
+    { "name": "Alerts" },
+    { "name": "Sync" }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": ["Health"],
+        "operationId": "getHealth",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Process is alive; no dependency or secret details are exposed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthEnvelope" }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/auth/token": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "issueToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TokenRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Short-lived access token and rotating refresh token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "refreshToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RefreshTokenRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Both tokens are rotated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "revokeCurrentTokenFamily",
+        "x-required-scopes": ["profile:read"],
+        "responses": {
+          "204": { "description": "Current token family revoked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": ["Auth"],
+        "operationId": "getCurrentPrincipal",
+        "x-required-scopes": ["profile:read"],
+        "responses": {
+          "200": {
+            "description": "Authenticated principal",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PrincipalEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/sensors": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listSensors",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical sensor catalog",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SensorListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/actuators": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listActuators",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical actuator catalog and separately reported state",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ActuatorListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/nutrients": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listNutrients",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical nutrient catalog",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NutrientListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/crops": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listCrops",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical crop catalog; no numeric identity is exposed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CropListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/crops/{crop_key}/sensor-ranges": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listCropSensorRanges",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CropKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Configured ranges; absent sensor means no configured range",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SensorRangeListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/cycles": {
+      "get": {
+        "tags": ["Cycles"],
+        "operationId": "listCropCycles",
+        "x-required-scopes": ["cycle:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "description": "Filter the globally active cycle when true",
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page ordered by creation and UUID; active=true returns zero or one item",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Cycles"],
+        "operationId": "createCropCycle",
+        "x-required-scopes": ["cycle:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CycleCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cycle created idempotently",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/cycles/{cycle_uuid}": {
+      "get": {
+        "tags": ["Cycles"],
+        "operationId": "getCropCycle",
+        "x-required-scopes": ["cycle:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CycleUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cycle by stable UUID",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Cycles"],
+        "operationId": "updateCropCycle",
+        "x-required-scopes": ["cycle:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CycleUuid" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": { "$ref": "#/components/schemas/CyclePatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cycle updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/telemetry/measurements": {
+      "get": {
+        "tags": ["Telemetry"],
+        "operationId": "listMeasurements",
+        "x-required-scopes": ["telemetry:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "captured_from",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/UtcTimestamp" }
+          },
+          {
+            "name": "captured_before",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/UtcTimestamp" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page ordered by captured_at and event_uuid",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MeasurementListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/telemetry/batches": {
+      "post": {
+        "tags": ["Telemetry"],
+        "operationId": "ingestMeasurementBatch",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["telemetry:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MeasurementBatchCreate" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Events durably accepted; duplicates report their original receipt",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IngestReceiptEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/commands": {
+      "get": {
+        "tags": ["Commands"],
+        "operationId": "listCommands",
+        "x-required-scopes": ["command:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page of command projections",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Commands"],
+        "operationId": "createCommand",
+        "x-required-scopes": ["command:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CommandCreate" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Command recorded as pending; this is not sent or physical ACK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/commands/{command_uuid}": {
+      "get": {
+        "tags": ["Commands"],
+        "operationId": "getCommand",
+        "x-required-scopes": ["command:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CommandUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Command lifecycle and physical evidence projection",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/dosing-requests": {
+      "post": {
+        "tags": ["Dosing"],
+        "operationId": "createManualDosingRequest",
+        "x-required-scopes": ["dosing:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DosingRequestCreate" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Manual dose command recorded; no nutrient application exists yet",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/nutrient-applications": {
+      "get": {
+        "tags": ["Dosing"],
+        "operationId": "listNutrientApplications",
+        "x-required-scopes": ["dosing:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Only physically confirmed nutrient applications",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NutrientApplicationListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/automations": {
+      "get": {
+        "tags": ["Automation"],
+        "operationId": "listAutomations",
+        "x-required-scopes": ["automation:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned central rule definitions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Automation"],
+        "operationId": "createAutomation",
+        "x-required-scopes": ["automation:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AutomationCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Disabled-by-default rule created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/automations/{rule_uuid}": {
+      "get": {
+        "tags": ["Automation"],
+        "operationId": "getAutomation",
+        "x-required-scopes": ["automation:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/RuleUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rule and current schedule",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Automation"],
+        "operationId": "updateAutomation",
+        "x-required-scopes": ["automation:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/RuleUuid" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": { "$ref": "#/components/schemas/AutomationPatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rule updated with a new resource version",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      },
+      "delete": {
+        "tags": ["Automation"],
+        "operationId": "deleteAutomation",
+        "x-required-scopes": ["automation:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/RuleUuid" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "responses": {
+          "204": { "description": "Rule disabled and logically deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/automation-executions": {
+      "get": {
+        "tags": ["Automation"],
+        "operationId": "listAutomationExecutions",
+        "x-required-scopes": ["automation:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Immutable execution history; dispatched is not physical ACK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationExecutionListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/alerts": {
+      "get": {
+        "tags": ["Alerts"],
+        "operationId": "listAlerts",
+        "x-required-scopes": ["alert:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alert projections; rule generation is outside WB-002",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AlertListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/alerts/{alert_uuid}/acknowledgements": {
+      "post": {
+        "tags": ["Alerts"],
+        "operationId": "acknowledgeAlert",
+        "x-required-scopes": ["alert:acknowledge"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/AlertUuid" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "201": {
+            "description": "User acknowledgement recorded idempotently",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AlertEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/events": {
+      "post": {
+        "tags": ["Sync"],
+        "operationId": "ingestEdgeEvents",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["sync:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SyncEventBatch" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Per-event receipts; partial durable acceptance is explicit",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IngestReceiptEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/commands": {
+      "get": {
+        "tags": ["Sync"],
+        "operationId": "pullEdgeCommands",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["sync:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stable command feed; reading it is not command ACK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "Short-lived opaque user access token; never accepted in query strings"
+      },
+      "edgeBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "Rotatable service credential bound to one site/device identity"
+      }
+    },
+    "parameters": {
+      "SiteKey": {
+        "name": "site_key",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/LogicalKey" }
+      },
+      "CropKey": {
+        "name": "crop_key",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/LogicalKey" }
+      },
+      "CycleUuid": {
+        "name": "cycle_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "CommandUuid": {
+        "name": "command_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "RuleUuid": {
+        "name": "rule_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "AlertUuid": {
+        "name": "alert_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque, endpoint-specific continuation cursor",
+        "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "UUID for the HTTP operation. Reuse with a different canonical body returns 409.",
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "Strong ETag containing the last observed resource version",
+        "schema": { "type": "string", "pattern": "^\\\"[1-9][0-9]*\\\"$" }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing, invalid, expired or revoked credential",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "Forbidden": {
+        "description": "Principal lacks site membership or required scope",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "NotFound": {
+        "description": "Resource not found within the authorized site",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "Conflict": {
+        "description": "Idempotency conflict, lifecycle conflict or single-active-cycle conflict",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "PreconditionFailed": {
+        "description": "ETag/resource version is stale",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "ValidationFailed": {
+        "description": "Request validation failed",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded",
+        "headers": {
+          "Retry-After": { "schema": { "type": "integer", "minimum": 1 } }
+        },
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "ServiceUnavailable": {
+        "description": "Required dependency is unavailable",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      }
+    },
+    "schemas": {
+      "Uuid": {
+        "type": "string",
+        "format": "uuid",
+        "example": "d65b6df8-cfca-4ed4-8175-4f9f1f01e875"
+      },
+      "LogicalKey": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+        "example": "greenhouse_a"
+      },
+      "UtcTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "Z$",
+        "example": "2026-09-06T18:30:00.123456Z"
+      },
+      "Meta": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["api_version", "request_id"],
+        "properties": {
+          "api_version": { "type": "string", "const": "1" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" }
+        }
+      },
+      "PageMeta": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["api_version", "request_id", "has_more", "next_cursor"],
+        "properties": {
+          "api_version": { "type": "string", "const": "1" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" },
+          "has_more": { "type": "boolean" },
+          "next_cursor": { "type": ["string", "null"] }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "title", "status", "code", "detail", "request_id"],
+        "properties": {
+          "type": { "type": "string", "format": "uri-reference" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]+$",
+            "example": "command.idempotency_conflict"
+          },
+          "detail": { "type": "string" },
+          "instance": { "type": ["string", "null"], "format": "uri-reference" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      },
+      "HealthEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "time"],
+            "properties": {
+              "status": { "type": "string", "enum": ["ok", "degraded"] },
+              "time": { "$ref": "#/components/schemas/UtcTimestamp" }
+            }
+          },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "TokenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email", "password", "device_name"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "password": { "type": "string", "format": "password", "minLength": 1, "maxLength": 1024 },
+          "device_name": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      },
+      "RefreshTokenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["refresh_token"],
+        "properties": {
+          "refresh_token": { "type": "string", "minLength": 32, "maxLength": 2048 }
+        }
+      },
+      "TokenEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["token_type", "access_token", "access_expires_at", "refresh_token", "refresh_expires_at"],
+            "properties": {
+              "token_type": { "type": "string", "const": "Bearer" },
+              "access_token": { "type": "string", "minLength": 32 },
+              "access_expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+              "refresh_token": { "type": "string", "minLength": 32 },
+              "refresh_expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+            }
+          },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "Principal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["principal_uuid", "principal_type", "name", "role_key", "status_key", "site_keys", "scopes"],
+        "properties": {
+          "principal_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "principal_type": { "type": "string", "enum": ["user", "edge_service"] },
+          "name": { "type": "string" },
+          "email": { "type": ["string", "null"], "format": "email" },
+          "role_key": { "type": ["string", "null"], "enum": ["administrator", "operator", null] },
+          "status_key": { "type": "string", "enum": ["requested", "active", "inactive"] },
+          "site_keys": { "type": "array", "items": { "$ref": "#/components/schemas/LogicalKey" }, "uniqueItems": true },
+          "scopes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        }
+      },
+      "PrincipalEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "meta"],
+        "properties": {
+          "data": { "$ref": "#/components/schemas/Principal" },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "Sensor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "name", "unit_symbol", "display_order", "is_active"],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "enum": ["ph", "water_temperature", "orp", "water_level", "air_temperature", "air_humidity"]
+          },
+          "name": { "type": "string" },
+          "unit_symbol": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "display_order": { "type": "integer", "minimum": 1 },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "ActuatorState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["desired_state", "reported_state", "availability_key"],
+        "properties": {
+          "desired_state": { "type": "integer", "enum": [0, 1] },
+          "reported_state": { "type": ["integer", "null"], "enum": [0, 1, null] },
+          "availability_key": { "type": "string", "enum": ["unknown", "online", "offline"] },
+          "desired_changed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "reported_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "last_seen_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+        }
+      },
+      "Actuator": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actuator_key", "name", "actuator_type", "safe_state", "is_active", "state"],
+        "properties": {
+          "actuator_key": {
+            "type": "string",
+            "enum": ["flora_grow_pump", "flora_micro_pump", "flora_bloom_pump", "water_pump", "led_lamp", "fan"]
+          },
+          "name": { "type": "string" },
+          "actuator_type": { "type": "string" },
+          "safe_state": { "type": "integer", "enum": [0, 1] },
+          "is_active": { "type": "boolean" },
+          "state": { "$ref": "#/components/schemas/ActuatorState" }
+        }
+      },
+      "Nutrient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nutrient_key", "name", "dosing_actuator_key", "is_active"],
+        "properties": {
+          "nutrient_key": { "type": "string", "enum": ["flora_grow", "flora_micro", "flora_bloom"] },
+          "name": { "type": "string" },
+          "dosing_actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "description": { "type": ["string", "null"] },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "Crop": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["crop_key", "name", "default_cycle_days", "is_active"],
+        "properties": {
+          "crop_key": { "type": "string", "enum": ["lettuce", "spinach", "chard", "arugula", "basil", "mustard"] },
+          "name": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "default_cycle_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "SensorRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "unit_symbol", "min_value", "max_value"],
+        "properties": {
+          "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "unit_symbol": { "type": "string" },
+          "min_value": { "type": "number" },
+          "max_value": { "type": "number" }
+        }
+      },
+      "Cycle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cycle_uuid", "crop_key", "started_at", "ended_at", "planned_duration_days", "is_active", "source", "created_at"],
+        "properties": {
+          "cycle_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "crop_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "started_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "ended_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "planned_duration_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" },
+          "source": { "type": "string" },
+          "notes": { "type": ["string", "null"], "maxLength": 500 },
+          "created_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "updated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+        }
+      },
+      "CycleCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cycle_uuid", "crop_key", "is_active"],
+        "properties": {
+          "cycle_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "crop_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "started_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "planned_duration_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" },
+          "notes": { "type": ["string", "null"], "maxLength": 500 }
+        }
+      },
+      "CyclePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "ended_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "planned_duration_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" },
+          "notes": { "type": ["string", "null"], "maxLength": 500 }
+        }
+      },
+      "Measurement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "device_key", "source_record_key", "captured_at", "ingested_at", "crop_key", "cycle_uuid", "readings"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_record_key": { "type": ["string", "null"], "maxLength": 100 },
+          "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "ingested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
+          "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "readings": { "$ref": "#/components/schemas/Readings" }
+        }
+      },
+      "MeasurementCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "device_key", "captured_at", "readings"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_record_key": { "type": ["string", "null"], "maxLength": 100 },
+          "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
+          "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "readings": { "$ref": "#/components/schemas/Readings" }
+        }
+      },
+      "Readings": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "ph": { "type": "number" },
+          "water_temperature": { "type": "number" },
+          "orp": { "type": "number" },
+          "water_level": { "type": "number" },
+          "air_temperature": { "type": "number" },
+          "air_humidity": { "type": "number" }
+        },
+        "description": "Missing property means no valid reading; numeric zero is a real reading"
+      },
+      "MeasurementBatchCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batch_uuid", "payload_version", "measurements"],
+        "properties": {
+          "batch_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "payload_version": { "type": "integer", "const": 1 },
+          "measurements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "x-hydrobox-unique-by": "event_uuid",
+            "items": { "$ref": "#/components/schemas/MeasurementCreate" }
+          }
+        }
+      },
+      "SetStateCommandCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "target_state", "expires_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "const": "set_state" },
+          "target_state": { "type": "integer", "enum": [0, 1] },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "RunForCommandCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "duration_ms", "expires_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "const": "run_for" },
+          "duration_ms": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CommandCreate": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/SetStateCommandCreate" },
+          { "$ref": "#/components/schemas/RunForCommandCreate" }
+        ],
+        "discriminator": { "propertyName": "command_key" }
+      },
+      "Command": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "status_key", "requested_at", "expires_at", "physical_evidence"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "enum": ["set_state", "run_for"] },
+          "target_state": { "type": ["integer", "null"], "enum": [0, 1, null] },
+          "duration_ms": { "type": ["integer", "null"], "minimum": 1 },
+          "status_key": { "type": "string", "enum": ["pending", "sent", "acknowledged", "failed", "expired"] },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "sent_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "acknowledged_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "failed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "error_code": { "type": ["string", "null"] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 },
+          "physical_evidence": { "$ref": "#/components/schemas/PhysicalEvidence" }
+        }
+      },
+      "PhysicalEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["accepted_at", "completed_at", "completion_basis", "reported_state"],
+        "properties": {
+          "accepted_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "completed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "completion_basis": { "type": ["string", "null"], "enum": ["output_applied", "feedback_verified", "safe_state_applied", null] },
+          "reported_state": { "type": ["integer", "null"], "enum": [0, 1, null] }
+        },
+        "description": "accepted does not acknowledge Core; completed and STATE remain separate evidence"
+      },
+      "DosingRequestCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "nutrient_key", "amount_ml", "expires_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "NutrientApplication": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Confirmed physical application. Core v3 does not persist a durable command correlation, so v1 must not fabricate one.",
+        "required": ["application_uuid", "nutrient_key", "actuator_key", "amount_ml", "applied_at", "evidence_basis"],
+        "properties": {
+          "application_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
+          "applied_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "evidence_basis": { "type": "string", "enum": ["output_applied", "feedback_verified"] }
+        }
+      },
+      "Schedule": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/OnceSchedule" },
+          { "$ref": "#/components/schemas/DailySchedule" },
+          { "$ref": "#/components/schemas/WeekdaysSchedule" }
+        ],
+        "discriminator": { "propertyName": "schedule_type" }
+      },
+      "OnceSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule_type", "once_at", "misfire_grace_seconds"],
+        "properties": {
+          "schedule_type": { "type": "string", "const": "once" },
+          "once_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "misfire_grace_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "DailySchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule_type", "time_of_day", "timezone_name", "misfire_grace_seconds"],
+        "properties": {
+          "schedule_type": { "type": "string", "const": "daily" },
+          "time_of_day": { "type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$" },
+          "timezone_name": { "type": "string", "example": "America/Mexico_City" },
+          "misfire_grace_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "WeekdaysSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule_type", "time_of_day", "timezone_name", "iso_weekdays", "misfire_grace_seconds"],
+        "properties": {
+          "schedule_type": { "type": "string", "const": "weekdays" },
+          "time_of_day": { "type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$" },
+          "timezone_name": { "type": "string", "example": "America/Mexico_City" },
+          "iso_weekdays": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "integer", "minimum": 1, "maximum": 7 }
+          },
+          "misfire_grace_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "AutomationSetStateAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actuator_key", "action_key", "target_state"],
+        "properties": {
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "action_key": { "type": "string", "const": "set_state" },
+          "target_state": { "type": "integer", "enum": [0, 1] }
+        }
+      },
+      "AutomationRunForAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actuator_key", "action_key", "duration_seconds"],
+        "properties": {
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "action_key": { "type": "string", "const": "run_for" },
+          "duration_seconds": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "AutomationAction": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/AutomationSetStateAction" },
+          { "$ref": "#/components/schemas/AutomationRunForAction" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["actuator_key", "action_key", "nutrient_key", "amount_ml"],
+            "properties": {
+              "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+              "action_key": { "type": "string", "const": "nutrient_dose" },
+              "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+              "amount_ml": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        ]
+      },
+      "AutomationCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_uuid", "name", "action", "schedule"],
+        "properties": {
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "action": { "$ref": "#/components/schemas/AutomationAction" },
+          "schedule": { "$ref": "#/components/schemas/Schedule" }
+        },
+        "description": "Creation is always disabled; enabling requires a versioned PATCH"
+      },
+      "AutomationPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "action": { "$ref": "#/components/schemas/AutomationAction" },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "is_enabled": { "type": "boolean" }
+        }
+      },
+      "Automation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_uuid", "version", "name", "action", "schedule", "is_enabled", "deleted_at", "updated_at"],
+        "properties": {
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string" },
+          "action": { "$ref": "#/components/schemas/AutomationAction" },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "is_enabled": { "type": "boolean" },
+          "deleted_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "next_run_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "updated_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "AutomationExecution": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["execution_uuid", "rule_uuid", "scheduled_for", "status_key", "command_uuid"],
+        "properties": {
+          "execution_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "scheduled_for": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "status_key": { "type": "string", "enum": ["running", "dispatched", "skipped", "failed"] },
+          "command_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alert_uuid", "alert_key", "severity", "status_key", "occurred_at", "acknowledged_at"],
+        "properties": {
+          "alert_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "alert_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+          "status_key": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "acknowledged_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+        }
+      },
+      "SyncEventBatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batch_uuid", "payload_version", "device_key", "events"],
+        "properties": {
+          "batch_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "payload_version": { "type": "integer", "const": 1 },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "x-hydrobox-unique-by": "event_uuid",
+            "items": { "$ref": "#/components/schemas/SyncEvent" }
+          }
+        }
+      },
+      "SyncEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "event_type", "payload_version", "occurred_at", "aggregate_type", "aggregate_key", "payload"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "event_type": {
+            "type": "string",
+            "enum": ["telemetry.measurement_captured", "command.accepted", "command.completed", "command.failed", "actuator.state_reported", "nutrient.applied"]
+          },
+          "payload_version": { "type": "integer", "const": 1 },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "aggregate_type": { "type": "string", "enum": ["measurement", "command", "actuator", "nutrient_application"] },
+          "aggregate_key": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "payload": { "type": "object" }
+        },
+        "description": "Event-specific payload schemas remain the next HD-012 design unit"
+      },
+      "IngestReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "status", "received_at", "error"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "type": "string", "enum": ["accepted", "duplicate", "rejected"] },
+          "received_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "error": { "oneOf": [{ "$ref": "#/components/schemas/Problem" }, { "type": "null" }] }
+        }
+      },
+      "SensorListEnvelope": { "$ref": "#/components/schemas/GenericSensorListEnvelope" },
+      "GenericSensorListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Sensor" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "ActuatorListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Actuator" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "NutrientListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Nutrient" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CropListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Crop" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "SensorRangeListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/SensorRange" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CycleEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Cycle" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CycleListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Cycle" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "MeasurementListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Measurement" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "CommandEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Command" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CommandListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Command" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "NutrientApplicationListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/NutrientApplication" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AutomationEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Automation" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "AutomationListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Automation" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AutomationExecutionListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/AutomationExecution" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AlertEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Alert" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "AlertListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Alert" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "IngestReceiptEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/IngestReceipt" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      }
+    }
+  }
+}

@@ -39,8 +39,10 @@ AUDIT → DESIGN → IMPLEMENT → TEST → VERIFY → COMMIT → PUSH only with
 
 Después de disponer de dependencias y cuando el alcance lo permita, ejecutar tests Laravel y build frontend relevantes. Revisar `git diff --check`, diff completo y staging explícito. No hacer commit/push sin autorización.
 
-WB-002 es la siguiente subfase: diseñar OpenAPI/API central v1 sin modificar ni
-retirar silenciosamente las rutas legacy consumidas por Mobile.
+WB-002 dispone de un diseño **PROPOSED** en `docs/API_V1_DESIGN.md`,
+`docs/API_SECURITY.md` y `docs/api/openapi.json`, con ejemplos contractuales.
+No implementar endpoints ni retirar rutas legacy hasta cerrar los hard gates
+registrados en esos documentos y en la continuidad canónica Desktop.
 
 ## Flujo autónomo y de recuperación de Codex
 
