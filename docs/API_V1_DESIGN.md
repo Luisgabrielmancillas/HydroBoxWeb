@@ -2,7 +2,8 @@
 
 Actualizado: **2026-09-06**
 
-Estado: **PROPOSED / WB-002 / DESIGN ONLY**. No hay rutas v1 implementadas.
+Estado: **ACCEPTED / WB-002 COMPLETADO / DESIGN ONLY**. No hay rutas v1
+implementadas. La base contractual fue aprobada el **2026-09-06**.
 El contrato machine-readable está en `docs/api/openapi.json` y es aditivo: las
 rutas `/api/*` legacy continúan intactas durante la transición.
 
@@ -101,9 +102,10 @@ debe almacenar principal, sitio, operación, hash del body canónico y respuesta
   intención física.
 
 Automation usa `If-Match` con una versión entera/ETag fuerte. Un writer con
-versión obsoleta recibe 412; no hay last-write-wins silencioso. La retención
-exacta de registros de idempotencia se fija junto a HD-012 y debe superar el
-máximo periodo válido de retry/offline.
+versión obsoleta recibe 412; no hay last-write-wins silencioso. Los registros
+de idempotencia y sus respuestas se conservan al menos **90 días**. La ventana
+offline soportada inicialmente es de **30 días**; una intención más antigua
+requiere reconciliación explícita y no se reejecuta automáticamente.
 
 ## Telemetría
 
@@ -177,9 +179,11 @@ El OpenAPI fija la frontera exterior mínima que HD-012 necesita:
 - el bearer Edge está ligado a un sitio/dispositivo y scopes de sync.
 
 Los schemas particulares de cada `event_type`, backoff durable, receipt de
-command al journal, retención y resolución de conflictos pertenecen a HD-012.
-No se confunden Core `sync_outbox`, Edge SQLite outbox ni la tabla de
-idempotencia API.
+command al journal y resolución de conflictos pertenecen a HD-012 y se
+versionarán en un catálogo específico referenciado por OpenAPI. No se
+confunden Core `sync_outbox`, Edge SQLite outbox ni la tabla de idempotencia
+API. HD-012 debe respetar la retención mínima de 90 días y la ventana offline
+inicial de 30 días aprobadas para esta frontera.
 
 ## Compatibilidad legacy
 
@@ -213,17 +217,23 @@ Las rutas legacy permanecen caracterizadas por tests WB-001 hasta que cada
 consumidor migre. Una retirada exige evidencia de cero consumidores y el gate
 de contrato incompatible.
 
-## Decisiones abiertas / HARD GATE
+## Cierre de decisiones WB-002
 
-Antes de marcar WB-002 Accepted e implementar se requiere aprobar:
+La base v1 quedó aprobada el 2026-09-06:
 
-1. matriz rol→scope propuesta en `API_SECURITY.md`, porque Desktop, Web y
-   Mobile legacy no aplican la misma autorización;
-2. lifecycle exacto de tokens (duraciones/refresh) y bootstrap de identidad
-   Edge;
-3. retención mínima de idempotencia y ventana offline;
-4. si el contrato genérico `SyncEvent.payload` se especializa en OpenAPI v1 o
-   en un catálogo HD-012 versionado separado.
+1. Operator dispone de lectura y acuse de alertas; Administrator concentra
+   commands físicos, dosing, ciclos, Automation y administración; Edge solo
+   telemetry/sync de su propio sitio/dispositivo.
+2. El access token humano dura 15 minutos y el refresh token rotatorio hasta
+   30 días, con detección de reuse y revocación de familia.
+3. Edge usa un principal de servicio separado y acotado. El mecanismo concreto
+   de bootstrap/rotación se diseñará en la fase de seguridad del servidor y no
+   autoriza secretos provisionales.
+4. Idempotencia/receipts se conservan al menos 90 días y la ventana offline
+   inicial es de 30 días.
+5. Los schemas específicos de eventos sync se versionan en HD-012 y se
+   referencian desde OpenAPI.
 
-No hay endpoint implementado, migration ejecutada, credencial creada, push ni
-deployment como resultado de este diseño.
+No hay endpoint implementado, migration ejecutada, credencial creada ni
+deployment como resultado de este diseño. Implementar y retirar legacy siguen
+siendo unidades posteriores y separadas.

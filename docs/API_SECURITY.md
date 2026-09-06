@@ -2,7 +2,8 @@
 
 Actualizado: **2026-09-06**
 
-Estado: **PROPOSED / WB-002 / REQUIERE APROBACIÓN**.
+Estado: **ACCEPTED / WB-002 COMPLETADO / DESIGN ONLY**. Aprobado el
+**2026-09-06**; no implica credenciales ni deployment creados.
 
 ## Principios
 
@@ -16,13 +17,13 @@ Estado: **PROPOSED / WB-002 / REQUIERE APROBACIÓN**.
 - El backend registra request UUID, principal UUID, sitio, operación, resultado
   y latencia sin registrar bodies sensibles.
 
-## Autenticación humana propuesta
+## Autenticación humana aceptada
 
 Mobile usa un access token opaco breve y un refresh token rotatorio. El login
 recibe email/password una vez; Mobile debe borrar `passwordPlain` y guardar
 tokens solo en almacenamiento seguro del sistema.
 
-Parámetros iniciales a aprobar:
+Parámetros iniciales aceptados:
 
 - access token: 15 minutos;
 - refresh token: 30 días máximos;
@@ -36,16 +37,17 @@ La sesión Blade Web puede continuar con cookie `Secure`, `HttpOnly`,
 `SameSite=Lax/Strict` y CSRF. No se entrega refresh token al JavaScript del
 navegador. CORS usa allowlist exacta y nunca `*` con credenciales.
 
-## Identidad Edge propuesta
+## Identidad Edge aceptada
 
 Edge usa un principal de servicio distinto, ligado a un único `site_key` y
 `device_key`, con scopes `telemetry:write`, `sync:write` y `sync:read`. No puede
 administrar usuarios ni definir reglas por sí mismo.
 
-El bootstrap/rotación concreta permanece GATED: no se crea una clave real en
-WB-002. La infraestructura debe permitir revocación por dispositivo, rotación
-sin reinstalar la aplicación y, posteriormente, mTLS si el servidor
-universitario lo soporta.
+El principal separado y sus scopes están aceptados. El bootstrap/rotación
+concretos permanecen PENDIENTES para la fase de seguridad del servidor: no se
+crea una clave real en WB-002. La infraestructura debe permitir revocación por
+dispositivo, rotación sin reinstalar la aplicación y, posteriormente, mTLS si
+el servidor universitario lo soporta.
 
 ## Scopes
 
@@ -61,9 +63,9 @@ universitario lo soporta.
 | `alert:read`, `alert:acknowledge` | alertas y acuse humano |
 | `sync:read`, `sync:write` | feed/outbox exclusivo Edge |
 
-## Matriz rol→scope propuesta
+## Matriz rol→scope aceptada
 
-Esta matriz es conservadora y no está Accepted:
+Esta matriz conservadora fue aceptada el 2026-09-06:
 
 | Capacidad | Operator | Administrator | Edge service |
 |---|---:|---:|---:|
@@ -76,9 +78,10 @@ Esta matriz es conservadora y no está Accepted:
 | Ingerir telemetría/eventos y leer feed Edge | no | no | sí, solo su sitio |
 | Gestionar usuarios/sitios/credenciales | no | sí | no |
 
-Razón del gate: Desktop deja a operator entrar a ActuatorView, Web exige admin
-para mutaciones SCADA y Mobile legacy no recibe rol. Elegir otra matriz cambia
-capacidad de producto y debe quedar Accepted explícitamente.
+Desktop legacy deja a operator entrar a ActuatorView, Web legacy exige admin
+para mutaciones SCADA y Mobile legacy no recibe rol. La migración v1 aplicará
+la matriz anterior; ampliarla cambia capacidad de producto y exige una nueva
+decisión explícita.
 
 ## Rate limit y abuso propuestos
 

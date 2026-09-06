@@ -20,11 +20,11 @@ function openApiV1LocalReferences(array $document): array
     return array_values(array_unique($references));
 }
 
-test('OpenAPI v1 draft is valid JSON with an additive versioned surface', function () {
+test('accepted OpenAPI v1 design is valid JSON with an additive versioned surface', function () {
     $document = openApiV1Document();
 
     expect($document['openapi'])->toBe('3.1.0')
-        ->and($document['x-hydrobox-status'])->toBe('PROPOSED')
+        ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
         ->and($document['paths'])->toHaveCount(25);
 

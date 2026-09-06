@@ -28,7 +28,8 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - No asumir que las rutas API actuales están protegidas: `routes/api.php` no muestra middleware auth en la auditoría actual.
 - No ejecutar migraciones contra una DB compartida/desconocida. No adaptar aún el esquema legacy a DB v2 sin diseño y tarea explícita.
 - MQTT directo desde Web es transicional; comandos futuros requieren IDs, expiration, deduplicación y ACK real.
-- No crear un cuarto repo API por defecto; la ubicación definitiva de API dentro de este backend sigue **PROPOSED**.
+- No crear un cuarto repo API por defecto; la API central v1 aceptada pertenece
+  a este backend Web.
 - No leer/publicar `.env`, tokens, passwords o claves. Usar placeholders abstractos.
 
 ## Flujo y verificación
@@ -39,10 +40,11 @@ AUDIT → DESIGN → IMPLEMENT → TEST → VERIFY → COMMIT → PUSH only with
 
 Después de disponer de dependencias y cuando el alcance lo permita, ejecutar tests Laravel y build frontend relevantes. Revisar `git diff --check`, diff completo y staging explícito. No hacer commit/push sin autorización.
 
-WB-002 dispone de un diseño **PROPOSED** en `docs/API_V1_DESIGN.md`,
-`docs/API_SECURITY.md` y `docs/api/openapi.json`, con ejemplos contractuales.
-No implementar endpoints ni retirar rutas legacy hasta cerrar los hard gates
-registrados en esos documentos y en la continuidad canónica Desktop.
+WB-002 dispone de un diseño **ACCEPTED / DESIGN ONLY** en
+`docs/API_V1_DESIGN.md`, `docs/API_SECURITY.md` y `docs/api/openapi.json`, con
+ejemplos contractuales. Implementar endpoints solo dentro de las unidades
+WB-003/WB-004 y no retirar rutas legacy sin evidencia de cero consumidores y
+aprobación del cambio incompatible.
 
 ## Flujo autónomo y de recuperación de Codex
 

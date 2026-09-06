@@ -3,9 +3,9 @@
   "info": {
     "title": "HydroBox Central API",
     "version": "1.0.0-draft",
-    "description": "PROPOSED additive API contract. It does not describe the unversioned legacy routes."
+    "description": "Accepted additive API contract. It does not describe the unversioned legacy routes or imply that v1 endpoints are implemented."
   },
-  "x-hydrobox-status": "PROPOSED",
+  "x-hydrobox-status": "ACCEPTED_DESIGN_ONLY",
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "servers": [
     {

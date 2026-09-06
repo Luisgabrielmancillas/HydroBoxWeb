@@ -63,5 +63,7 @@ retirar las rutas legacy. Consultar:
 - [OpenAPI 3.1](docs/api/openapi.json);
 - [ejemplos contractuales](docs/api/examples/).
 
-Todo este contrato permanece **PROPOSED** hasta cerrar sus hard gates de
-autorización, identidad Edge, retención idempotente y schemas de sync.
+El diseño WB-002 fue **ACCEPTED** el 2026-09-06. Sigue siendo DESIGN ONLY: no
+hay endpoints v1 implementados. Los schemas específicos de sync se definirán
+en HD-012 y el bootstrap de credenciales Edge en la fase de seguridad del
+servidor.
