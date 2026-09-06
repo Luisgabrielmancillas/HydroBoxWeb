@@ -30,7 +30,7 @@ Entorno validado el 2026-09-06:
 - Node 26.5.0 y npm 11.17.0.
 - Composer: 105 paquetes runtime y 49 de desarrollo fijados.
 - npm lockfile v3: 278 entradas fijadas.
-- Pest: 25/25 tests, 62 assertions.
+- Pest: 31/31 tests, incluidos contratos de caracterización Mobile legacy.
 - Vite: 56 módulos transformados; build satisfactorio.
 
 El fixture `UserFactory` representa una cuenta habilitada (`Activo`) y las
@@ -38,6 +38,17 @@ pruebas de autenticación/registro reflejan el comportamiento existente: login
 hacia SCADA y alta como solicitud no autenticada. No se alteró esa política.
 
 ## Límites legacy declarados
+
+Mobile consume actualmente esta superficie no versionada, cubierta por
+characterization tests sin promoverla a contrato objetivo:
+
+| Método | Ruta | Dependencia principal |
+|---|---|---|
+| POST | `/api/login` | `email`, `password`; devuelve `success/message/user` sin token |
+| GET | `/api/sensores` | IDs y nombres físicos legacy |
+| GET | `/api/registro-mediciones` | columnas agregadas `*_value` y `fecha` |
+| GET | `/api/hortaliza/actual` | `id_hortaliza`, `nombre`, `seleccion` |
+| POST | `/api/hortaliza/cambiar` | `id_hortaliza` + procedure no versionado |
 
 - `routes/api.php` expone rutas sin middleware de autenticación visible.
 - `sp_cambiar_estado_actuador` y `sp_seleccionar_hortaliza` son requeridos por

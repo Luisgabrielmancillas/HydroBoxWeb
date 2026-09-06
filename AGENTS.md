@@ -16,7 +16,10 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - Pest/PHPUnit en `tests/`; scripts Composer `dev` y `test`; scripts npm `dev` y `build`.
 - Modelos y 23 migraciones actuales usan esquema legacy (`actuadores`, `sensores`, `config_sensores`, `registro_mediciones`, `seleccion_hortalizas`, etc.).
 - Hay rutas API y MQTT actuales, pero son **TRANSITIONAL**; no representan todavía la API central v1 ni DB v2.
-- El checkout auditado no contiene `.env.example`, `vendor/` ni `node_modules/`.
+- WB-001 está implementado: `.env.example` y el entorno de tests
+  son sanitizados; `vendor/` y `node_modules/` permanecen locales/ignorados.
+- La verificación canónica es `scripts/verify-web.ps1`; usa SQLite en memoria,
+  ejecuta los contratos Mobile legacy y compila Vite desde los locks.
 
 ## Reglas específicas
 
@@ -35,6 +38,9 @@ AUDIT → DESIGN → IMPLEMENT → TEST → VERIFY → COMMIT → PUSH only with
 ```
 
 Después de disponer de dependencias y cuando el alcance lo permita, ejecutar tests Laravel y build frontend relevantes. Revisar `git diff --check`, diff completo y staging explícito. No hacer commit/push sin autorización.
+
+WB-002 es la siguiente subfase: diseñar OpenAPI/API central v1 sin modificar ni
+retirar silenciosamente las rutas legacy consumidas por Mobile.
 
 ## Flujo autónomo y de recuperación de Codex
 
