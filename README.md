@@ -53,17 +53,25 @@ Consulta [docs/WEB_BASELINE.md](docs/WEB_BASELINE.md) para el inventario,
 límites conocidos y la transición planificada. La continuidad global del
 proyecto está en `../Desktop/docs/project/`.
 
-## API central v1 propuesta
+## API central v1 aceptada como diseño
 
-WB-002 define una superficie aditiva `/api/v1` sin implementar endpoints ni
-retirar las rutas legacy. Consultar:
+WB-002 definió una superficie aditiva `/api/v1`; la implementación incremental
+no retira las rutas legacy. Consultar:
 
 - [diseño funcional](docs/API_V1_DESIGN.md);
 - [modelo de seguridad](docs/API_SECURITY.md);
 - [OpenAPI 3.1](docs/api/openapi.json);
 - [ejemplos contractuales](docs/api/examples/).
 
-El diseño WB-002 fue **ACCEPTED** el 2026-09-06. Sigue siendo DESIGN ONLY: no
-hay endpoints v1 implementados. Los schemas específicos de sync se definirán
-en HD-012 y el bootstrap de credenciales Edge en la fase de seguridad del
-servidor.
+El diseño WB-002 fue **ACCEPTED** el 2026-09-06. `WB-003` implementa la
+superficie por vertical slices y ya incorpora los cinco endpoints de catálogos.
+Los schemas específicos de sync se definirán en HD-012 y el bootstrap de
+credenciales Edge en la fase de seguridad del servidor.
+
+La implementación incremental continúa en `WB-003` ([GitHub #5](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/5)).
+Core v3 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
+siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
+migrations Laravel.
+
+El estado y siguiente slice de WB-003 están en
+[docs/WB_003_IMPLEMENTATION.md](docs/WB_003_IMPLEMENTATION.md).

@@ -18,9 +18,26 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin'   => \App\Http\Middleware\AdminOnly::class,
             'restrict.chatify'  => \App\Http\Middleware\RestrictChatifyDms::class,
             'chat.desktop'     => \App\Http\Middleware\ChatDesktopOnly::class,
+            'api.v1.request-id' => \App\Http\Middleware\AssignApiV1RequestId::class,
+            'api.v1.access' => \App\Http\Middleware\RequireApiV1Access::class,
         ]);
         
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Manejo de excepciones
+        $exceptions->render(function (
+            \Illuminate\Auth\AuthenticationException $exception,
+            \Illuminate\Http\Request $request,
+        ) {
+            if (! $request->is('api/v1/*')) {
+                return null;
+            }
+
+            return \App\Http\Responses\ApiV1Response::problem(
+                $request,
+                401,
+                'auth.token_revoked',
+                'Authentication required',
+                'A valid bearer token is required.',
+            );
+        });
     })->create();

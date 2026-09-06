@@ -91,6 +91,27 @@ return [
             ]) : [],
         ],
 
+        // HydroBox Core v3 is owned by Desktop/database and installed through
+        // its SQL scripts. Laravel consumes it; it does not migrate a copy.
+        'hydrobox_core' => [
+            'driver' => 'mariadb',
+            'host' => env('HYDROBOX_CORE_DB_HOST', '127.0.0.1'),
+            'port' => env('HYDROBOX_CORE_DB_PORT', '3306'),
+            'database' => 'hydrobox',
+            'username' => env('HYDROBOX_CORE_DB_USERNAME', 'hydro'),
+            'password' => env('HYDROBOX_CORE_DB_PASSWORD', ''),
+            'unix_socket' => env('HYDROBOX_CORE_DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                PDO::MYSQL_ATTR_SSL_CA => env('HYDROBOX_CORE_DB_SSL_CA'),
+            ]) : [],
+        ],
+
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),

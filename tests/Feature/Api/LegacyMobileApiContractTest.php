@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\Route;
 
 test('legacy API route surface remains explicit', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
-        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
+        ->filter(fn ($route) => str_starts_with($route->uri(), 'api/')
+            && ! str_starts_with($route->uri(), 'api/v1/'))
         ->flatMap(fn ($route) => collect($route->methods())
             ->reject(fn (string $method) => $method === 'HEAD')
             ->map(fn (string $method) => "$method {$route->uri()}"))
