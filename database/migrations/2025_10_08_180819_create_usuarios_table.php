@@ -17,7 +17,9 @@ return new class extends Migration
             $table->string('nombre', 40);
             $table->string('apellido_paterno', 30);
             $table->string('apellido_materno', 30);
-            $table->string('email', 100)->unique('users_email_unique');
+            // SQLite index names are database-wide, so this legacy table cannot
+            // reuse the name generated for users.email during isolated tests.
+            $table->string('email', 100)->unique('usuarios_email_unique');
             $table->string('password', 80)->nullable();
             $table->string('telefono', 10);
             $table->timestamp('fecha_registro')->useCurrent();

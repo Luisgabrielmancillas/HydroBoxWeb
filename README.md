@@ -1,43 +1,54 @@
-# Hydroponic System Management
+# HydroBox Web/Backend
 
-This repository contains a Laravel-based web application designed for the control and management of a hydroponic system.  
-The project provides an intuitive interface for monitoring sensors, managing system data, and optimizing the overall hydroponic process.
+Aplicación Laravel de HydroBox para operación web, visualización y gestión. El
+repositorio conserva todavía el esquema y los contratos Web/Mobile legacy; no
+es aún la API central v1 ni comparte automáticamente el esquema Core v3 del
+Desktop.
 
-## Features
+## Stack verificado
 
-- Real-time monitoring of sensors (temperature, pH, conductivity, etc.)
-- User authentication and management
-- Data storage and visualization
-- Alerts and notifications for system anomalies
+- PHP `^8.2` y Laravel `^12`.
+- Blade, Tailwind CSS, Alpine y Vite.
+- Pest/PHPUnit para pruebas con SQLite en memoria.
+- Composer y npm con locks versionados.
 
-## Technologies Used
+El baseline de 2026-09-06 se verificó con PHP 8.3.32, Composer 2.10.2,
+Node 26.5.0 y npm 11.17.0. `package.json` acepta Node `>=22.12.0` o
+`^20.19.0`.
 
-- **Backend:** Laravel PHP Framework  
-- **Frontend:** Blade templates, Bootstrap  
-- **Database:** MySQL (or your preferred database)  
-- **Version Control:** Git & GitHub
+## Preparación local
 
-## Installation
+1. Copiar `.env.example` a `.env`.
+2. Generar una clave local con `php artisan key:generate`.
+3. Sustituir cada marcador `<secret>` con una credencial local; nunca
+   versionarla.
+4. Instalar los locks con `composer install` y `npm ci`.
 
-1. Clone the repository:  
-   ```bash
-   git clone https://github.com/Luisgabrielmancillas/PI-5TO-SEMESTRE.git
-Install dependencies:
-composer install
+No ejecutar `php artisan migrate` sobre una base compartida o desconocida. Las
+23 migraciones actuales describen el esquema Web legacy y dos endpoints aún
+dependen de procedimientos almacenados que no están versionados en este repo.
 
+## Verificación reproducible
 
-Copy the .env.example file and set your environment variables:
-cp .env.example .env
-php artisan key:generate
+Desde PowerShell:
 
+```powershell
+.\scripts\verify-web.ps1
+```
 
-Set up the database and run migrations:
-php artisan migrate
+Si PHP, Composer o npm no están en `PATH`, indicar sus ejecutables:
 
+```powershell
+.\scripts\verify-web.ps1 `
+  -PhpPath 'C:\ruta\a\php.exe' `
+  -ComposerPath 'C:\ruta\a\composer.phar' `
+  -NpmPath 'C:\ruta\a\npm.cmd'
+```
 
-Start the development server:
-php artisan serve
+El script valida manifests/plataforma, instala exactamente los locks, revisa
+sintaxis PHP, ejecuta Pest sobre SQLite en memoria y compila los assets. Para
+una repetición rápida con dependencias presentes, usar `-SkipInstall`.
 
-
-Contributing
-Contributions are welcome! Please fork this repository, make your changes, and submit a pull request.
+Consulta [docs/WEB_BASELINE.md](docs/WEB_BASELINE.md) para el inventario,
+límites conocidos y la transición planificada. La continuidad global del
+proyecto está en `../Desktop/docs/project/`.

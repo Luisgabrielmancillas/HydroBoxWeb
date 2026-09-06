@@ -2,8 +2,8 @@
 .DS_Store
 .env
 .env.backup
-.github
 .env.production
+.env.testing
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -51,3 +51,4 @@ Homestead.json
 .env.production
 .phpactor.json
 auth.json
+/database/*.sqlite
