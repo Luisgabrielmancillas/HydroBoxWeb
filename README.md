@@ -125,6 +125,7 @@ No representa un deployment ni contiene datos reales del servidor.
 
 La auditoría y el diseño incremental WB-006 están en
 [docs/WB_006_LEGACY_AUDIT.md](docs/WB_006_LEGACY_AUDIT.md) y
-[docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md). Dashboard
-es la primera vertical migrada a Core por un port interno; los demás slices y la
-retirada de contratos legacy continúan pendientes.
+[docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md). Dashboard,
+Comparación y la fuente de lectura de Notificaciones ya usan Core mediante ports
+internos; Historial, cultivos, SCADA y la retirada de contratos legacy continúan
+pendientes.

@@ -57,9 +57,10 @@ Continúan pendientes el runtime autorizado, datos del servidor, DNS/TLS,
 secretos, RPO/RTO, manifests y cualquier deployment real. No inventar esos
 datos ni interpretar el diseño como infraestructura ya provisionada.
 
-WB-006 está en migración incremental. Dashboard usa por defecto el port Core
-configurado con `HYDROBOX_WEB_DOMAIN_SOURCE=core`; `legacy` es únicamente un
-rollback explícito y nunca un fallback automático. Consultar
+WB-006 está en migración incremental. Dashboard, Comparación y la fuente de
+Notificaciones usan por defecto ports Core configurados con
+`HYDROBOX_WEB_DOMAIN_SOURCE=core`; `legacy` es únicamente un rollback explícito
+y nunca un fallback automático. Consultar
 `docs/WB_006_LEGACY_AUDIT.md`, `docs/WB_006_TRANSITION_DESIGN.md` y
 `docs/WB_006_IMPLEMENTATION.md`. Las demás vistas, SCADA/MQTT y rutas Mobile
 legacy continúan sin migrar y no deben eliminarse todavía.

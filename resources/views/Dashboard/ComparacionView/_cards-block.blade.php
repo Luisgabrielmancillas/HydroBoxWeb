@@ -232,7 +232,7 @@
                             @if($when)
                                 Última lectura: <b>{{ $when }}</b>
                             @else
-                                No hay registros recientes en <code>registro_mediciones</code>.
+                                No hay telemetría reciente disponible.
                             @endif
                         </p>
                     </div>
