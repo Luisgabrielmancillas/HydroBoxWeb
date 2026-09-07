@@ -46,6 +46,11 @@ ejemplos contractuales. Implementar endpoints solo dentro de las unidades
 WB-003/WB-004 y no retirar rutas legacy sin evidencia de cero consumidores y
 aprobación del cambio incompatible.
 
+WB-004 está implementado en `b0b2b4a`: commands permanecen `pending` sin fake
+ACK, dosing persiste una intención durable en ml para calibración posterior en
+Edge y Automation usa ETag/versionado fuerte. No promover esos estados a
+evidencia física ni retirar `/api/*` legacy fuera de su fase específica.
+
 ## Flujo autónomo y de recuperación de Codex
 
 HydroBox utiliza dos archivos de instrucciones operativas a nivel del
