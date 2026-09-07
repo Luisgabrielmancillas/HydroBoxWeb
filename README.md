@@ -98,7 +98,8 @@ calcula duración en Web; Automation usa `If-Match`/ETag fuerte. El transporte
 MQTT, la calibración Edge y los ACK físicos continúan pendientes y no se
 simulan como éxito.
 
-La implementación incremental continúa según [GitHub #5](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/5).
+La implementación incremental continúa en el
+[Epic Web #1](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/1).
 Core v4 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
 siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
 migrations Laravel.
@@ -109,3 +110,9 @@ El alcance, verificación y límites actuales de WB-003 están en
 La decisión y el cierre técnico de WB-004 están en
 [docs/WB_004_IMPLEMENTATION.md](docs/WB_004_IMPLEMENTATION.md); la auditoría
 previa permanece en [docs/WB_004_AUDIT.md](docs/WB_004_AUDIT.md).
+
+El diseño de infraestructura WB-005 está en
+[docs/WB_005_INFRASTRUCTURE_DESIGN.md](docs/WB_005_INFRASTRUCTURE_DESIGN.md),
+con el runbook en
+[docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md](docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md).
+No representa un deployment ni contiene datos reales del servidor.

@@ -91,7 +91,7 @@ return [
             ]) : [],
         ],
 
-        // HydroBox Core v3 is owned by Desktop/database and installed through
+        // HydroBox Core v4 is owned by Desktop/database and installed through
         // its SQL scripts. Laravel consumes it; it does not migrate a copy.
         'hydrobox_core' => [
             'driver' => 'mariadb',

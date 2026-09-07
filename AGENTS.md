@@ -51,6 +51,12 @@ ACK, dosing persiste una intención durable en ml para calibración posterior en
 Edge y Automation usa ETag/versionado fuerte. No promover esos estados a
 evidencia física ni retirar `/api/*` legacy fuera de su fase específica.
 
+WB-005 tiene diseño completo en `docs/WB_005_INFRASTRUCTURE_DESIGN.md` y un
+runbook parametrizado en `docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md`.
+Continúan pendientes el runtime autorizado, datos del servidor, DNS/TLS,
+secretos, RPO/RTO, manifests y cualquier deployment real. No inventar esos
+datos ni interpretar el diseño como infraestructura ya provisionada.
+
 ## Flujo autónomo y de recuperación de Codex
 
 HydroBox utiliza dos archivos de instrucciones operativas a nivel del
