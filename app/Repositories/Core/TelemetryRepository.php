@@ -61,6 +61,27 @@ class TelemetryRepository
         ];
     }
 
+    public function recentForCrop(string $cropKey, int $limit): array
+    {
+        $limit = max(1, min($limit, 100));
+        $rows = $this->baseQuery()
+            ->where('c.crop_key', $cropKey)
+            ->orderByDesc('mb.captured_at')
+            ->orderByDesc('mb.event_uuid')
+            ->limit($limit)
+            ->get();
+        $readings = $this->readingsFor(
+            $rows->pluck('measurement_batch_id')->all(),
+        );
+
+        return $rows->map(
+            fn (object $row): array => $this->map(
+                $row,
+                $readings[$row->measurement_batch_id] ?? [],
+            ),
+        )->all();
+    }
+
     public function ingest(array $measurements): array
     {
         $receipts = [];

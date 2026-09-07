@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Mail;
+use App\Contracts\DashboardDataSource;
+use App\Services\Dashboard\CoreDashboardDataSource;
+use App\Services\Dashboard\LegacyDashboardDataSource;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -14,7 +17,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(DashboardDataSource::class, function ($app): DashboardDataSource {
+            return match (config('hydrobox.web_domain_source', 'core')) {
+                'core' => $app->make(CoreDashboardDataSource::class),
+                'legacy' => $app->make(LegacyDashboardDataSource::class),
+                default => throw new \InvalidArgumentException(
+                    'HYDROBOX_WEB_DOMAIN_SOURCE must be core or legacy.',
+                ),
+            };
+        });
     }
 
     /**
@@ -24,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
     {
         if (app()->environment(['local', 'testing', 'staging'])) {
             $to = config('mail.capture_to', env('MAIL_CAPTURE_TO'));
-            if (!empty($to)) {
+            if (! empty($to)) {
                 Mail::alwaysTo($to);
             }
         }

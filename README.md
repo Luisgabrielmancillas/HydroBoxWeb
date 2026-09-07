@@ -42,6 +42,12 @@ Core v4 aún no tiene una dimensión multi-sitio. Por seguridad,
 una petición para otro sitio se oculta con 404 y una configuración ausente
 falla con 503. Multi-tenancy real requiere diseño/esquema posterior.
 
+La transición de pantallas Web usa `HYDROBOX_WEB_DOMAIN_SOURCE=core`. El valor
+`legacy` conserva temporalmente el origen anterior como rollback explícito; un
+fallo Core nunca cambia de fuente silenciosamente. Nuevas instalaciones deben
+usar `core` y mantener configuradas ambas conexiones mientras Mobile continúe
+consumiendo las rutas legacy.
+
 La migration de idempotencia API se ejecuta deliberadamente sobre la conexión
 Core para compartir transacción con cada mutación de dominio. Configurar ambas
 conexiones antes de migrar y usar siempre bases aisladas en DEV/TEST.
@@ -116,3 +122,9 @@ El diseño de infraestructura WB-005 está en
 con el runbook en
 [docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md](docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md).
 No representa un deployment ni contiene datos reales del servidor.
+
+La auditoría y el diseño incremental WB-006 están en
+[docs/WB_006_LEGACY_AUDIT.md](docs/WB_006_LEGACY_AUDIT.md) y
+[docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md). Dashboard
+es la primera vertical migrada a Core por un port interno; los demás slices y la
+retirada de contratos legacy continúan pendientes.
