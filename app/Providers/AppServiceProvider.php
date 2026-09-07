@@ -4,10 +4,13 @@ namespace App\Providers;
 
 use App\Contracts\CropStatusDataSource;
 use App\Contracts\DashboardDataSource;
+use App\Contracts\HistoryDataSource;
 use App\Services\CropStatus\CoreCropStatusDataSource;
 use App\Services\CropStatus\LegacyCropStatusDataSource;
 use App\Services\Dashboard\CoreDashboardDataSource;
 use App\Services\Dashboard\LegacyDashboardDataSource;
+use App\Services\History\CoreHistoryDataSource;
+use App\Services\History\LegacyHistoryDataSource;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Session;
@@ -34,6 +37,16 @@ class AppServiceProvider extends ServiceProvider
             return match (config('hydrobox.web_domain_source', 'core')) {
                 'core' => $app->make(CoreCropStatusDataSource::class),
                 'legacy' => $app->make(LegacyCropStatusDataSource::class),
+                default => throw new \InvalidArgumentException(
+                    'HYDROBOX_WEB_DOMAIN_SOURCE must be core or legacy.',
+                ),
+            };
+        });
+
+        $this->app->bind(HistoryDataSource::class, function ($app): HistoryDataSource {
+            return match (config('hydrobox.web_domain_source', 'core')) {
+                'core' => $app->make(CoreHistoryDataSource::class),
+                'legacy' => $app->make(LegacyHistoryDataSource::class),
                 default => throw new \InvalidArgumentException(
                     'HYDROBOX_WEB_DOMAIN_SOURCE must be core or legacy.',
                 ),

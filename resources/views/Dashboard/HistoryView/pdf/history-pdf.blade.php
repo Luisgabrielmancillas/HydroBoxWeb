@@ -673,9 +673,9 @@
                 <div class="bar-chart">
                     @foreach($labels as $i => $label)
                         @php
-                            $value = $series[$i] ?? 0;
-                            $height = $value <= 0 ? 0 : ($value / $maxVal) * 100;
-                            $height = $value <= 0 ? 0 : max(7, $height);
+                            $value = $series[$i] ?? null;
+                            $height = $value === null || $value <= 0 ? 0 : ($value / $maxVal) * 100;
+                            $height = $value === null || $value <= 0 ? 0 : max(7, $height);
                             $color = hb_sensor_color($label);
                         @endphp
 
@@ -687,7 +687,7 @@
                                 </div>
                             </div>
 
-                            <div class="bar-value">{{ number_format((float) $value, 2) }}</div>
+                            <div class="bar-value">{{ $value === null ? '—' : number_format((float) $value, 2) }}</div>
                             <div class="bar-label">{{ $label }}</div>
                         </div>
                     @endforeach

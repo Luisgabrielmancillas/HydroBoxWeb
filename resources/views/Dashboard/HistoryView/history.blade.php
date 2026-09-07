@@ -271,7 +271,7 @@
                                 <option value="">Selecciona una opción</option>
                                 <option value="all">Todas</option>
                                 @foreach($allCrops as $crop)
-                                    <option value="{{ $crop->id_hortaliza }}">
+                                    <option value="{{ $crop->value }}">
                                         {{ $crop->nombre }}
                                     </option>
                                 @endforeach

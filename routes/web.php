@@ -35,7 +35,9 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/history',        [HistoryController::class, 'index'])->name('history');
     Route::get('/history/data',   [HistoryController::class, 'data'])->name('history.data');
     Route::get('/history/table',  [HistoryController::class, 'table'])->name('history.table');
-    Route::post('/history/export-pdf', [HistoryController::class, 'exportPdf'])->name('history.exportPdf');
+    Route::post('/history/export-pdf', [HistoryController::class, 'exportPdf'])
+        ->middleware('chat.desktop')
+        ->name('history.exportPdf');
 
     Route::get('/hortalizas',           [HortalizasController::class, 'index'])->name('hortalizas');
     Route::post('/hortalizas/cambiar',  [HortalizasController::class, 'cambiar'])->name('hortalizas.cambiar');
@@ -67,10 +69,6 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
 
 });
 
-Route::middleware(['auth', 'active', 'verified', 'chat.desktop'])->group(function () {
-    Route::post('/history/export-pdf', [HistoryController::class, 'exportPdf'])->name('history.exportPdf');
-});
-
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/profile',   [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -98,4 +96,3 @@ Route::get('/hortalizas/seleccion-actual', function () {
         \App\Models\SeleccionHortalizas::where('seleccion', 1)->first()
     );
 });
-

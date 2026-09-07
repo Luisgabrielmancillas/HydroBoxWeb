@@ -82,6 +82,36 @@ class TelemetryRepository
         )->all();
     }
 
+    public function historyForCrop(
+        ?string $cropKey,
+        ?string $from,
+        ?string $to,
+        ?int $limit = null,
+        int $offset = 0,
+    ): array {
+        $query = $this->historyQuery($cropKey, $from, $to)
+            ->orderByDesc('mb.captured_at')
+            ->orderByDesc('mb.event_uuid');
+        if ($limit !== null) {
+            $query->limit($limit)->offset(max(0, $offset));
+        }
+
+        $rows = $query->get();
+        $readings = $this->readingsFor($rows->pluck('measurement_batch_id')->all());
+
+        return $rows->map(
+            fn (object $row): array => $this->map(
+                $row,
+                $readings[$row->measurement_batch_id] ?? [],
+            ),
+        )->all();
+    }
+
+    public function historyCountForCrop(?string $cropKey, ?string $from, ?string $to): int
+    {
+        return $this->historyQuery($cropKey, $from, $to)->count('mb.measurement_batch_id');
+    }
+
     public function ingest(array $measurements): array
     {
         $receipts = [];
@@ -178,6 +208,22 @@ class TelemetryRepository
                 'mb.source_record_key', 'mb.captured_at', 'mb.ingested_at',
                 'c.crop_key', 'cc.cycle_uuid',
             ]);
+    }
+
+    private function historyQuery(?string $cropKey, ?string $from, ?string $to)
+    {
+        $query = $this->baseQuery();
+        if ($cropKey !== null) {
+            $query->where('c.crop_key', $cropKey);
+        }
+        if ($from !== null) {
+            $query->where('mb.captured_at', '>=', $this->databaseTime($from));
+        }
+        if ($to !== null) {
+            $query->where('mb.captured_at', '<=', $this->databaseTime($to));
+        }
+
+        return $query;
     }
 
     private function readingsFor(array $batchIds): array

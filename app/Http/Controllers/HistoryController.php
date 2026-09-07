@@ -2,420 +2,158 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\RegistroMediciones;
-use App\Models\SeleccionHortalizas;
-use Illuminate\Http\Request;
+use App\Contracts\HistoryDataSource;
+use App\Services\History\HistoryChartBuilder;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\Rule;
 
 class HistoryController extends Controller
 {
-    // Página principal
+    private const SENSORS = 'required|in:all,humedad,temp_ambiente,temp_agua,ph,orp,ultrasonico';
+
+    private const RANGES = 'required|in:all,week,month,semester,year';
+
+    public function __construct(
+        private readonly HistoryDataSource $dataSource,
+        private readonly HistoryChartBuilder $charts,
+    ) {}
+
     public function index(Request $request)
     {
-        // Hortaliza seleccionada (seleccion = 1)
-        $selectedCrop = $this->getSelectedCrop();
-
-        // Defaults para GRÁFICAS (sensor=all, rango=week)
-        $sensor = $request->get('sensor', 'all');
-        $range  = $request->get('range',  'week');
-
-        // Defaults para TABLA
-        $tableRange = $request->get('tableRange', 'week');
-
-        // NUEVO: todas las hortalizas para el modal
-        $allCrops = SeleccionHortalizas::orderBy('nombre')->get();
-
-        // Base query: solo registros de la hortaliza seleccionada
-        $baseQuery = RegistroMediciones::query();
-        if ($selectedCrop) {
-            $baseQuery->where('id_hortaliza', $selectedCrop->id_hortaliza);
-        } else {
-            $baseQuery->whereRaw('1 = 0');
-        }
-
-        $tableQuery = $this->applyRangeFilter($baseQuery, $tableRange);
-        $items = $tableQuery->orderByDesc('fecha')->paginate(15)->withQueryString();
+        $validated = $request->validate([
+            'sensor' => 'sometimes|in:all,humedad,temp_ambiente,temp_agua,ph,orp,ultrasonico',
+            'range' => 'sometimes|in:all,week,month,semester,year',
+            'tableRange' => 'sometimes|in:all,week,month,semester,year',
+        ]);
+        $selectedCrop = $this->dataSource->selectedCrop();
+        $tableRange = $validated['tableRange'] ?? 'week';
+        $items = $selectedCrop === null
+            ? $this->emptyPage(15, $request->integer('page', 1))
+            : $this->dataSource->page(
+                $tableRange,
+                $selectedCrop->value,
+                max(1, $request->integer('page', 1)),
+                15,
+            );
 
         return view('Dashboard.HistoryView.history', [
-            'initialSensor' => $sensor,
-            'initialRange'  => $range,
-            'tableRange'    => $tableRange,
-            'items'         => $items,
-            'selectedCrop'  => $selectedCrop,
-            'allCrops'      => $allCrops,   // <--- importante
+            'initialSensor' => $validated['sensor'] ?? 'all',
+            'initialRange' => $validated['range'] ?? 'week',
+            'tableRange' => $tableRange,
+            'items' => $items->withQueryString(),
+            'selectedCrop' => $selectedCrop,
+            'allCrops' => $this->dataSource->crops(),
         ]);
     }
 
     public function exportPdf(Request $request)
     {
-        // Validación de filtros
-        $request->validate([
-            'crop'       => 'required', // validaremos a mano abajo
-            'sensor'     => 'required|in:all,humedad,temp_ambiente,temp_agua,ph,orp,ultrasonico',
-            'range'      => 'required|in:all,week,month,semester,year',
-            'tableRange' => 'required|in:all,week,month,semester,year',
+        $crops = collect($this->dataSource->crops());
+        $validated = $request->validate([
+            'crop' => ['required', Rule::in(array_merge(['all'], $crops->pluck('value')->all()))],
+            'sensor' => self::SENSORS,
+            'range' => self::RANGES,
+            'tableRange' => self::RANGES,
         ]);
 
-        // Regla: si range = all, el sensor DEBE ser all
-        if ($request->sensor !== 'all' && $request->range === 'all') {
+        if ($validated['sensor'] !== 'all' && $validated['range'] === 'all') {
             return back()->withErrors([
-                'range' => 'El rango "Todos" solo se puede usar cuando el sensor es "Todos los sensores".'
+                'range' => 'El rango "Todos" solo se puede usar cuando el sensor es "Todos los sensores".',
             ])->withInput();
         }
 
-        // --- Filtro hortaliza ---
-        $cropValue = $request->crop; // 'all' o id_hortaliza
-        $idHortaliza = $cropValue === 'all' ? null : (int) $cropValue;
+        $crop = $validated['crop'] === 'all' ? null : $validated['crop'];
+        $chartData = $this->charts->pdf(
+            $this->dataSource->records($validated['range'], $crop),
+            $validated['sensor'],
+        );
+        $tableItems = $this->dataSource->records($validated['tableRange'], $crop);
+        $cropLabel = $validated['crop'] === 'all'
+            ? 'Todas las hortalizas'
+            : $crops->firstWhere('value', $validated['crop'])->nombre;
 
-        // Para mostrar nombre bonito en el PDF
-        $cropLabel = $this->cropLabelFromValue($cropValue);
-
-        // --- Filtros gráficos y tabla ---
-        $sensor     = $request->sensor;
-        $range      = $request->range;
-        $tableRange = $request->tableRange;
-
-        $sensorLabel     = $this->sensorLabel($sensor);
-        $rangeLabel      = $this->rangeLabel($range);
-        $tableRangeLabel = $this->rangeLabel($tableRange);
-
-        // --- Datos para GRÁFICAS (reusamos tu lógica) ---
-        $chartData = $this->buildChartDataForPdf($sensor, $range, $idHortaliza);
-
-        // --- Datos para TABLA (sin paginación, todo) ---
-        $tableQuery = RegistroMediciones::query();
-        if (!is_null($idHortaliza)) {
-            $tableQuery->where('id_hortaliza', $idHortaliza);
-        }
-        $tableItems = $this->applyRangeFilter($tableQuery, $tableRange)
-            ->orderByDesc('fecha')
-            ->get();
-
-        // --- Armar PDF ---
         $pdf = Pdf::loadView('Dashboard.HistoryView.pdf.history-pdf', [
-            'projectName'       => 'HydroBox',
-            'cropLabel'         => $cropLabel,
-            'sensorLabel'       => $sensorLabel,
-            'rangeLabel'        => $rangeLabel,
-            'tableRangeLabel'   => $tableRangeLabel,
-            'chartData'         => $chartData,
-            'tableItems'        => $tableItems,
-            'generatedAt'       => now(),
+            'projectName' => 'HydroBox',
+            'cropLabel' => $cropLabel,
+            'sensorLabel' => $this->sensorLabel($validated['sensor']),
+            'rangeLabel' => $this->rangeLabel($validated['range']),
+            'tableRangeLabel' => $this->rangeLabel($validated['tableRange']),
+            'chartData' => $chartData,
+            'tableItems' => $tableItems,
+            'generatedAt' => now(),
         ])->setPaper('a4', 'portrait');
 
-        $fileName = 'HydroBox_Historial_' . now()->format('Ymd_His') . '.pdf';
-
-        return $pdf->download($fileName);
+        return $pdf->download('HydroBox_Historial_'.now()->format('Ymd_His').'.pdf');
     }
 
-    // ===== Helpers para etiquetas legibles =====
-
-    private function cropLabelFromValue(string $value): string
+    public function data(Request $request)
     {
-        if ($value === 'all') {
-            return 'Todas las hortalizas';
-        }
+        $validated = $request->validate([
+            'sensor' => 'sometimes|in:all,humedad,temp_ambiente,temp_agua,ph,orp,ultrasonico',
+            'range' => 'sometimes|in:all,week,month,semester,year',
+        ]);
+        $sensor = $validated['sensor'] ?? 'all';
+        $range = $validated['range'] ?? 'week';
+        abort_if($sensor !== 'all' && $range === 'all', 422, 'Rango inválido para el sensor.');
 
-        $crop = SeleccionHortalizas::where('id_hortaliza', (int) $value)->first();
-        return $crop ? $crop->nombre : 'Desconocida';
+        $crop = $this->dataSource->selectedCrop();
+        $records = $crop === null
+            ? collect()
+            : $this->dataSource->records($range, $crop->value);
+
+        return response()->json($this->charts->interactive($records, $sensor, $range));
+    }
+
+    public function table(Request $request)
+    {
+        $validated = $request->validate([
+            'tableRange' => 'sometimes|in:all,week,month,semester,year',
+        ]);
+        $range = $validated['tableRange'] ?? 'week';
+        $page = max(1, $request->integer('page', 1));
+        $crop = $this->dataSource->selectedCrop();
+        $items = $crop === null
+            ? $this->emptyPage(15, $page)
+            : $this->dataSource->page($range, $crop->value, $page, 15);
+        $items->withQueryString();
+
+        return response()->json([
+            'tbody' => view('Dashboard.HistoryView.partials.tables.tbody', compact('items'))->render(),
+            'pagination' => view('Dashboard.HistoryView.partials.tables.pagination', compact('items'))->render(),
+        ]);
     }
 
     private function sensorLabel(string $sensor): string
     {
         return [
-            'all'           => 'Todos los sensores',
-            'humedad'       => 'Humedad',
+            'all' => 'Todos los sensores',
+            'humedad' => 'Humedad',
             'temp_ambiente' => 'Temperatura del aire',
-            'temp_agua'     => 'Temperatura del agua',
-            'ph'            => 'pH',
-            'orp'           => 'ORP',
-            'ultrasonico'   => 'Ultrasónico',
-        ][$sensor] ?? 'Sensor';
+            'temp_agua' => 'Temperatura del agua',
+            'ph' => 'pH',
+            'orp' => 'ORP',
+            'ultrasonico' => 'Ultrasónico',
+        ][$sensor];
     }
 
     private function rangeLabel(string $range): string
     {
         return [
-            'all'      => 'Todos',
-            'week'     => 'Última semana',
-            'month'    => 'Último mes',
+            'all' => 'Todos',
+            'week' => 'Última semana',
+            'month' => 'Último mes',
             'semester' => 'Último semestre',
-            'year'     => 'Último año',
-        ][$range] ?? 'Todos';
+            'year' => 'Último año',
+        ][$range];
     }
 
-    private function buildChartDataForPdf(string $sensor, string $range, ?int $idHortaliza = null): array
+    private function emptyPage(int $perPage, int $page): LengthAwarePaginator
     {
-        // Query base filtrada por hortaliza (si aplica)
-        $query = RegistroMediciones::query();
-        if (!is_null($idHortaliza)) {
-            $query->where('id_hortaliza', $idHortaliza);
-        }
-
-        // Aplicar rango de fechas (week, month, semester, year, all)
-        $query = $this->applyRangeFilter($query, $range);
-
-        // === Caso A: TODOS LOS SENSORES ===
-        if ($sensor === 'all') {
-            $avg = $query->selectRaw("
-                    AVG(hum_value)   as humedad,
-                    AVG(tam_value)   as temp_ambiente,
-                    AVG(ph_value)    as ph,
-                    AVG(ce_value)    as orp,
-                    AVG(tagua_value) as temp_agua,
-                    AVG(us_value)    as ultrasonico
-                ")->first();
-
-            if (!$avg || (
-                is_null($avg->humedad) &&
-                is_null($avg->temp_ambiente) &&
-                is_null($avg->ph) &&
-                is_null($avg->orp) &&
-                is_null($avg->temp_agua) &&
-                is_null($avg->ultrasonico)
-            )) {
-                // No hay datos en ese rango
-                return [
-                    'mode'    => 'bar',
-                    'labels'  => [],
-                    'series'  => [],
-                    'hasData' => false,
-                ];
-            }
-
-            return [
-                'mode'   => 'bar',
-                'labels' => ['Humedad','Temp. ambiente','pH','ORP','Temp. agua','Ultrasónico'],
-                'series' => [
-                    (float) $avg->humedad,
-                    (float) $avg->temp_ambiente,
-                    (float) $avg->ph,
-                    (float) $avg->orp,
-                    (float) $avg->temp_agua,
-                    (float) $avg->ultrasonico,
-                ],
-                'hasData' => true,
-            ];
-        }
-
-        // === Caso B: UN SENSOR ESPECÍFICO ===
-        $col = RegistroMediciones::sensorColumn($sensor);
-        if (!$col) {
-            return [
-                'mode'    => 'bar',
-                'labels'  => [],
-                'series'  => [],
-                'hasData' => false,
-            ];
-        }
-
-        $avgValue = $query->avg($col);
-
-        $labelMap = [
-            'humedad'       => 'Humedad',
-            'temp_ambiente' => 'Temperatura del aire',
-            'temp_agua'     => 'Temperatura del agua',
-            'ph'            => 'pH',
-            'orp'           => 'ORP',
-            'ultrasonico'   => 'Ultrasónico',
-        ];
-        $niceLabel = $labelMap[$sensor] ?? 'Sensor';
-
-        if ($avgValue === null) {
-            return [
-                'mode'    => 'bar',
-                'labels'  => [],
-                'series'  => [],
-                'hasData' => false,
-            ];
-        }
-
-        return [
-            'mode'    => 'bar',
-            'labels'  => [$niceLabel],
-            'series'  => [(float) $avgValue],
-            'hasData' => true,
-        ];
-    }
-
-
-
-    // Endpoint JSON para GRÁFICAS
-    public function data(Request $request)
-    {
-        $sensor = $request->get('sensor', 'all');
-        $range  = $request->get('range', 'week');
-
-        // Hortaliza seleccionada
-        $selectedCrop = $this->getSelectedCrop();
-        $idHortaliza  = $selectedCrop?->id_hortaliza;
-
-        // Caso 1: sensor=all && range=all => barras con promedios por sensor
-        if ($sensor === 'all' && $range === 'all') {
-            $avg = RegistroMediciones::avgAllSensors($idHortaliza);
-
-            if (!$avg) {
-                // Sin datos para esa hortaliza: devolvemos barras vacías (0)
-                return response()->json([
-                    'type'   => 'bar',
-                    'labels' => ['Humedad','Temp. ambiente','pH','ORP','Temp. agua','Ultrasónico'],
-                    'series' => [0, 0, 0, 0, 0, 0],
-                ]);
-            }
-
-            return response()->json([
-                'type'   => 'bar',
-                'labels' => ['Humedad','Temp. ambiente','pH','ORP','Temp. agua','Ultrasónico'],
-                'series' => [
-                    (float)$avg->humedad,
-                    (float)$avg->temp_ambiente,
-                    (float)$avg->ph,
-                    (float)$avg->orp,
-                    (float)$avg->temp_agua,
-                    (float)$avg->ultrasonico,
-                ],
-            ]);
-        }
-
-        // Caso 2: sensor=all && range≠all => 6 gráficas de líneas (una por sensor)
-        if ($sensor === 'all' && $range !== 'all') {
-            $sensors = [
-                'humedad'       => 'Humedad',
-                'temp_ambiente' => 'Temp. ambiente',
-                'ph'            => 'pH',
-                'orp'           => 'ORP',
-                'temp_agua'     => 'Temp. agua',
-                'ultrasonico'   => 'Ultrasónico',
-            ];
-
-            $payload = [];
-            foreach ($sensors as $key => $label) {
-                $payload[] = $this->seriesForSensorAndRange($key, $range, $label, $idHortaliza);
-            }
-            return response()->json([
-                'type'    => 'multi-line', // cliente renderea 6 charts verticales
-                'payload' => $payload
-            ]);
-        }
-
-        // Caso 3: sensor≠all => una sola gráfica de líneas
-        $label = [
-            'humedad'       => 'Humedad',
-            'temp_ambiente' => 'Temp. ambiente',
-            'ph'            => 'pH',
-            'orp'           => 'ORP',
-            'temp_agua'     => 'Temp. agua',
-            'ultrasonico'   => 'Ultrasónico',
-        ][$sensor] ?? 'Sensor';
-
-        return response()->json(
-            $this->seriesForSensorAndRange($sensor, $range, $label, $idHortaliza)
-        );
-    }
-
-    public function table(Request $request)
-    {
-        $tableRange = $request->get('tableRange', 'week');
-
-        // Hortaliza seleccionada
-        $selectedCrop = $this->getSelectedCrop();
-
-        $baseQuery = RegistroMediciones::query();
-        if ($selectedCrop) {
-            $baseQuery->where('id_hortaliza', $selectedCrop->id_hortaliza);
-        } else {
-            $baseQuery->whereRaw('1 = 0');
-        }
-
-        $query = $this->applyRangeFilter($baseQuery, $tableRange)
-            ->orderByDesc('fecha');
-
-        $items = $query->paginate(15)->withQueryString();
-
-        return response()->json([
-            'tbody'      => view('Dashboard.HistoryView.partials.tables.tbody', compact('items'))->render(),
-            'pagination' => view('Dashboard.HistoryView.partials.tables.pagination', compact('items'))->render(),
+        return new LengthAwarePaginator([], 0, $perPage, max(1, $page), [
+            'path' => request()->url(),
+            'pageName' => 'page',
         ]);
-    }
-
-
-    // Helpers
-
-    /**
-     * Series para un sensor y rango concretos, filtradas por hortaliza.
-     */
-    private function seriesForSensorAndRange(string $sensor, string $range, string $niceLabel, ?int $idHortaliza = null)
-    {
-        $col = RegistroMediciones::sensorColumn($sensor);
-        abort_if(!$col, 400, 'Sensor inválido');
-
-        switch ($range) {
-            case 'week':     // últimos 7 días (promedios por día)
-                $rows = RegistroMediciones::avgByDayLast7($col, $idHortaliza);
-                $labels = $rows->pluck('x')->map(fn($d) => Carbon::parse($d)->format('d M'));
-                $series = $rows->pluck('y')->map(fn($v) => $v === null ? null : round($v, 2));
-                return ['type'=>'line','label'=>$niceLabel,'labels'=>$labels,'series'=>$series];
-
-            case 'month':    // 4 semanas
-                $rows = RegistroMediciones::avgByWeeksLast4($col, $idHortaliza);
-                $labels = $rows->map(function($r){
-                    $a = Carbon::parse($r->x_start)->format('M d');
-                    $b = Carbon::parse($r->x_end)->format('M d');
-                    return "$a – $b";
-                });
-                $series = $rows->pluck('y')->map(fn($v) => $v === null ? null : round($v, 2));
-                return ['type'=>'line','label'=>$niceLabel,'labels'=>$labels,'series'=>$series];
-
-            case 'semester': // 6 meses
-                $rows = RegistroMediciones::avgByMonthsLast6($col, $idHortaliza);
-                $labels = $rows->pluck('x')->map(fn($m) => Carbon::parse($m.'-01')->isoFormat('MMM YYYY'));
-                $series = $rows->pluck('y')->map(fn($v) => $v === null ? null : round($v, 2));
-                return ['type'=>'line','label'=>$niceLabel,'labels'=>$labels,'series'=>$series];
-
-            case 'year':     // 6 bimestres
-                $rows = RegistroMediciones::avgByBiMonthsLast6($col, $idHortaliza);
-                $labels = $rows->map(function($r){
-                    $a = Carbon::parse($r->x_start_key.'-01')->isoFormat('MMM');
-                    $b = Carbon::parse($r->x_end_key.'-01')->isoFormat('MMM');
-                    return "$a – $b";
-                });
-                $series = $rows->pluck('y')->map(fn($v) => $v === null ? null : round($v, 2));
-                return ['type'=>'line','label'=>$niceLabel,'labels'=>$labels,'series'=>$series];
-
-            case 'all':
-                // si sensor != all, “all” no debe usarse; devolvemos vacío por seguridad
-                return ['type'=>'line','label'=>$niceLabel,'labels'=>[],'series'=>[]];
-
-            default:
-                abort(400,'Rango inválido');
-        }
-    }
-
-    private function applyRangeFilter($query, string $range)
-    {
-        switch ($range) {
-            case 'week':
-                return $query->between(now()->copy()->subDays(6)->startOfDay(), now());
-            case 'month':
-                return $query->between(now()->copy()->subWeeks(3)->startOfDay(), now());
-            case 'semester':
-                return $query->between(now()->copy()->subMonths(5)->startOfMonth(), now());
-            case 'year':
-                return $query->between(now()->copy()->subMonths(11)->startOfMonth(), now());
-            case 'all':
-            default:
-                return $query;
-        }
-    }
-
-    /**
-     * Devuelve la hortaliza que está marcada como seleccionada.
-     */
-    private function getSelectedCrop(): ?SeleccionHortalizas
-    {
-        return SeleccionHortalizas::where('seleccion', 1)
-            ->orderByDesc('fecha')
-            ->first();
     }
 }
