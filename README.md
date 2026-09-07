@@ -98,3 +98,6 @@ migrations Laravel.
 
 El alcance, verificación y límites actuales de WB-003 están en
 [docs/WB_003_IMPLEMENTATION.md](docs/WB_003_IMPLEMENTATION.md).
+
+La auditoría de WB-004 y el HARD GATE abierto entre intención de dosis y
+calibración Edge están en [docs/WB_004_AUDIT.md](docs/WB_004_AUDIT.md).
