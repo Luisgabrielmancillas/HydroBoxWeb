@@ -1,0 +1,62 @@
+# WB-006 — Diseño de transición Web hacia Core/API v1
+
+Actualizado: 2026-09-07
+
+Estado: **ACCEPTED FOR INCREMENTAL IMPLEMENTATION**
+
+## Reglas del diseño
+
+1. Los controllers Web dependen de ports de aplicación y DTOs de presentación.
+2. El adapter Core reutiliza repositories de la frontera v1; no llama a la
+   propia API por HTTP.
+3. El adapter Core expone keys/UUID/UTC y nunca usa IDs numéricos como identidad
+   compartida.
+4. El adapter legacy existe solo como rollback explícito mediante
+   `HYDROBOX_WEB_DOMAIN_SOURCE=legacy`.
+5. El valor por defecto es `core`. Configuración inválida falla al resolver; un
+   error Core no hace fallback silencioso a legacy.
+6. Las rutas API legacy se mantienen side-by-side hasta que Mobile migre y haya
+   evidencia de cero consumidores.
+7. Las mutaciones físicas usan commands/dosing y no publican MQTT desde el nuevo
+   adapter Web.
+
+## Orden de slices
+
+1. Dashboard: cultivo activo, rangos, última telemetría y gráfica reciente.
+2. Comparación y notificaciones de lectura, compartiendo keys canónicas.
+3. Historial/PDF con filtros UTC y paginación Core.
+4. Catálogo de hortalizas y cambio de ciclo con semántica aceptada.
+5. SCADA de lectura con desired/reported/availability separados.
+6. SCADA de comandos/dosing sobre intents v1, coordinado con WB-007.
+7. Retiro de rutas/models/procedures únicamente después de Mobile y cero
+   consumidores comprobados.
+
+## Slice 1 — contrato Dashboard
+
+El port devuelve el mismo shape de presentación que el JavaScript actual:
+`tempAire`, `humAire`, `tempAgua`, `ph`, `orp`, `nivelAgua`, `timestamp`, rangos,
+datasets y promedios. Esa compatibilidad es local a la vista; la fuente Core
+usa exclusivamente:
+
+| Presentación | Core `sensor_key` |
+|---|---|
+| `tempAire` | `air_temperature` |
+| `humAire` | `air_humidity` |
+| `tempAgua` | `water_temperature` |
+| `ph` | `ph` |
+| `orp` | `orp` |
+| `nivelAgua` | `water_level` |
+
+La selección se deriva del único `crop_cycle` activo. Sin ciclo o sin
+telemetría, la vista conserva sus estados vacíos; cero sigue siendo una lectura
+real. Las últimas 20 muestras se filtran por `crop_key` y se ordenan para gráfica
+sin convertir timestamps fuera de UTC en la persistencia.
+
+## Verificación y rollback
+
+- contract tests del adapter Core con SQLite aislado;
+- regresión del adapter legacy;
+- feature tests de las tres rutas Dashboard;
+- suite Web completa y build Vite;
+- rollback operativo explícito: configurar `HYDROBOX_WEB_DOMAIN_SOURCE=legacy`
+  y reiniciar/config-cache de la aplicación. No se modifica ni destruye Core.
