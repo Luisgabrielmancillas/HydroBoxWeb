@@ -13,7 +13,9 @@ class AssignApiV1RequestId
     {
         $requestId = ApiV1Response::requestId($request);
         $response = $next($request);
-        $response->headers->set('X-Request-Id', $requestId);
+        if (! $response->headers->has('X-Request-Id')) {
+            $response->headers->set('X-Request-Id', $requestId);
+        }
 
         return $response;
     }

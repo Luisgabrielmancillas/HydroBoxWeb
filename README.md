@@ -1,9 +1,9 @@
-# HydroBox Web/Backend
+# HydroBox Web/API
 
 Aplicación Laravel de HydroBox para operación web, visualización y gestión. El
-repositorio conserva todavía el esquema y los contratos Web/Mobile legacy; no
-es aún la API central v1 ni comparte automáticamente el esquema Core v3 del
-Desktop.
+repositorio conserva todavía el esquema y los contratos Web/Mobile legacy. La
+API central `/api/v1` ya expone el primer bloque de catálogos, ciclos y
+telemetría; la migración completa de Web y Mobile continúa pendiente.
 
 ## Stack verificado
 
@@ -25,8 +25,25 @@ Node 26.5.0 y npm 11.17.0. `package.json` acepta Node `>=22.12.0` o
 4. Instalar los locks con `composer install` y `npm ci`.
 
 No ejecutar `php artisan migrate` sobre una base compartida o desconocida. Las
-23 migraciones actuales describen el esquema Web legacy y dos endpoints aún
-dependen de procedimientos almacenados que no están versionados en este repo.
+migraciones Laravel describen el esquema Web legacy y sus tablas propias de
+API; dos endpoints legacy aún dependen de procedimientos almacenados que no
+están versionados en este repo.
+
+La API usa dos conexiones separadas:
+
+- `DB_*`: datos propios de Laravel/Web, incluidos memberships y principales
+  Edge;
+- `HYDROBOX_CORE_DB_*`: esquema canónico Core v3 (`hydrobox`). Sus tablas de
+  dominio se instalan desde `../Desktop/database/`; Laravel no duplica ese DDL.
+
+Core v3 aún no tiene una dimensión multi-sitio. Por seguridad,
+`HYDROBOX_CORE_SITE_KEY` es obligatorio y liga esa conexión a un solo sitio;
+una petición para otro sitio se oculta con 404 y una configuración ausente
+falla con 503. Multi-tenancy real requiere diseño/esquema posterior.
+
+La migration de idempotencia API se ejecuta deliberadamente sobre la conexión
+Core para compartir transacción con cada mutación de dominio. Configurar ambas
+conexiones antes de migrar y usar siempre bases aisladas en DEV/TEST.
 
 ## Verificación reproducible
 
@@ -53,7 +70,7 @@ Consulta [docs/WEB_BASELINE.md](docs/WEB_BASELINE.md) para el inventario,
 límites conocidos y la transición planificada. La continuidad global del
 proyecto está en `../Desktop/docs/project/`.
 
-## API central v1 aceptada como diseño
+## API central v1
 
 WB-002 definió una superficie aditiva `/api/v1`; la implementación incremental
 no retira las rutas legacy. Consultar:
@@ -63,15 +80,21 @@ no retira las rutas legacy. Consultar:
 - [OpenAPI 3.1](docs/api/openapi.json);
 - [ejemplos contractuales](docs/api/examples/).
 
-El diseño WB-002 fue **ACCEPTED** el 2026-09-06. `WB-003` implementa la
-superficie por vertical slices y ya incorpora los cinco endpoints de catálogos.
-Los schemas específicos de sync se definirán en HD-012 y el bootstrap de
-credenciales Edge en la fase de seguridad del servidor.
+El diseño WB-002 fue **ACCEPTED** el 2026-09-06. `WB-003` implementa once rutas:
 
-La implementación incremental continúa en `WB-003` ([GitHub #5](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/5)).
+- cinco catálogos canónicos por keys lógicas;
+- listado, creación idempotente, detalle y actualización de ciclos;
+- listado paginado e ingesta idempotente de telemetría.
+
+Las rutas v1 usan Sanctum, scopes, membresía por sitio, roles humanos y un
+principal Edge separado ligado a sitio/dispositivo. Los schemas específicos de
+sync se definirán en HD-012 y el bootstrap/rotación de credenciales Edge sigue
+pendiente para la fase de seguridad del servidor.
+
+La implementación incremental continúa según [GitHub #5](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/5).
 Core v3 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
 siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
 migrations Laravel.
 
-El estado y siguiente slice de WB-003 están en
+El alcance, verificación y límites actuales de WB-003 están en
 [docs/WB_003_IMPLEMENTATION.md](docs/WB_003_IMPLEMENTATION.md).

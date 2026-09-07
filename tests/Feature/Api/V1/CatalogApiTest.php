@@ -146,6 +146,18 @@ it('returns Problem Details and a request id when unauthenticated', function () 
         ->assertJsonStructure(['type', 'title', 'status', 'code', 'detail', 'request_id']);
 });
 
+it('fails closed when the Core site binding is absent or different', function (?string $configuredSite, int $status) {
+    authorizeCatalogForSite('another-site');
+    config()->set('hydrobox.core_site_key', $configuredSite);
+
+    $this->getJson('/api/v1/sites/another-site/catalogs/crops')
+        ->assertStatus($status)
+        ->assertJsonPath('code', $status === 503 ? 'service.unavailable' : 'resource.not_found');
+})->with([
+    [null, 503],
+    ['university-lab', 404],
+]);
+
 it('denies a valid principal without catalog scope', function () {
     $user = User::factory()->create();
     DB::table('api_site_memberships')->insert([

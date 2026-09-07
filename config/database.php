@@ -97,7 +97,7 @@ return [
             'driver' => 'mariadb',
             'host' => env('HYDROBOX_CORE_DB_HOST', '127.0.0.1'),
             'port' => env('HYDROBOX_CORE_DB_PORT', '3306'),
-            'database' => 'hydrobox',
+            'database' => env('HYDROBOX_CORE_DB_DATABASE', 'hydrobox'),
             'username' => env('HYDROBOX_CORE_DB_USERNAME', 'hydro'),
             'password' => env('HYDROBOX_CORE_DB_PASSWORD', ''),
             'unix_socket' => env('HYDROBOX_CORE_DB_SOCKET', ''),
