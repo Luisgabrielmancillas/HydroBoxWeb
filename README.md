@@ -2,8 +2,9 @@
 
 Aplicación Laravel de HydroBox para operación web, visualización y gestión. El
 repositorio conserva todavía el esquema y los contratos Web/Mobile legacy. La
-API central `/api/v1` ya expone el primer bloque de catálogos, ciclos y
-telemetría; la migración completa de Web y Mobile continúa pendiente.
+API central `/api/v1` ya expone catálogos, ciclos, telemetría, commands,
+intenciones de dosis y Automation; la migración completa de Web y Mobile
+continúa pendiente.
 
 ## Stack verificado
 
@@ -33,10 +34,10 @@ La API usa dos conexiones separadas:
 
 - `DB_*`: datos propios de Laravel/Web, incluidos memberships y principales
   Edge;
-- `HYDROBOX_CORE_DB_*`: esquema canónico Core v3 (`hydrobox`). Sus tablas de
+- `HYDROBOX_CORE_DB_*`: esquema canónico Core v4 (`hydrobox`). Sus tablas de
   dominio se instalan desde `../Desktop/database/`; Laravel no duplica ese DDL.
 
-Core v3 aún no tiene una dimensión multi-sitio. Por seguridad,
+Core v4 aún no tiene una dimensión multi-sitio. Por seguridad,
 `HYDROBOX_CORE_SITE_KEY` es obligatorio y liga esa conexión a un solo sitio;
 una petición para otro sitio se oculta con 404 y una configuración ausente
 falla con 503. Multi-tenancy real requiere diseño/esquema posterior.
@@ -91,13 +92,20 @@ principal Edge separado ligado a sitio/dispositivo. Los schemas específicos de
 sync se definirán en HD-012 y el bootstrap/rotación de credenciales Edge sigue
 pendiente para la fase de seguridad del servidor.
 
+`WB-004` agrega doce operaciones para commands, dosing y Automation. Commands
+se persisten `pending`; dosing guarda una intención propia en ml y nunca
+calcula duración en Web; Automation usa `If-Match`/ETag fuerte. El transporte
+MQTT, la calibración Edge y los ACK físicos continúan pendientes y no se
+simulan como éxito.
+
 La implementación incremental continúa según [GitHub #5](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/5).
-Core v3 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
+Core v4 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
 siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
 migrations Laravel.
 
 El alcance, verificación y límites actuales de WB-003 están en
 [docs/WB_003_IMPLEMENTATION.md](docs/WB_003_IMPLEMENTATION.md).
 
-La auditoría de WB-004 y el HARD GATE abierto entre intención de dosis y
-calibración Edge están en [docs/WB_004_AUDIT.md](docs/WB_004_AUDIT.md).
+La decisión y el cierre técnico de WB-004 están en
+[docs/WB_004_IMPLEMENTATION.md](docs/WB_004_IMPLEMENTATION.md); la auditoría
+previa permanece en [docs/WB_004_AUDIT.md](docs/WB_004_AUDIT.md).

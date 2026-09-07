@@ -525,16 +525,39 @@
         },
         "responses": {
           "202": {
-            "description": "Manual dose command recorded; no nutrient application exists yet",
+            "description": "Durable ml intent recorded; Edge has not calibrated or created a physical command yet",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/CommandEnvelope" }
+                "schema": { "$ref": "#/components/schemas/DosingRequestEnvelope" }
               }
             }
           },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "409": { "$ref": "#/components/responses/Conflict" },
           "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/dosing-requests/{request_uuid}": {
+      "get": {
+        "tags": ["Dosing"],
+        "operationId": "getManualDosingRequest",
+        "x-required-scopes": ["dosing:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/DosingRequestUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable dosing intent and any later physical correlations",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DosingRequestEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
         }
       }
     },
@@ -862,6 +885,12 @@
       },
       "RuleUuid": {
         "name": "rule_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "DosingRequestUuid": {
+        "name": "request_uuid",
         "in": "path",
         "required": true,
         "schema": { "$ref": "#/components/schemas/Uuid" }
@@ -1325,12 +1354,34 @@
       "DosingRequestCreate": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["command_uuid", "nutrient_key", "amount_ml", "expires_at"],
+        "required": ["request_uuid", "nutrient_key", "amount_ml", "expires_at"],
         "properties": {
-          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "request_uuid": { "$ref": "#/components/schemas/Uuid" },
           "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
           "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
           "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "DosingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Logical ml intent. command_uuid and application_uuid remain null until Edge calibration and physical evidence exist.",
+        "required": ["request_uuid", "nutrient_key", "actuator_key", "amount_ml", "status_key", "command_uuid", "application_uuid", "requested_at", "expires_at", "correlated_at", "completed_at", "failed_at", "error_message", "updated_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
+          "status_key": { "type": "string", "enum": ["pending", "command_created", "completed", "failed", "expired"] },
+          "command_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "application_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "correlated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "completed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "failed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 },
+          "updated_at": { "$ref": "#/components/schemas/UtcTimestamp" }
         }
       },
       "NutrientApplication": {
@@ -1344,7 +1395,7 @@
           "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
           "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
           "applied_at": { "$ref": "#/components/schemas/UtcTimestamp" },
-          "evidence_basis": { "type": "string", "enum": ["output_applied", "feedback_verified"] }
+          "evidence_basis": { "type": ["string", "null"], "enum": ["output_applied", "feedback_verified", null] }
         }
       },
       "Schedule": {
@@ -1591,6 +1642,11 @@
         "type": "object",
         "required": ["data", "meta"],
         "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Command" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "DosingRequestEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/DosingRequest" }, "meta": { "$ref": "#/components/schemas/Meta" } }
       },
       "NutrientApplicationListEnvelope": {
         "type": "object",

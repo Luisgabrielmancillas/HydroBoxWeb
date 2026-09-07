@@ -2,8 +2,8 @@
 
 Actualizado: **2026-09-06**
 
-Estado: **ACCEPTED / WB-002 COMPLETADO / DESIGN ONLY**. No hay rutas v1
-implementadas. La base contractual fue aprobada el **2026-09-06**.
+Estado: **ACCEPTED / IMPLEMENTACIÓN INCREMENTAL WB-003–WB-004**. La base
+contractual fue aprobada el **2026-09-06**.
 El contrato machine-readable está en `docs/api/openapi.json` y es aditivo: las
 rutas `/api/*` legacy continúan intactas durante la transición.
 
@@ -143,15 +143,17 @@ TLS/no-retained/idempotente, pero OpenAPI no fija todavía topics MQTT.
 
 ## Dosificación
 
-`POST dosing-requests` conserva `command_uuid`, `nutrient_key`, `amount_ml` y
-expiry y termina creando una orden durable `run_for`. La respuesta 202 no crea
-`nutrient_applications`. Una aplicación solo aparece tras evidencia terminal
-real y mantiene su propio `application_uuid`/`applied_at`.
+`POST dosing-requests` conserva `request_uuid`, `nutrient_key`, `amount_ml` y
+expiry como una intención durable independiente. No crea una orden `run_for`:
+Edge aplica posteriormente la calibración del sitio y correlaciona el
+`command_uuid` físico. La respuesta 202 no crea `nutrient_applications`.
+Una aplicación solo aparece tras evidencia terminal real y mantiene su propio
+`application_uuid`/`applied_at`.
 
-Core v3 no persiste hoy una relación durable entre `nutrient_applications` y
-`actuator_commands`. Por ello la representación v1 no expone ni inventa un
-`command_uuid` en la aplicación confirmada. Si HD-012 necesita esa correlación,
-debe diseñarla y persistirla explícitamente antes de incorporarla al contrato.
+Core v4 persiste las correlaciones desde `dosing_requests` hacia command y
+aplicación, pero Web solo crea la intención `pending`. HD-012/Edge poseen las
+transiciones posteriores y deben validar que command, nutriente y actuador
+correspondan antes de correlacionarlos.
 
 Manual dosing permanece; Automation no lo reemplaza ni llama una ruta
 semánticamente manual.
@@ -234,6 +236,6 @@ La base v1 quedó aprobada el 2026-09-06:
 5. Los schemas específicos de eventos sync se versionan en HD-012 y se
    referencian desde OpenAPI.
 
-No hay endpoint implementado, migration ejecutada, credencial creada ni
-deployment como resultado de este diseño. Implementar y retirar legacy siguen
-siendo unidades posteriores y separadas.
+WB-003 y WB-004 implementan el subconjunto descrito en sus documentos de
+cierre. No se creó credencial, MQTT productivo ni deployment; auth completa,
+sync, alertas y retirada legacy siguen siendo unidades posteriores y separadas.

@@ -4,7 +4,9 @@ use App\Http\Controllers\Api\DataApiController;
 use App\Http\Controllers\Api\RegistroActuadorApiController;
 use App\Http\Controllers\Api\SeleccionHortalizaApiController;
 use App\Http\Controllers\Api\UserApiController;
+use App\Http\Controllers\Api\V1\AutomationController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
 use App\Http\Controllers\Api\V1\TelemetryController;
 use Illuminate\Support\Facades\Route;
@@ -48,4 +50,31 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware('api.v1.access:telemetry:read');
         Route::post('/telemetry/batches', [TelemetryController::class, 'store'])
             ->middleware('api.v1.edge:telemetry:write');
+
+        Route::get('/commands', [ControlController::class, 'commands'])
+            ->middleware('api.v1.access:command:read');
+        Route::post('/commands', [ControlController::class, 'storeCommand'])
+            ->middleware('api.v1.access:command:write');
+        Route::get('/commands/{command_uuid}', [ControlController::class, 'showCommand'])
+            ->middleware('api.v1.access:command:read');
+
+        Route::post('/dosing-requests', [ControlController::class, 'storeDosing'])
+            ->middleware('api.v1.access:dosing:write');
+        Route::get('/dosing-requests/{request_uuid}', [ControlController::class, 'showDosing'])
+            ->middleware('api.v1.access:dosing:read');
+        Route::get('/nutrient-applications', [ControlController::class, 'nutrientApplications'])
+            ->middleware('api.v1.access:dosing:read');
+
+        Route::get('/automations', [AutomationController::class, 'index'])
+            ->middleware('api.v1.access:automation:read');
+        Route::post('/automations', [AutomationController::class, 'store'])
+            ->middleware('api.v1.access:automation:write');
+        Route::get('/automations/{rule_uuid}', [AutomationController::class, 'show'])
+            ->middleware('api.v1.access:automation:read');
+        Route::patch('/automations/{rule_uuid}', [AutomationController::class, 'update'])
+            ->middleware('api.v1.access:automation:write');
+        Route::delete('/automations/{rule_uuid}', [AutomationController::class, 'destroy'])
+            ->middleware('api.v1.access:automation:write');
+        Route::get('/automation-executions', [AutomationController::class, 'executions'])
+            ->middleware('api.v1.access:automation:read');
     });

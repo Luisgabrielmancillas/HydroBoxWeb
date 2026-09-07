@@ -2,7 +2,7 @@
 
 Actualizado: **2026-09-06**
 
-Estado: **AUDIT COMPLETA / DESIGN BLOQUEADO PARCIALMENTE POR HARD GATE**
+Estado: **AUDIT COMPLETA / HARD GATE RESUELTO CON OPCIÓN A**
 
 ## Alcance contractual
 
@@ -67,6 +67,9 @@ durable con amount/nutrient/expiry y estado propio. Edge consume la intención,
 aplica su calibración y la correlaciona con el `actuator_command` físico. Esto
 requiere diseño Core v4+, schema/respuesta OpenAPI específicos y coordinación
 con HD-012, pero conserva offline, idempotencia y separación de capas.
+
+**ACEPTADA el 2026-09-06.** Su implementación y evidencia se documentan en
+`WB_004_IMPLEMENTATION.md` y `DEC-053`.
 
 ### Opción B — diferir dosing hasta disponer de Edge online
 
