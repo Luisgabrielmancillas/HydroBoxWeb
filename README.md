@@ -126,6 +126,6 @@ No representa un deployment ni contiene datos reales del servidor.
 La auditoría y el diseño incremental WB-006 están en
 [docs/WB_006_LEGACY_AUDIT.md](docs/WB_006_LEGACY_AUDIT.md) y
 [docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md). Dashboard,
-Comparación y la fuente de lectura de Notificaciones ya usan Core mediante ports
-internos; Historial, cultivos, SCADA y la retirada de contratos legacy continúan
-pendientes.
+Comparación, Notificaciones e Historial/PDF ya usan Core mediante ports internos;
+Historial conserva filtros, paginación, UTC y la diferencia entre cero y dato
+ausente. Cultivos, SCADA y la retirada de contratos legacy continúan pendientes.

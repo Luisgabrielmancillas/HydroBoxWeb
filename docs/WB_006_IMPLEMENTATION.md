@@ -2,7 +2,7 @@
 
 Actualizado: 2026-09-07
 
-Estado: **IN PROGRESS — DASHBOARD AND CROP STATUS READ SLICES COMPLETE**
+Estado: **IN PROGRESS — DASHBOARD, CROP STATUS AND HISTORY READ SLICES COMPLETE**
 
 ## Implementado
 
@@ -21,25 +21,33 @@ Estado: **IN PROGRESS — DASHBOARD AND CROP STATUS READ SLICES COMPLETE**
   última lectura filtrada por cultivo activo;
 - cálculo transicional de avisos conserva cero como dato, omite lecturas
   ausentes y no registra detalles internos de excepciones.
+- port `HistoryDataSource` y adapters Core/legacy explícitos para Historial y
+  PDF, sin HTTP loopback ni fallback silencioso;
+- consultas Core por `crop_key`, ventana temporal UTC, orden estable y
+  paginación determinista; la identidad compartida ya no depende de IDs
+  numéricos legacy;
+- agregación de gráficas conserva filtros y buckets existentes, diferencia cero
+  de dato ausente y mantiene estados vacíos también en PDF;
+- una única ruta de exportación conserva autenticación, usuario activo,
+  verificación y la restricción `chat.desktop`.
 
 No se modificaron tablas, migrations, API legacy, SCADA, MQTT ni contratos
 Mobile.
 
 ## Verificación
 
-- slices Web focalizados: 10/10 tests, 52 assertions;
-- suite Web: 113/113 tests, 1108 assertions;
-- sintaxis: 231 archivos PHP;
+- slices Web focalizados: 18/18 tests, 103 assertions;
+- suite Web: 121/121 tests, 1159 assertions;
+- sintaxis: 240 archivos PHP;
 - Pint focalizado: PASS;
 - Composer/lock/plataforma: PASS;
 - build Vite desde lock existente: PASS.
 
 ## Pendiente de WB-006
 
-1. migrar Historial/PDF preservando filtros, UTC, paginación y estados vacíos;
-2. diseñar/implementar catálogo y cambio de ciclo sin equiparar el flag legacy
+1. diseñar/implementar catálogo y cambio de ciclo sin equiparar el flag legacy
    con un ciclo Core;
-3. migrar SCADA de lectura mostrando desired/reported/availability;
-4. sustituir mutaciones SCADA por commands/dosing v1 con WB-007;
-5. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
+2. migrar SCADA de lectura mostrando desired/reported/availability;
+3. sustituir mutaciones SCADA por commands/dosing v1 con WB-007;
+4. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
    cero consumidores.
