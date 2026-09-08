@@ -2,7 +2,7 @@
 
 Actualizado: 2026-09-07
 
-Estado: **IN PROGRESS — CORE READ SLICES COMPLETE**
+Estado: **IN PROGRESS — CORE PRESENTATION SLICES COMPLETE; LEGACY RETIREMENT GATED**
 
 ## Implementado
 
@@ -46,25 +46,35 @@ Estado: **IN PROGRESS — CORE READ SLICES COMPLETE**
   en apagado ni un desired se presenta como reported;
 - las lecturas periódicas de sensores reutilizan telemetría/rangos Core y
   preservan cero frente a dato ausente;
-- bajo fuente Core, la UI de control queda deshabilitada y los tres endpoints
-  legacy responden 409 antes de tocar DB o publicar MQTT. El rollback `legacy`
-  conserva temporalmente el control anterior.
+- port `ScadaControlGateway` con adapters Core/legacy seleccionados por la misma
+  configuración explícita que las lecturas;
+- toggles Core generan `command_uuid`, usan `actuator_key` y persisten
+  `set_state` con expiry de cinco minutos; la respuesta HTTP 202 dice
+  explícitamente que el command continúa `pending` y no equivale a envío o ACK;
+- dosing Core genera `request_uuid`, usa `nutrient_key` y persiste la intención
+  durable en ml. Web no calcula duración, no crea command físico ni
+  `nutrient_application`; la calibración/correlación permanece en Edge;
+- la UI no pinta `desired_state` como `reported_state`: refresca ambos estados y
+  muestra feedback inline de aceptación pendiente o error;
+- el adapter `legacy` encapsula temporalmente IDs numéricos, escritura de
+  `registro_actuador` y MQTT sólo para rollback explícito.
 
 No se modificaron tablas, migrations, API Mobile legacy, transporte MQTT ni
 contratos Mobile. La publicación MQTT existente no se eliminó: queda aislada y
-solo accesible mediante rollback `legacy` hasta sustituir las mutaciones.
+solo accesible mediante rollback `legacy` hasta retirar consumidores antiguos.
 
 ## Verificación
 
-- slice SCADA focalizado: 4/4 tests, 34 assertions;
-- suite Web: 130/130 tests, 1232 assertions;
+- slice SCADA focalizado: 6/6 tests, 84 assertions;
+- suite Web: 132/132 tests, 1282 assertions;
 - sintaxis: 248 archivos PHP;
-- Pint focalizado: PASS;
+- Pint focalizado sobre 9 PHP: PASS;
 - Composer/lock/plataforma: PASS;
 - build Vite desde lock existente: PASS.
 
 ## Pendiente de WB-006
 
-1. sustituir mutaciones SCADA por commands/dosing v1 con WB-007;
-2. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
+1. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
    cero consumidores.
+2. mantener transporte, calibración y evidencia física bajo HD-012/WB-007; no
+   promover una intención Web pendiente a ejecución confirmada.

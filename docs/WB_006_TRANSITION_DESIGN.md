@@ -74,10 +74,27 @@ sin fusionar `desired_state`, `reported_state`, `availability_key` y sus
 timestamps. La UI usa `actuator_key`; un reported `null` se muestra como “Sin
 dato” y no como apagado. La telemetría conserva cero y ausencia por separado.
 
-Este corte no traduce la publicación MQTT legacy a éxito. Mientras las
-mutaciones no utilicen commands/dosing v1, la fuente Core deshabilita controles y
-los endpoints antiguos responden 409 antes de acceder a DB legacy o MQTT. El
-adapter `legacy` mantiene la operación anterior únicamente como rollback manual.
+Este corte no tradujo la publicación MQTT legacy a éxito. Antes del Slice 6, la
+fuente Core deshabilitaba controles y los endpoints antiguos respondían 409 antes
+de acceder a DB legacy o MQTT. El adapter `legacy` mantiene la operación anterior
+únicamente como rollback manual.
+
+## Slice 6 — SCADA commands y dosing
+
+`ScadaControlGateway` separa las mutaciones de las lecturas. En modo Core, el
+browser genera un UUID por intención y envía keys lógicas. Un toggle persiste un
+command `set_state` con expiry corta; una dosis persiste `request_uuid`,
+`nutrient_key` y mililitros. Ambos responden HTTP 202 y lifecycle `pending`.
+
+La UI puede mostrar el nuevo `desired_state`, pero conserva el indicador físico
+basado exclusivamente en `reported_state`. Aceptar la intención no significa
+publicar, enviar, recibir ACK ni confirmar aplicación. Dosing no se convierte a
+duración en Web: Edge mantiene la responsabilidad de calibrar y correlacionar la
+ejecución. El endpoint stop MQTT no aplica a una intención Core y falla con 409.
+
+En modo `legacy`, el gateway separado conserva los IDs/aliases, la escritura
+optimista y MQTT anteriores sólo como rollback. No existe fallback automático
+desde Core.
 
 ## Verificación y rollback
 
@@ -86,6 +103,8 @@ adapter `legacy` mantiene la operación anterior únicamente como rollback manua
 - feature tests de las tres rutas Dashboard;
 - feature tests de Landing, catálogo, polling autenticado, autorización,
   selección idempotente y transición atómica del ciclo;
+- feature tests de payloads lógicos, HTTP 202, lifecycle pendiente y rollback
+  legacy aislado; adapter Core probado sin DB/MQTT reales;
 - suite Web completa y build Vite;
 - rollback operativo explícito: configurar `HYDROBOX_WEB_DOMAIN_SOURCE=legacy`
   y reiniciar/config-cache de la aplicación. No se modifica ni destruye Core.
