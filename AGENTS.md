@@ -76,9 +76,11 @@ Mobile legacy no deben eliminarse hasta migrar ese consumidor y probar cero uso.
 WB-007 tiene auditoría completa y un diseño **ACCEPTED** en
 `docs/WB_007_MQTT_AUDIT.md` y `docs/WB_007_MQTT_DESIGN.md`. Propone MQTT v1
 solo para intents backend→Edge y reserva receipts/evidencia durable al sync
-HTTPS de HD-012. Los schemas/fixtures v1 están en `docs/mqtt/v1/`; implementar
-adapters por commits separados y mantenerlos deshabilitados por defecto. Broker,
-deployment y credenciales reales continúan bajo HARD GATE.
+HTTPS de HD-012. Los schemas/fixtures v1 están en `docs/mqtt/v1/`; la unidad
+actual de `docs/WB_007_IMPLEMENTATION.md` añade intent+outbox atómico y worker
+neutral al broker, deshabilitado por defecto. No interpretar `sync_outbox.synced`
+como Edge/Arduino ACK. Subscriber/adapters, broker, deployment y credenciales
+reales continúan pendientes o bajo HARD GATE.
 
 ## Flujo autónomo y de recuperación de Codex
 

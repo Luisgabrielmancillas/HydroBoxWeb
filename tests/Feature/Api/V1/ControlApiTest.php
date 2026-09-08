@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use App\Support\MqttV1\MqttContractException;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -10,6 +12,9 @@ use Laravel\Sanctum\Sanctum;
 beforeEach(function () {
     CarbonImmutable::setTestNow('2026-09-06T12:00:00Z');
     config()->set('hydrobox.core_connection', 'sqlite');
+    config()->set('hydrobox.core_site_key', 'university-lab');
+    config()->set('hydrobox_mqtt_v1.enabled', true);
+    config()->set('hydrobox_mqtt_v1.device_key', 'edge-main');
 
     Schema::create('actuators', function (Blueprint $table) {
         $table->increments('actuator_id');
@@ -73,6 +78,25 @@ beforeEach(function () {
         $table->dateTime('created_at');
         $table->dateTime('updated_at')->nullable();
     });
+    Schema::create('sync_outbox', function (Blueprint $table) {
+        $table->increments('sync_outbox_id');
+        $table->uuid('event_uuid')->unique();
+        $table->string('event_type');
+        $table->string('aggregate_type');
+        $table->string('aggregate_key');
+        $table->string('source_key');
+        $table->unsignedSmallInteger('payload_version')->default(1);
+        $table->text('payload');
+        $table->dateTime('occurred_at');
+        $table->string('status_key')->default('pending');
+        $table->unsignedInteger('attempt_count')->default(0);
+        $table->dateTime('next_attempt_at');
+        $table->dateTime('last_attempt_at')->nullable();
+        $table->dateTime('synced_at')->nullable();
+        $table->string('last_error', 1000)->nullable();
+        $table->dateTime('created_at');
+        $table->dateTime('updated_at')->nullable();
+    });
 
     DB::table('actuators')->insert([
         ['actuator_id' => 1, 'actuator_key' => 'fan', 'actuator_type' => 'fan', 'is_active' => true],
@@ -122,7 +146,14 @@ it('records a command as pending without fabricating physical evidence', functio
 
     expect($second->json())->toBe($first->json())
         ->and(DB::table('actuator_commands')->count())->toBe(1)
+        ->and(DB::table('sync_outbox')->count())->toBe(1)
+        ->and(DB::table('sync_outbox')->value('event_type'))->toBe('mqtt.command.requested')
         ->and((int) DB::table('actuator_states')->where('actuator_id', 1)->value('desired_state'))->toBe(1);
+
+    $envelope = json_decode(DB::table('sync_outbox')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+    expect($envelope['message_id'])->toBe($payload['command_uuid'])
+        ->and($envelope['device_key'])->toBe('edge-main')
+        ->and($envelope['payload']['actuator_key'])->toBe('fan');
 });
 
 it('persists a dosing intent without duration command or nutrient application', function () {
@@ -146,7 +177,71 @@ it('persists a dosing intent without duration command or nutrient application', 
         ->assertOk()->assertJsonPath('data.amount_ml', 12.5);
     expect(DB::table('dosing_requests')->count())->toBe(1)
         ->and(DB::table('actuator_commands')->count())->toBe(0)
-        ->and(DB::table('nutrient_applications')->count())->toBe(0);
+        ->and(DB::table('nutrient_applications')->count())->toBe(0)
+        ->and(DB::table('sync_outbox')->count())->toBe(1)
+        ->and(DB::table('sync_outbox')->value('event_type'))->toBe('mqtt.dosing.requested');
+
+    $envelope = json_decode(DB::table('sync_outbox')->value('payload'), true, 512, JSON_THROW_ON_ERROR);
+    expect($envelope['message_id'])->toBe($payload['request_uuid'])
+        ->and($envelope['payload']['actuator_key'])->toBe('flora_grow_pump')
+        ->and($envelope['payload']['amount_ml'])->toBe('12.500');
+});
+
+it('rolls back command and dosing intents when their required outbox insert fails', function () {
+    Schema::drop('sync_outbox');
+    $repository = app(\App\Repositories\Core\ControlRepository::class);
+
+    expect(fn () => $repository->createCommand([
+        'command_uuid' => '99999999-1111-4111-8111-111111111111',
+        'actuator_key' => 'fan',
+        'command_key' => 'set_state',
+        'target_state' => 1,
+        'expires_at' => '2026-09-06T12:05:00Z',
+    ]))->toThrow(QueryException::class)
+        ->and(DB::table('actuator_commands')->count())->toBe(0)
+        ->and((int) DB::table('actuator_states')->where('actuator_id', 1)->value('desired_state'))->toBe(0);
+
+    expect(fn () => $repository->createDosingRequest([
+        'request_uuid' => '99999999-2222-4222-8222-222222222222',
+        'nutrient_key' => 'flora_grow',
+        'amount_ml' => 1.25,
+        'expires_at' => '2026-09-06T12:05:00Z',
+    ]))->toThrow(QueryException::class)
+        ->and(DB::table('dosing_requests')->count())->toBe(0);
+});
+
+it('keeps transport opt in and fails closed when an enabled target is incomplete', function () {
+    $repository = app(\App\Repositories\Core\ControlRepository::class);
+    $payload = [
+        'command_uuid' => '99999999-3333-4333-8333-333333333333',
+        'actuator_key' => 'fan',
+        'command_key' => 'set_state',
+        'target_state' => 1,
+        'expires_at' => '2026-09-06T12:05:00Z',
+    ];
+
+    config()->set('hydrobox_mqtt_v1.enabled', false);
+    $repository->createCommand($payload);
+    expect(DB::table('actuator_commands')->count())->toBe(1)
+        ->and(DB::table('sync_outbox')->count())->toBe(0);
+
+    DB::table('actuator_commands')->delete();
+    DB::table('actuator_states')->where('actuator_id', 1)->update([
+        'desired_state' => false,
+        'desired_changed_at' => null,
+    ]);
+    config()->set('hydrobox_mqtt_v1.enabled', true);
+    config()->set('hydrobox_mqtt_v1.device_key', null);
+
+    try {
+        $repository->createCommand($payload);
+        test()->fail('Incomplete enabled MQTT v1 configuration was accepted.');
+    } catch (MqttContractException $exception) {
+        expect($exception->errorCode)->toBe('mqtt.config_invalid');
+    }
+    expect(DB::table('actuator_commands')->count())->toBe(0)
+        ->and(DB::table('sync_outbox')->count())->toBe(0)
+        ->and((int) DB::table('actuator_states')->where('actuator_id', 1)->value('desired_state'))->toBe(0);
 });
 
 it('rejects expired intents unknown keys and conflicting domain uuids', function () {

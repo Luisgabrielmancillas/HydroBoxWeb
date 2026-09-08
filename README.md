@@ -143,7 +143,7 @@ hasta que Edge aporte transporte, calibración y evidencia física. Web no publi
 MQTT ni presenta la aceptación como ACK. El rollback explícito `legacy` conserva
 temporalmente los IDs numéricos y el control MQTT anterior.
 
-## Transporte MQTT v1 propuesto
+## Transporte MQTT v1
 
 WB-007 ya dispone de [auditoría](docs/WB_007_MQTT_AUDIT.md) y
 [diseño aceptado](docs/WB_007_MQTT_DESIGN.md). El contrato define
@@ -152,6 +152,12 @@ dispositivo, outbox Core transaccional, expiry, dedupe y trazabilidad. Los
 receipts y hechos Edge→servidor permanecen en el sync HTTPS de HD-012 para no
 confundir PUBACK con persistencia o ACK físico.
 
-Los schemas y golden fixtures viven en `docs/mqtt/v1/`. No configurar todavía
-broker/PKI ni activar el transporte: la implementación permanece en curso y el
+Los schemas y golden fixtures viven en `docs/mqtt/v1/`. La primera unidad de
+[implementación](docs/WB_007_IMPLEMENTATION.md) añade outbox Core transaccional,
+worker con lease/retry/expiry y un port de publicación probado con fake. El modo
+`HYDROBOX_MQTT_V1_ENABLED=false` es el default; habilitarlo exige un
+`HYDROBOX_MQTT_V1_DEVICE_KEY` lógico explícito.
+
+No configurar todavía broker/PKI ni activar el transporte fuera de su harness:
+el adapter productivo, TLS/ACL efímero y subscriber Edge siguen pendientes. El
 MQTT legacy continúa aislado, nunca como fallback automático del flujo Core.

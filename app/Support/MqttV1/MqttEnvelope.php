@@ -264,6 +264,10 @@ final class MqttEnvelope
 
     private static function timestamp(mixed $value): string
     {
+        if ($value instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($value)->utc()->format('Y-m-d\TH:i:s.u\Z');
+        }
+
         return self::parseTimestamp($value)->format('Y-m-d\TH:i:s.u\Z');
     }
 

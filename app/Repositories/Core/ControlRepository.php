@@ -3,6 +3,7 @@
 namespace App\Repositories\Core;
 
 use App\Exceptions\ApiV1Exception;
+use App\Services\MqttV1\MqttIntentOutbox;
 use App\Support\ApiV1\CursorCodec;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 class ControlRepository
 {
+    public function __construct(private readonly MqttIntentOutbox $mqttOutbox) {}
+
     private function connection(): ConnectionInterface
     {
         return DB::connection(config('hydrobox.core_connection'));
@@ -75,6 +78,12 @@ class ControlRepository
                             'desired_changed_at' => $now->format('Y-m-d H:i:s.u'),
                         ]);
                 }
+
+                $this->mqttOutbox->appendCommand(
+                    $connection,
+                    [...$payload, 'expires_at' => $expires],
+                    CarbonImmutable::instance($now),
+                );
             }, 3);
         } catch (QueryException $exception) {
             $existing = $this->findCommand($payload['command_uuid']);
@@ -100,7 +109,7 @@ class ControlRepository
             ->where('n.nutrient_key', $payload['nutrient_key'])
             ->where('n.is_active', true)
             ->where('a.is_active', true)
-            ->first(['n.nutrient_id', 'n.dosing_actuator_id']);
+            ->first(['n.nutrient_id', 'n.dosing_actuator_id', 'a.actuator_key']);
         if ($nutrient === null) {
             throw $this->validation('nutrient_key', 'The selected nutrient_key is invalid.');
         }
@@ -112,18 +121,27 @@ class ControlRepository
         }
 
         try {
-            $connection->table('dosing_requests')->insert([
-                'request_uuid' => $payload['request_uuid'],
-                'nutrient_id' => $nutrient->nutrient_id,
-                'actuator_id' => $nutrient->dosing_actuator_id,
-                'requested_by_user_id' => null,
-                'amount_ml' => $payload['amount_ml'],
-                'status_key' => 'pending',
-                'requested_at' => $now->format('Y-m-d H:i:s.u'),
-                'expires_at' => $expires->format('Y-m-d H:i:s.u'),
-                'created_at' => $now->format('Y-m-d H:i:s.u'),
-                'updated_at' => null,
-            ]);
+            $connection->transaction(function () use ($connection, $payload, $nutrient, $now, $expires): void {
+                $connection->table('dosing_requests')->insert([
+                    'request_uuid' => $payload['request_uuid'],
+                    'nutrient_id' => $nutrient->nutrient_id,
+                    'actuator_id' => $nutrient->dosing_actuator_id,
+                    'requested_by_user_id' => null,
+                    'amount_ml' => $payload['amount_ml'],
+                    'status_key' => 'pending',
+                    'requested_at' => $now->format('Y-m-d H:i:s.u'),
+                    'expires_at' => $expires->format('Y-m-d H:i:s.u'),
+                    'created_at' => $now->format('Y-m-d H:i:s.u'),
+                    'updated_at' => null,
+                ]);
+
+                $this->mqttOutbox->appendDosing(
+                    $connection,
+                    [...$payload, 'expires_at' => $expires],
+                    $nutrient->actuator_key,
+                    CarbonImmutable::instance($now),
+                );
+            }, 3);
         } catch (QueryException $exception) {
             $existing = $this->findDosingRequest($payload['request_uuid']);
             if ($existing !== null) {
