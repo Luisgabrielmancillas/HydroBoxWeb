@@ -42,9 +42,4 @@ class CoreScadaDataSource implements ScadaDataSource
 
         return $states;
     }
-
-    public function supportsLegacyControl(): bool
-    {
-        return false;
-    }
 }

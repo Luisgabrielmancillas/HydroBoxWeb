@@ -63,9 +63,4 @@ class LegacyScadaDataSource implements ScadaDataSource
 
         return $states;
     }
-
-    public function supportsLegacyControl(): bool
-    {
-        return true;
-    }
 }

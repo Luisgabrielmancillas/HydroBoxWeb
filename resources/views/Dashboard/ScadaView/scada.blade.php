@@ -89,7 +89,7 @@
                                 </p>
                                 <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
                                     Lectura de sensores cada 10s · Actuadores cada 5s ·
-                                    {{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control Core pendiente de commands' }}
+                                    {{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control mediante intents Core' }}
                                 </p>
                             </div>
                         </div>
@@ -108,6 +108,12 @@
                     <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">
                         Deseado no equivale a reportado. Disponibilidad desconocida no se interpreta como encendido o apagado.
                     </p>
+                </div>
+
+                <div id="scadaControlFeedback"
+                     role="status"
+                     aria-live="polite"
+                     class="mb-4 hidden rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-bold text-cyan-800 dark:border-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -228,6 +234,7 @@
                 <div id="bd1Toggle"
                      data-actuator-id="2"
                      data-actuator-key="flora_micro_pump"
+                     data-nutrient-key="flora_micro"
                      class="absolute top-[45%] left-[20.7%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="bd1Image"
@@ -246,6 +253,7 @@
                 <div id="bd2Toggle"
                      data-actuator-id="3"
                      data-actuator-key="flora_bloom_pump"
+                     data-nutrient-key="flora_bloom"
                      class="absolute top-[37%] left-[25.8%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="bd2Image"
@@ -264,6 +272,7 @@
                 <div id="bd3Toggle"
                      data-actuator-id="1"
                      data-actuator-key="flora_grow_pump"
+                     data-nutrient-key="flora_grow"
                      class="absolute top-[30%] left-[31.6%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="bd3Image"
@@ -417,6 +426,8 @@
             const csrfTokenMeta      = document.querySelector('meta[name="csrf-token"]');
             const csrfToken          = csrfTokenMeta ? csrfTokenMeta.getAttribute('content') : '';
             const canControlActuators = @json($canControlActuators ?? false);
+            const controlMode        = @json($controlMode ?? 'core');
+            const controlFeedback    = document.getElementById('scadaControlFeedback');
 
             const lampToggle       = document.getElementById('lampToggle');
             const lampControlGroup = document.getElementById('lampControlGroup');
@@ -426,6 +437,7 @@
             const lightingImage    = document.getElementById('lighting');
             let   isLampOn         = false;
             const lampActuatorId   = lampControlGroup ? lampControlGroup.dataset.actuatorId : null;
+            const lampActuatorKey  = lampControlGroup ? lampControlGroup.dataset.actuatorKey : null;
 
             const bd1Toggle = document.getElementById('bd1Toggle');
             const bd1Image  = document.getElementById('bd1Image');
@@ -549,25 +561,80 @@
                 }
             }
 
-            async function sendActuatorToggleToServer(actuatorId, isOn) {
-                if (!canControlActuators) return;
-                if (!toggleUrl || !actuatorId) return;
+            function createUuid() {
+                if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                    return window.crypto.randomUUID();
+                }
+
+                const bytes = new Uint8Array(16);
+                window.crypto.getRandomValues(bytes);
+                bytes[6] = (bytes[6] & 0x0f) | 0x40;
+                bytes[8] = (bytes[8] & 0x3f) | 0x80;
+                const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0'));
+
+                return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
+            }
+
+            function showControlFeedback(message, isError = false) {
+                if (!controlFeedback) return;
+
+                controlFeedback.textContent = message;
+                controlFeedback.classList.remove(
+                    'hidden',
+                    'border-cyan-200', 'bg-cyan-50', 'text-cyan-800',
+                    'dark:border-cyan-800', 'dark:bg-cyan-950/40', 'dark:text-cyan-200',
+                    'border-rose-200', 'bg-rose-50', 'text-rose-800',
+                    'dark:border-rose-800', 'dark:bg-rose-950/40', 'dark:text-rose-200'
+                );
+                controlFeedback.classList.add(...(isError
+                    ? ['border-rose-200', 'bg-rose-50', 'text-rose-800', 'dark:border-rose-800', 'dark:bg-rose-950/40', 'dark:text-rose-200']
+                    : ['border-cyan-200', 'bg-cyan-50', 'text-cyan-800', 'dark:border-cyan-800', 'dark:bg-cyan-950/40', 'dark:text-cyan-200']
+                ));
+            }
+
+            async function sendActuatorToggleToServer(actuatorId, actuatorKey, isOn) {
+                if (!canControlActuators) return false;
+                if (!toggleUrl || !actuatorKey) return false;
 
                 try {
-                    await fetch(toggleUrl, {
+                    const payload = controlMode === 'core'
+                        ? {
+                            command_uuid: createUuid(),
+                            actuator_key: actuatorKey,
+                            on: !!isOn,
+                        }
+                        : {
+                            id_actuador: parseInt(actuatorId, 10),
+                            on: !!isOn,
+                        };
+                    const response = await fetch(toggleUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'X-Requested-With': 'XMLHttpRequest',
                             'X-CSRF-TOKEN': csrfToken,
                         },
-                        body: JSON.stringify({
-                            id_actuador: parseInt(actuatorId, 10),
-                            on: !!isOn,
-                        }),
+                        body: JSON.stringify(payload),
                     });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.ok) {
+                        showControlFeedback(result.message || 'No fue posible registrar el comando.', true);
+                        await refreshActuatorStates();
+                        return false;
+                    }
+
+                    showControlFeedback(
+                        result.message || (controlMode === 'core'
+                            ? 'Comando registrado como pendiente; todavía no existe ACK físico.'
+                            : 'Comando enviado mediante el control legacy.'),
+                    );
+                    await refreshActuatorStates();
+                    return true;
                 } catch (e) {
                     console.error('Error enviando toggle actuador:', e);
+                    showControlFeedback('No fue posible registrar el comando.', true);
+                    await refreshActuatorStates();
+                    return false;
                 }
             }
 
@@ -590,8 +657,11 @@
                 const initial = actuatorKey && actuatorKey in actuatorStates
                     ? actuatorStates[actuatorKey].reported_state
                     : null;
+                const initialDesired = actuatorKey && actuatorKey in actuatorStates
+                    ? actuatorStates[actuatorKey].desired_state
+                    : null;
 
-                isActuatorOnRef.value = initial === 1;
+                isActuatorOnRef.value = (controlMode === 'core' ? initialDesired : initial) === 1;
                 paintActuator(toggleEl, imageEl, dotEl, textEl, label, initial, imageSrcOn, imageSrcOff, applyShake);
 
                 if (!canControlActuators) {
@@ -602,10 +672,12 @@
                     isActuatorOnRef.value = !isActuatorOnRef.value;
                     const isOn = isActuatorOnRef.value;
 
-                    paintActuator(toggleEl, imageEl, dotEl, textEl, label, isOn, imageSrcOn, imageSrcOff, applyShake);
+                    if (controlMode === 'legacy') {
+                        paintActuator(toggleEl, imageEl, dotEl, textEl, label, isOn, imageSrcOn, imageSrcOff, applyShake);
+                    }
 
-                    if (actuatorId) {
-                        sendActuatorToggleToServer(actuatorId, isOn);
+                    if (actuatorKey) {
+                        sendActuatorToggleToServer(actuatorId, actuatorKey, isOn);
                     }
                 });
             }
@@ -624,6 +696,7 @@
             const doseCancelButtons = document.querySelectorAll('.dose-cancel-btn');
 
             let currentDoseActuatorId = null;
+            let currentDoseNutrientKey = null;
             let doseBusy = false;
             let doseTimer = null;
             let doseErrorTimeout = null;
@@ -738,10 +811,11 @@
                 });
             }
 
-            function openDoseModal(actuatorId, label) {
+            function openDoseModal(actuatorId, nutrientKey, label) {
                 if (!canControlActuators) return;
 
                 currentDoseActuatorId = actuatorId;
+                currentDoseNutrientKey = nutrientKey;
 
                 if (doseDeviceNameEl) {
                     doseDeviceNameEl.textContent = label || 'Peristáltica';
@@ -770,6 +844,7 @@
                 if (doseBusy) return;
 
                 currentDoseActuatorId = null;
+                currentDoseNutrientKey = null;
                 clearDoseMlError();
 
                 if (doseTimer) {
@@ -809,7 +884,7 @@
                 doseManualStart.addEventListener('click', async () => {
                     if (!canControlActuators) return;
                     if (doseBusy) return;
-                    if (!currentDoseActuatorId || !manualDoseStartUrl) return;
+                    if (!currentDoseActuatorId || !currentDoseNutrientKey || !manualDoseStartUrl) return;
 
                     const raw = doseMlInput?.value ?? '0';
                     const ml  = parseInt(raw, 10);
@@ -835,23 +910,35 @@
                                 'X-Requested-With': 'XMLHttpRequest',
                                 'X-CSRF-TOKEN': csrfToken,
                             },
-                            body: JSON.stringify({
-                                id_actuador: currentDoseActuatorId,
-                                ml: ml,
-                            }),
+                            body: JSON.stringify(controlMode === 'core'
+                                ? {
+                                    request_uuid: createUuid(),
+                                    nutrient_key: currentDoseNutrientKey,
+                                    ml: ml,
+                                }
+                                : {
+                                    id_actuador: currentDoseActuatorId,
+                                    ml: ml,
+                                }),
                         });
 
-                        if (!resp.ok) {
-                            console.error('Error HTTP al iniciar dosis manual', resp.status);
+                        const json = await resp.json().catch(() => ({}));
+                        if (!resp.ok || !json.ok) {
+                            showControlFeedback(json.message || 'No fue posible registrar la dosis.', true);
                             setDoseBusy(false);
                             return;
                         }
 
-                        const json = await resp.json();
+                        showControlFeedback(
+                            json.message || (controlMode === 'core'
+                                ? 'Solicitud de dosis registrada como pendiente; Edge aplicará la calibración.'
+                                : 'Dosificación legacy iniciada.'),
+                        );
 
-                        if (!json.ok) {
-                            console.error('Respuesta no OK al iniciar dosis manual', json);
+                        if (controlMode === 'core') {
                             setDoseBusy(false);
+                            closeDoseModal();
+                            await refreshActuatorStates();
                             return;
                         }
 
@@ -892,6 +979,7 @@
                         }
                     } catch (e) {
                         console.error('Exception iniciando dosis manual', e);
+                        showControlFeedback('No fue posible registrar la dosis.', true);
                         setDoseBusy(false);
                     }
                 });
@@ -931,15 +1019,19 @@
             async function toggleLamp() {
                 if (!canControlActuators) return;
 
-                const next = !isLampOn;
-                applyLampUi(next);
+                const currentDesired = controlMode === 'core' && lampActuatorKey && actuatorStates[lampActuatorKey]
+                    ? actuatorStates[lampActuatorKey].desired_state === 1
+                    : isLampOn;
+                const next = !currentDesired;
+                if (controlMode === 'legacy') {
+                    applyLampUi(next);
+                }
 
-                if (lampActuatorId) {
-                    await sendActuatorToggleToServer(lampActuatorId, next);
+                if (lampActuatorKey) {
+                    await sendActuatorToggleToServer(lampActuatorId, lampActuatorKey, next);
                 }
             }
 
-            const lampActuatorKey = lampControlGroup ? lampControlGroup.dataset.actuatorKey : null;
             applyLampUi(lampActuatorKey && actuatorStates[lampActuatorKey]
                 ? actuatorStates[lampActuatorKey].reported_state
                 : null);
@@ -994,11 +1086,12 @@
                 if (!toggleEl) return;
 
                 const actuatorId = toggleEl.dataset.actuatorId;
-                if (!actuatorId) return;
+                const nutrientKey = toggleEl.dataset.nutrientKey;
+                if (!actuatorId || !nutrientKey) return;
                 if (!canControlActuators) return;
 
                 toggleEl.addEventListener('click', () => {
-                    openDoseModal(parseInt(actuatorId, 10), labelForDoser(actuatorId));
+                    openDoseModal(parseInt(actuatorId, 10), nutrientKey, labelForDoser(actuatorId));
                 });
             }
 
@@ -1038,29 +1131,38 @@
                     if (!resp.ok) return;
 
                     const data = await resp.json();
+                    Object.assign(actuatorStates, data);
                     updateActuatorSummaries(data);
 
                     if (data.flora_micro_pump !== undefined) {
                         const reported = data.flora_micro_pump.reported_state;
-                        isBD1On.value = reported === 1;
+                        isBD1On.value = (controlMode === 'core'
+                            ? data.flora_micro_pump.desired_state
+                            : reported) === 1;
                         paintActuator(bd1Toggle, bd1Image, bd1Dot, bd1Text, 'BD1', reported);
                     }
 
                     if (data.flora_bloom_pump !== undefined) {
                         const reported = data.flora_bloom_pump.reported_state;
-                        isBD2On.value = reported === 1;
+                        isBD2On.value = (controlMode === 'core'
+                            ? data.flora_bloom_pump.desired_state
+                            : reported) === 1;
                         paintActuator(bd2Toggle, bd2Image, bd2Dot, bd2Text, 'BD2', reported);
                     }
 
                     if (data.flora_grow_pump !== undefined) {
                         const reported = data.flora_grow_pump.reported_state;
-                        isBD3On.value = reported === 1;
+                        isBD3On.value = (controlMode === 'core'
+                            ? data.flora_grow_pump.desired_state
+                            : reported) === 1;
                         paintActuator(bd3Toggle, bd3Image, bd3Dot, bd3Text, 'BD3', reported);
                     }
 
                     if (data.water_pump !== undefined) {
                         const reported = data.water_pump.reported_state;
-                        isBAOn.value = reported === 1;
+                        isBAOn.value = (controlMode === 'core'
+                            ? data.water_pump.desired_state
+                            : reported) === 1;
                         paintActuator(baToggle, baImage, baDot, baText, 'BA', reported);
                     }
 
@@ -1070,7 +1172,9 @@
 
                     if (data.fan !== undefined) {
                         const reported = data.fan.reported_state;
-                        isFanOn.value = reported === 1;
+                        isFanOn.value = (controlMode === 'core'
+                            ? data.fan.desired_state
+                            : reported) === 1;
                         paintActuator(
                             fanToggle,
                             fanImage,

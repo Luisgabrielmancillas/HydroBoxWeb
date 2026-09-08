@@ -1,11 +1,16 @@
 <?php
 
+use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
 use App\Models\User;
 use App\Repositories\Core\CatalogRepository;
+use App\Repositories\Core\ControlRepository;
 use App\Services\CropStatus\CoreCropStatusDataSource;
+use App\Services\Scada\CoreScadaControlGateway;
 use App\Services\Scada\CoreScadaDataSource;
+use App\Services\Scada\LegacyScadaControlGateway;
 use App\Services\Scada\LegacyScadaDataSource;
+use Carbon\CarbonImmutable;
 
 function scadaSnapshot(array $overrides = []): array
 {
@@ -53,15 +58,14 @@ function scadaSnapshot(array $overrides = []): array
     ], $overrides);
 }
 
-function bindScadaSnapshot(array $snapshot, bool $legacyControl = false): void
+function bindScadaSnapshot(array $snapshot): void
 {
     app()->instance(
         ScadaDataSource::class,
-        new class($snapshot, $legacyControl) implements ScadaDataSource
+        new class($snapshot) implements ScadaDataSource
         {
             public function __construct(
                 private readonly array $value,
-                private readonly bool $legacyControl,
             ) {}
 
             public function snapshot(): array
@@ -73,13 +77,68 @@ function bindScadaSnapshot(array $snapshot, bool $legacyControl = false): void
             {
                 return $this->value['actuators'];
             }
-
-            public function supportsLegacyControl(): bool
-            {
-                return $this->legacyControl;
-            }
         },
     );
+}
+
+function bindScadaControl(string $mode = 'core'): ScadaControlGateway
+{
+    $gateway = new class($mode) implements ScadaControlGateway
+    {
+        public array $statePayloads = [];
+
+        public array $dosePayloads = [];
+
+        public array $stopPayloads = [];
+
+        public function __construct(private readonly string $value) {}
+
+        public function mode(): string
+        {
+            return $this->value;
+        }
+
+        public function setState(array $payload): array
+        {
+            $this->statePayloads[] = $payload;
+
+            return [
+                'ok' => true,
+                'mode' => $this->value,
+                'accepted' => $this->value === 'core',
+                'message' => 'Comando de prueba registrado.',
+                'command' => ['status_key' => 'pending'],
+            ];
+        }
+
+        public function requestDose(array $payload): array
+        {
+            $this->dosePayloads[] = $payload;
+
+            return [
+                'ok' => true,
+                'mode' => $this->value,
+                'accepted' => $this->value === 'core',
+                'message' => 'Dosis de prueba registrada.',
+                'dosing_request' => ['status_key' => 'pending'],
+            ];
+        }
+
+        public function stopDose(array $payload): array
+        {
+            $this->stopPayloads[] = $payload;
+
+            return [
+                'ok' => $this->value === 'legacy',
+                'mode' => $this->value,
+                'message' => 'Una intención Core no usa el stop legacy.',
+            ];
+        }
+    };
+
+    app()->instance(ScadaControlGateway::class, $gateway);
+
+    return $gateway;
 }
 
 test('Core SCADA maps logical actuator states without merging desired and reported', function () {
@@ -128,14 +187,14 @@ test('Core SCADA maps logical actuator states without merging desired and report
         ->and($snapshot['actuators'])->not->toHaveKey('retired')
         ->and($snapshot['actuators']['fan']['desired_state'])->toBe(1)
         ->and($snapshot['actuators']['fan']['reported_state'])->toBeNull()
-        ->and($snapshot['actuators']['fan']['availability_key'])->toBe('unknown')
-        ->and($source->supportsLegacyControl())->toBeFalse();
+        ->and($snapshot['actuators']['fan']['availability_key'])->toBe('unknown');
 
     expect($source->actuatorStates())->toHaveKey('fan');
 });
 
 test('SCADA page polling and sensor block consume the injected canonical snapshot', function () {
     bindScadaSnapshot(scadaSnapshot());
+    bindScadaControl();
     $user = User::factory()->create(['role' => 'admin']);
 
     $this->actingAs($user)
@@ -147,7 +206,8 @@ test('SCADA page polling and sensor block consume the injected canonical snapsho
         ->assertSee('Deseado')
         ->assertSee('Reportado')
         ->assertSee('Disponibilidad')
-        ->assertSee('Control Core pendiente de commands')
+        ->assertSee('Control mediante intents Core')
+        ->assertSee('data-nutrient-key="flora_micro"', false)
         ->assertSee('pH: 0.00');
 
     $this->actingAs($user)
@@ -164,32 +224,143 @@ test('SCADA page polling and sensor block consume the injected canonical snapsho
         ->assertSee('pH: 0.00');
 });
 
-test('Core source fails closed before legacy MQTT mutations can run', function () {
+test('Core SCADA mutations accept logical idempotent intents without legacy ids', function () {
     bindScadaSnapshot(scadaSnapshot());
+    $gateway = bindScadaControl();
     $admin = User::factory()->create(['role' => 'admin']);
 
     $this->actingAs($admin)
-        ->postJson('/scada/actuators/toggle', ['id_actuador' => 6, 'on' => true])
-        ->assertStatus(409)
-        ->assertJsonPath('ok', false);
+        ->postJson('/scada/actuators/toggle', [
+            'command_uuid' => '33333333-3333-4333-8333-333333333333',
+            'actuator_key' => 'fan',
+            'on' => true,
+        ])
+        ->assertStatus(202)
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('command.status_key', 'pending');
     $this->actingAs($admin)
-        ->postJson('/scada/dose/manual/start', ['id_actuador' => 1, 'ml' => 2])
-        ->assertStatus(409)
-        ->assertJsonPath('ok', false);
+        ->postJson('/scada/dose/manual/start', [
+            'request_uuid' => '44444444-4444-4444-8444-444444444444',
+            'nutrient_key' => 'flora_grow',
+            'ml' => 2.5,
+        ])
+        ->assertStatus(202)
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('dosing_request.status_key', 'pending');
     $this->actingAs($admin)
         ->postJson('/scada/dose/manual/stop', ['id_actuador' => 1])
         ->assertStatus(409)
         ->assertJsonPath('ok', false);
+
+    expect($gateway->statePayloads)->toBe([[
+        'command_uuid' => '33333333-3333-4333-8333-333333333333',
+        'actuator_key' => 'fan',
+        'on' => true,
+    ]])->and($gateway->dosePayloads)->toBe([[
+        'request_uuid' => '44444444-4444-4444-8444-444444444444',
+        'nutrient_key' => 'flora_grow',
+        'ml' => 2.5,
+    ]])->and($gateway->stopPayloads)->toBe([[]]);
+
+    $this->actingAs($admin)
+        ->postJson('/scada/actuators/toggle', ['id_actuador' => 6, 'on' => true])
+        ->assertUnprocessable();
+});
+
+test('Core SCADA gateway persists pending commands and durable millilitre intents', function () {
+    $repository = Mockery::mock(ControlRepository::class);
+    $commandPayload = null;
+    $dosePayload = null;
+    $repository->shouldReceive('createCommand')
+        ->once()
+        ->withArgs(function (array $payload) use (&$commandPayload): bool {
+            $commandPayload = $payload;
+
+            return true;
+        })
+        ->andReturn(['status_key' => 'pending']);
+    $repository->shouldReceive('createDosingRequest')
+        ->once()
+        ->withArgs(function (array $payload) use (&$dosePayload): bool {
+            $dosePayload = $payload;
+
+            return true;
+        })
+        ->andReturn(['status_key' => 'pending', 'command_uuid' => null, 'application_uuid' => null]);
+
+    $gateway = new CoreScadaControlGateway($repository);
+    $command = $gateway->setState([
+        'command_uuid' => '55555555-5555-4555-8555-555555555555',
+        'actuator_key' => 'fan',
+        'on' => true,
+    ]);
+    $dose = $gateway->requestDose([
+        'request_uuid' => '66666666-6666-4666-8666-666666666666',
+        'nutrient_key' => 'flora_micro',
+        'ml' => 3.25,
+    ]);
+
+    expect($command)->toMatchArray([
+        'ok' => true,
+        'accepted' => true,
+        'command' => ['status_key' => 'pending'],
+    ])->and($commandPayload)->toMatchArray([
+        'command_uuid' => '55555555-5555-4555-8555-555555555555',
+        'actuator_key' => 'fan',
+        'command_key' => 'set_state',
+        'target_state' => 1,
+    ])->and(CarbonImmutable::parse($commandPayload['expires_at'])->isFuture())->toBeTrue()
+        ->and($dose)->toMatchArray([
+            'ok' => true,
+            'accepted' => true,
+            'dosing_request' => [
+                'status_key' => 'pending',
+                'command_uuid' => null,
+                'application_uuid' => null,
+            ],
+        ])->and($dosePayload)->toMatchArray([
+            'request_uuid' => '66666666-6666-4666-8666-666666666666',
+            'nutrient_key' => 'flora_micro',
+            'amount_ml' => 3.25,
+        ])->and($dosePayload)->not->toHaveKeys(['duration_ms', 'command_uuid'])
+        ->and(CarbonImmutable::parse($dosePayload['expires_at'])->isFuture())->toBeTrue();
+});
+
+test('Legacy SCADA rollback keeps its numeric controller contract isolated', function () {
+    bindScadaSnapshot(scadaSnapshot());
+    $gateway = bindScadaControl('legacy');
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $this->actingAs($admin)
+        ->postJson('/scada/actuators/toggle', ['id_actuador' => 6, 'on' => true])
+        ->assertOk()
+        ->assertJsonPath('mode', 'legacy');
+    $this->actingAs($admin)
+        ->postJson('/scada/dose/manual/start', ['id_actuador' => 1, 'ml' => 2])
+        ->assertOk()
+        ->assertJsonPath('mode', 'legacy');
+    $this->actingAs($admin)
+        ->postJson('/scada/dose/manual/stop', ['id_actuador' => 1])
+        ->assertOk()
+        ->assertJsonPath('ok', true);
+
+    expect($gateway->statePayloads)->toBe([['id_actuador' => 6, 'on' => true]])
+        ->and($gateway->dosePayloads)->toBe([['id_actuador' => 1, 'ml' => 2]])
+        ->and($gateway->stopPayloads)->toBe([['id_actuador' => 1]]);
 });
 
 test('SCADA source selection is explicit and invalid values fail closed', function () {
     config()->set('hydrobox.web_domain_source', 'core');
     expect(app(ScadaDataSource::class))->toBeInstanceOf(CoreScadaDataSource::class);
+    expect(app(ScadaControlGateway::class))->toBeInstanceOf(CoreScadaControlGateway::class);
 
     config()->set('hydrobox.web_domain_source', 'legacy');
     expect(app(ScadaDataSource::class))->toBeInstanceOf(LegacyScadaDataSource::class);
+    expect(app(ScadaControlGateway::class))->toBeInstanceOf(LegacyScadaControlGateway::class);
 
     config()->set('hydrobox.web_domain_source', 'unexpected');
     expect(fn () => app(ScadaDataSource::class))
+        ->toThrow(InvalidArgumentException::class);
+    expect(fn () => app(ScadaControlGateway::class))
         ->toThrow(InvalidArgumentException::class);
 });

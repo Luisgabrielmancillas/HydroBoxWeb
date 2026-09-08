@@ -18,6 +18,4 @@ interface ScadaDataSource
 
     /** @return array<string, array<string, mixed>> */
     public function actuatorStates(): array;
-
-    public function supportsLegacyControl(): bool;
 }

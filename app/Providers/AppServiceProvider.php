@@ -6,6 +6,7 @@ use App\Contracts\CropManagementDataSource;
 use App\Contracts\CropStatusDataSource;
 use App\Contracts\DashboardDataSource;
 use App\Contracts\HistoryDataSource;
+use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
 use App\Services\Crops\CoreCropManagementDataSource;
 use App\Services\Crops\LegacyCropManagementDataSource;
@@ -15,7 +16,9 @@ use App\Services\Dashboard\CoreDashboardDataSource;
 use App\Services\Dashboard\LegacyDashboardDataSource;
 use App\Services\History\CoreHistoryDataSource;
 use App\Services\History\LegacyHistoryDataSource;
+use App\Services\Scada\CoreScadaControlGateway;
 use App\Services\Scada\CoreScadaDataSource;
+use App\Services\Scada\LegacyScadaControlGateway;
 use App\Services\Scada\LegacyScadaDataSource;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Mail;
@@ -29,6 +32,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(ScadaControlGateway::class, function ($app): ScadaControlGateway {
+            return match (config('hydrobox.web_domain_source', 'core')) {
+                'core' => $app->make(CoreScadaControlGateway::class),
+                'legacy' => $app->make(LegacyScadaControlGateway::class),
+                default => throw new \InvalidArgumentException(
+                    'HYDROBOX_WEB_DOMAIN_SOURCE must be core or legacy.',
+                ),
+            };
+        });
+
         $this->app->bind(ScadaDataSource::class, function ($app): ScadaDataSource {
             return match (config('hydrobox.web_domain_source', 'core')) {
                 'core' => $app->make(CoreScadaDataSource::class),
