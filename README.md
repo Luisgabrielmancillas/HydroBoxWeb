@@ -159,10 +159,12 @@ peer/hostname y espera PUBACK antes de devolver éxito. El modo
 `HYDROBOX_MQTT_V1_ENABLED=false` es el default; habilitarlo exige identidad,
 destino y rutas absolutas de certificados explícitos.
 
-No configurar todavía broker/PKI ni activar el transporte fuera de su harness:
-el adapter existe, pero TLS/ACL efímero y el subscriber Edge productivo siguen
-pendientes de validación. El MQTT legacy continúa aislado, nunca como fallback
-automático del flujo Core.
+El subscriber Edge Paho y el harness cross-repo ya validan localmente
+Web→broker efímero→Edge→SQLite con PKI desechable, ACL por identidad,
+QoS 1/no-retained, PUBACK, ACK manual durable y dedupe. El broker institucional,
+PKI real y deployment siguen pendientes/gated. No activar el transporte fuera
+del harness sin esa infraestructura. MQTT legacy continúa aislado y nunca es
+fallback automático del flujo Core.
 
 El worker operacional se ejecuta como singleton mediante:
 
@@ -172,3 +174,7 @@ php artisan hydrobox:mqtt-v1-work --isolated
 
 `--once` procesa un solo lote. Ningún comando se inicia automáticamente y el
 modo deshabilitado no abre red.
+
+El probe `scripts/mqtt-v1-publish-fixture.php` es exclusivo del harness
+coordinado por `../Desktop/scripts/verify-mqtt-v1-transport.ps1`; no es un
+entrypoint productivo y solo consume golden fixtures versionados.

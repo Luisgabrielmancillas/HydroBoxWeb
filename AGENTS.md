@@ -79,8 +79,9 @@ solo para intents backend→Edge y reserva receipts/evidencia durable al sync
 HTTPS de HD-012. Los schemas/fixtures v1 están en `docs/mqtt/v1/`; la unidad
 actual de `docs/WB_007_IMPLEMENTATION.md` añade intent+outbox atómico, worker y
 publisher MQTT 3.1.1 con mTLS/PUBACK, deshabilitados por defecto. No interpretar
-`sync_outbox.synced` como Edge/Arduino ACK. Subscriber Edge, harness TLS/ACL,
-broker desplegado y credenciales reales continúan pendientes o bajo HARD GATE.
+`sync_outbox.synced` como Edge/Arduino ACK. El subscriber Edge Paho y el harness
+efímero TLS/ACL están implementados y validados localmente; broker institucional,
+PKI/credenciales reales y deployment continúan pendientes o bajo HARD GATE.
 
 ## Flujo autónomo y de recuperación de Codex
 

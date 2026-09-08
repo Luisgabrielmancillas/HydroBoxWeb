@@ -2,7 +2,7 @@
 
 Actualizado: **2026-09-08**
 
-Estado: **IN PROGRESS / DISABLED BY DEFAULT**
+Estado: **LOCAL IMPLEMENTATION COMPLETE / DISABLED BY DEFAULT / DEPLOYMENT GATED**
 
 ## Unidad implementada
 
@@ -54,10 +54,10 @@ HYDROBOX_MQTT_V1_KEEPALIVE_SECONDS=30
 validan fail-closed cuando `ENABLED=true`. `edge-main` es un ejemplo lógico, no
 autoriza asumir identidad, certificado, host o hardware productivo.
 
-El binding productivo y el comando existen, pero no hay broker v1, PKI ni
-deployment. Por tanto no debe activarse fuera de un harness explícito hasta
-validar integración TLS/ACL y el subscriber Edge. Los certificados/keys de test
-o reales nunca se versionan.
+El binding productivo y el comando existen, pero no hay broker institucional,
+PKI ni deployment. Por tanto no debe activarse fuera del harness explícito. Los
+certificados/keys de test son efímeros y nunca se versionan; credenciales reales
+continúan bajo HARD GATE.
 
 ## Evidencia automatizada
 
@@ -67,10 +67,23 @@ o reales nunca se versionan.
 - Publisher: mTLS/hostname verification, QoS 1/no-retained, espera PUBACK,
   timeout estable y cleanup; comando aislable inerte cuando está deshabilitado.
 - Contract: schema/golden fixtures y builders/validadores compartidos Web↔Edge.
+- Harness cross-repo: el probe PHP real publica dos veces el golden `set-state`
+  contra un broker MQTT 3.1.1 efímero sobre loopback. Edge Paho recibe y
+  persiste los mismos bytes en SQLite antes del ACK manual; la segunda entrega
+  confirma dedupe. También se rechazan identidad sin ACL, topic ajeno y cliente
+  sin certificado.
+
+Ejecución desde el repo coordinador Desktop:
+
+```powershell
+./scripts/verify-mqtt-v1-transport.ps1 -PythonPath <edge-python-3.10> -PhpPath <php-8.2-or-newer> -OpenSslPath <openssl>
+```
+
+El broker del harness implementa solo el subconjunto MQTT necesario para esta
+prueba y no sustituye una validación futura con el broker elegido por Universidad.
 
 ## Siguiente unidad
 
-Implementar el adapter subscriber Edge sobre el inbox idempotente ya existente,
-con ACK manual posterior a persistencia, sesión MQTT 3.1.1 estable y mTLS.
-Después validar Web↔broker↔Edge en un harness efímero TLS/ACL; credenciales reales
-y deployment siguen bajo HARD GATE.
+Cerrar el checkpoint WB-007 y continuar con los schemas/receipts del sync HTTPS
+HD-012. Selección de broker institucional, credenciales reales y deployment
+siguen bajo HARD GATE.
