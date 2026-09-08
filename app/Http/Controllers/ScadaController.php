@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\SeleccionHortalizas;
-use App\Models\RegistroMediciones;
-use App\Models\Actuadores;
+use App\Contracts\ScadaDataSource;
 use App\Models\RegistroActuador;
 use App\Services\MqttActuatorsClient;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ScadaController extends Controller
 {
+    public function __construct(
+        private readonly ScadaDataSource $dataSource,
+    ) {}
+
     /**
      * Mapa id_actuador -> deviceId MQTT
      */
@@ -23,53 +27,36 @@ class ScadaController extends Controller
         6 => 'fan',     // Ventilador
     ];
 
-    public function index()
+    public function index(): View
     {
-        $selectedCrop = SeleccionHortalizas::where('seleccion', 1)
-            ->orderByDesc('fecha')
-            ->first();
-
-        $latest = RegistroMediciones::orderByDesc('fecha')->first()
-                 ?? RegistroMediciones::orderByDesc('created_at')->first();
-
-        // Estados actuales de actuadores
-        $actuators = Actuadores::orderBy('id_actuador')->get();
-
-        $statesById     = [];
-        $statesByDevice = [];
-
-        foreach ($actuators as $act) {
-            $stateRow = RegistroActuador::where('id_actuador', $act->id_actuador)
-                ->orderByDesc('fecha_cambio')
-                ->first();
-
-            $current = $stateRow ? (int) $stateRow->estado_actual : 0;
-
-            $statesById[$act->id_actuador] = $current;
-
-            if (isset($this->deviceMap[$act->id_actuador])) {
-                $statesByDevice[$this->deviceMap[$act->id_actuador]] = $current;
-            }
-        }
+        $snapshot = $this->dataSource->snapshot();
+        $legacyControlEnabled = $this->dataSource->supportsLegacyControl();
 
         return view('Dashboard.ScadaView.scada', [
-            'selectedCrop'        => $selectedCrop,
-            'latest'              => $latest,
-            'actuatorStatesById'  => $statesById,
-            'actuatorStatesDevice'=> $statesByDevice,
+            'selectedCrop' => $snapshot['selected_crop'],
+            'scadaSnapshot' => $snapshot,
+            'actuatorStates' => $snapshot['actuators'],
+            'legacyControlEnabled' => $legacyControlEnabled,
+            'canControlActuators' => $legacyControlEnabled
+                && auth()->check()
+                && auth()->user()->role === 'admin',
         ]);
     }
 
-    public function toggleActuator(Request $request)
+    public function toggleActuator(Request $request): JsonResponse
     {
+        if ($response = $this->legacyControlUnavailable()) {
+            return $response;
+        }
+
         // 1) Solo validamos lo que realmente llega desde JS
         $data = $request->validate([
             'id_actuador' => 'required|integer',
-            'on'          => 'required|boolean',
+            'on' => 'required|boolean',
         ]);
 
         $idActuador = (int) $data['id_actuador'];
-        $isOn       = (bool) $data['on'];
+        $isOn = (bool) $data['on'];
 
         // 2) Mapeo id_actuador -> deviceId que entiende tu gateway MQTT
         $map = $this->deviceMap;
@@ -86,64 +73,44 @@ class ScadaController extends Controller
 
         if ($registro) {
             $registro->estado_anterior = $registro->estado_actual;
-            $registro->estado_actual   = $isOn ? 1 : 0;
-            $registro->fecha_cambio    = now();
+            $registro->estado_actual = $isOn ? 1 : 0;
+            $registro->fecha_cambio = now();
             $registro->save();
         } else {
             RegistroActuador::create([
-                'id_actuador'     => $idActuador,
+                'id_actuador' => $idActuador,
                 'estado_anterior' => 0,
-                'estado_actual'   => $isOn ? 1 : 0,
-                'fecha_cambio'    => now(),
+                'estado_actual' => $isOn ? 1 : 0,
+                'fecha_cambio' => now(),
             ]);
         }
 
         // 5) Respuesta para el JS (por si luego quieres usarla)
         return response()->json([
-            'ok'            => true,
-            'id_actuador'   => $idActuador,
-            'device_id'     => $deviceId,
+            'ok' => true,
+            'id_actuador' => $idActuador,
+            'device_id' => $deviceId,
             'estado_actual' => $isOn ? 1 : 0,
         ]);
     }
 
-    /** Ajax: devuelve estados actuales (por id_actuador) para refrescar desde web */
-    public function actuatorStates()
+    /** Ajax: devuelve estados actuales por actuator_key para refrescar la vista. */
+    public function actuatorStates(): JsonResponse
     {
-        $actuators = Actuadores::orderBy('id_actuador')->get();
-        $data = [];
-
-        foreach ($actuators as $act) {
-            $stateRow = RegistroActuador::where('id_actuador', $act->id_actuador)
-                ->orderByDesc('fecha_cambio')
-                ->first();
-
-            $data[$act->id_actuador] = $stateRow ? (int) $stateRow->estado_actual : 0;
-        }
-
-        return response()->json($data);
+        return response()->json($this->dataSource->actuatorStates());
     }
 
     /**
      * Bloque parcial con los sensores (último registro).
      * Se usa para refrescar cada 10 segundos vía fetch().
      */
-    public function block()
+    public function block(): View
     {
-        $latest = $this->getLatestMeasurement();
+        $snapshot = $this->dataSource->snapshot();
 
         return view('Dashboard.ScadaView._sensors-block', [
-            'latest' => $latest,
+            'scadaSnapshot' => $snapshot,
         ]);
-    }
-
-    /**
-     * Centraliza la obtención del último registro.
-     */
-    protected function getLatestMeasurement()
-    {
-        return RegistroMediciones::orderByDesc('fecha')->first()
-            ?? RegistroMediciones::orderByDesc('created_at')->first();
     }
 
     // ==========================================================
@@ -156,42 +123,46 @@ class ScadaController extends Controller
      * - Marca estado_actual = 1 en registro_actuador.
      * - Devuelve la duración estimada (segundos) para que el front haga el timer.
      */
-    public function manualDoseStart(Request $request)
+    public function manualDoseStart(Request $request): JsonResponse
     {
+        if ($response = $this->legacyControlUnavailable()) {
+            return $response;
+        }
+
         $data = $request->validate([
             'id_actuador' => 'required|integer|in:1,2,3',
-            'ml'          => 'required|integer|min:1|max:2000',
+            'ml' => 'required|integer|min:1|max:2000',
         ]);
 
         $idActuador = (int) $data['id_actuador'];
-        $ml         = (int) $data['ml'];
+        $ml = (int) $data['ml'];
 
         $deviceId = $this->deviceMap[$idActuador] ?? null;
-        if (!$deviceId) {
+        if (! $deviceId) {
             return response()->json([
-                'ok'      => false,
+                'ok' => false,
                 'message' => 'Actuador no encontrado',
             ], 404);
         }
 
         // 🔧 Factor de conversión ml -> segundos (ajústalo cuando calibres la bomba)
         $secondsPerMl = (float) config('hydrobox_mqtt.dose_seconds_per_ml', 1.0);
-        $duration     = max(1, (int) ceil($ml * $secondsPerMl));
+        $duration = max(1, (int) ceil($ml * $secondsPerMl));
 
         // DB: estado_actual = 1
         $registro = RegistroActuador::where('id_actuador', $idActuador)->first();
 
         if ($registro) {
             $registro->estado_anterior = $registro->estado_actual;
-            $registro->estado_actual   = 1;
-            $registro->fecha_cambio    = now();
+            $registro->estado_actual = 1;
+            $registro->fecha_cambio = now();
             $registro->save();
         } else {
             RegistroActuador::create([
-                'id_actuador'     => $idActuador,
+                'id_actuador' => $idActuador,
                 'estado_anterior' => 0,
-                'estado_actual'   => 1,
-                'fecha_cambio'    => now(),
+                'estado_actual' => 1,
+                'fecha_cambio' => now(),
             ]);
         }
 
@@ -199,7 +170,7 @@ class ScadaController extends Controller
         MqttActuatorsClient::sendDose($deviceId, $ml);
 
         return response()->json([
-            'ok'       => true,
+            'ok' => true,
             'duration' => $duration, // segundos estimados para mantener bloqueado el modal
         ]);
     }
@@ -209,8 +180,12 @@ class ScadaController extends Controller
      * - Envía comando de apagado por MQTT.
      * - Marca estado_actual = 0 en registro_actuador.
      */
-    public function manualDoseStop(Request $request)
+    public function manualDoseStop(Request $request): JsonResponse
     {
+        if ($response = $this->legacyControlUnavailable()) {
+            return $response;
+        }
+
         $data = $request->validate([
             'id_actuador' => 'required|integer|in:1,2,3',
         ]);
@@ -224,15 +199,15 @@ class ScadaController extends Controller
 
         if ($registro) {
             $registro->estado_anterior = $registro->estado_actual;
-            $registro->estado_actual   = 0;
-            $registro->fecha_cambio    = now();
+            $registro->estado_actual = 0;
+            $registro->fecha_cambio = now();
             $registro->save();
         } else {
             RegistroActuador::create([
-                'id_actuador'     => $idActuador,
+                'id_actuador' => $idActuador,
                 'estado_anterior' => 1,
-                'estado_actual'   => 0,
-                'fecha_cambio'    => now(),
+                'estado_actual' => 0,
+                'fecha_cambio' => now(),
             ]);
         }
 
@@ -241,5 +216,17 @@ class ScadaController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    private function legacyControlUnavailable(): ?JsonResponse
+    {
+        if ($this->dataSource->supportsLegacyControl()) {
+            return null;
+        }
+
+        return response()->json([
+            'ok' => false,
+            'message' => 'El control directo legacy está deshabilitado con la fuente Core.',
+        ], 409);
     }
 }

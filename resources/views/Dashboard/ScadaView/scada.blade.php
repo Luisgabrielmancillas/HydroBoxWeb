@@ -22,10 +22,6 @@
         </div>
     </x-slot>
 
-    @php
-        $canControlActuators = auth()->check() && auth()->user()->role === 'admin';
-    @endphp
-
     {{-- Móvil --}}
     <div class="block md:hidden min-h-screen bg-slate-50 px-4 py-8 dark:bg-slate-950">
         <div class="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -76,7 +72,7 @@
                             </div>
 
                             <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-2xl font-black text-emerald-600 dark:text-emerald-300">6</p>
+                                <p class="text-2xl font-black text-emerald-600 dark:text-emerald-300">{{ count($actuatorStates) }}</p>
                                 <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Actuadores</p>
                             </div>
 
@@ -92,11 +88,59 @@
                                     Estado de la interfaz
                                 </p>
                                 <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                    Lectura de sensores cada 10s · Actuadores cada 5s
+                                    Lectura de sensores cada 10s · Actuadores cada 5s ·
+                                    {{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control Core pendiente de commands' }}
                                 </p>
                             </div>
                         </div>
                     </div>
+                </div>
+            </section>
+
+            <section class="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+                            Estado {{ $legacyControlEnabled ? 'legacy' : 'Core' }}
+                        </p>
+                        <h3 class="text-lg font-black text-slate-900 dark:text-white">Actuadores</h3>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        Deseado no equivale a reportado. Disponibilidad desconocida no se interpreta como encendido o apagado.
+                    </p>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    @forelse($actuatorStates as $actuatorKey => $state)
+                        @php
+                            $desiredLabel = (int) $state['desired_state'] === 1 ? 'Encendido' : 'Apagado';
+                            $reportedLabel = $state['reported_state'] === null
+                                ? 'Sin dato'
+                                : ((int) $state['reported_state'] === 1 ? 'Encendido' : 'Apagado');
+                            $availabilityLabels = [
+                                'online' => 'En línea',
+                                'offline' => 'Fuera de línea',
+                                'stale' => 'Desactualizado',
+                                'unknown' => 'Desconocida',
+                                'legacy' => 'Legacy',
+                            ];
+                            $availabilityLabel = $availabilityLabels[$state['availability_key']] ?? $state['availability_key'];
+                        @endphp
+                        <article data-actuator-summary="{{ $actuatorKey }}"
+                                 class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/50">
+                            <p class="text-sm font-black text-slate-900 dark:text-white">{{ $state['name'] }}</p>
+                            <p class="mt-1 font-mono text-[11px] text-slate-400">{{ $actuatorKey }}</p>
+                            <dl class="mt-3 grid grid-cols-3 gap-2 text-xs">
+                                <div><dt class="font-bold text-slate-400">Deseado</dt><dd data-state-field="desired" class="mt-1 font-black text-slate-700 dark:text-slate-200">{{ $desiredLabel }}</dd></div>
+                                <div><dt class="font-bold text-slate-400">Reportado</dt><dd data-state-field="reported" class="mt-1 font-black text-slate-700 dark:text-slate-200">{{ $reportedLabel }}</dd></div>
+                                <div><dt class="font-bold text-slate-400">Disponibilidad</dt><dd data-state-field="availability" class="mt-1 font-black text-slate-700 dark:text-slate-200">{{ $availabilityLabel }}</dd></div>
+                            </dl>
+                        </article>
+                    @empty
+                        <p class="col-span-full rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                            No hay actuadores habilitados en el catálogo Core.
+                        </p>
+                    @endforelse
                 </div>
             </section>
         </div>
@@ -114,6 +158,7 @@
                 {{-- LÁMPARA --}}
                 <div id="lampControlGroup"
                      data-actuator-id="5"
+                     data-actuator-key="light"
                      class="absolute lamp-container left-[63%] -translate-x-1/2 z-20 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
 
@@ -135,6 +180,7 @@
                 {{-- VENTILADOR --}}
                 <div id="fanToggle"
                      data-actuator-id="6"
+                     data-actuator-key="fan"
                      class="absolute top-[55px] left-[37%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="fanImage"
@@ -175,12 +221,13 @@
 
                 {{-- SENSORES --}}
                 <div id="scada-sensors">
-                    @include('Dashboard.ScadaView._sensors-block', ['latest' => $latest])
+                    @include('Dashboard.ScadaView._sensors-block', ['scadaSnapshot' => $scadaSnapshot])
                 </div>
 
                 {{-- BD1 --}}
                 <div id="bd1Toggle"
                      data-actuator-id="2"
+                     data-actuator-key="flora_micro_pump"
                      class="absolute top-[45%] left-[20.7%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="bd1Image"
@@ -198,6 +245,7 @@
                 {{-- BD2 --}}
                 <div id="bd2Toggle"
                      data-actuator-id="3"
+                     data-actuator-key="flora_bloom_pump"
                      class="absolute top-[37%] left-[25.8%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="bd2Image"
@@ -215,6 +263,7 @@
                 {{-- BD3 --}}
                 <div id="bd3Toggle"
                      data-actuator-id="1"
+                     data-actuator-key="flora_grow_pump"
                      class="absolute top-[30%] left-[31.6%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="bd3Image"
@@ -232,6 +281,7 @@
                 {{-- BOMBA DE AGUA --}}
                 <div id="baToggle"
                      data-actuator-id="4"
+                     data-actuator-key="water_pump"
                      class="absolute top-[83.5%] left-[47.8%] z-30 flex flex-col items-center
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
                     <img id="baImage"
@@ -359,7 +409,7 @@
     @push('scripts')
         <script>
             const toggleUrl          = @json(route('scada.toggle'));
-            const actuatorStates     = @json($actuatorStatesById ?? []);
+            const actuatorStates     = @json($actuatorStates ?? []);
             const statesUrl          = @json(route('scada.states'));
             const scadaBlockUrl      = @json(route('scada.block'));
             const manualDoseStartUrl = @json(route('scada.dose.manual.start'));
@@ -464,13 +514,15 @@
                 });
             }
 
-            function paintActuator(toggleEl, imageEl, dotEl, textEl, label, isOn, imageSrcOn = null, imageSrcOff = null, applyShake = true) {
+            function paintActuator(toggleEl, imageEl, dotEl, textEl, label, reportedState, imageSrcOn = null, imageSrcOff = null, applyShake = true) {
                 if (!toggleEl) return;
 
                 const statusSpan = toggleEl.querySelector('span');
+                const isKnown = reportedState === 0 || reportedState === 1 || typeof reportedState === 'boolean';
+                const isOn = reportedState === 1 || reportedState === true;
 
                 if (textEl) {
-                    textEl.textContent = `${label}: ${isOn ? 'On' : 'Off'}`;
+                    textEl.textContent = `${label}: ${isKnown ? (isOn ? 'On' : 'Off') : 'Sin dato'}`;
                 }
 
                 if (applyShake && imageEl) {
@@ -483,7 +535,7 @@
                 }
 
                 if (statusSpan && dotEl) {
-                    if (isOn) {
+                    if (isKnown && isOn) {
                         statusSpan.classList.remove(...statusClassesOff);
                         statusSpan.classList.add(...statusClassesOn);
                         dotEl.classList.remove(...dotClassesOff);
@@ -533,12 +585,13 @@
                 if (!toggleEl) return;
 
                 const actuatorId = toggleEl.dataset.actuatorId;
+                const actuatorKey = toggleEl.dataset.actuatorKey;
 
-                const initial = actuatorId && actuatorId in actuatorStates
-                    ? actuatorStates[actuatorId] === 1
-                    : false;
+                const initial = actuatorKey && actuatorKey in actuatorStates
+                    ? actuatorStates[actuatorKey].reported_state
+                    : null;
 
-                isActuatorOnRef.value = initial;
+                isActuatorOnRef.value = initial === 1;
                 paintActuator(toggleEl, imageEl, dotEl, textEl, label, initial, imageSrcOn, imageSrcOff, applyShake);
 
                 if (!canControlActuators) {
@@ -844,9 +897,11 @@
                 });
             }
 
-            function applyLampUi(isOn) {
+            function applyLampUi(reportedState) {
                 if (!lampControlGroup || !lampStatus || !lampDot || !lightingImage || !lampText) return;
 
+                const isKnown = reportedState === 0 || reportedState === 1 || typeof reportedState === 'boolean';
+                const isOn = reportedState === 1 || reportedState === true;
                 isLampOn = isOn;
 
                 const lampContainerStyle = window.getComputedStyle(lampControlGroup);
@@ -864,7 +919,7 @@
                     lampDot.classList.remove(...dotClassesOff);
                     lampDot.classList.add(...dotClassesOn);
                 } else {
-                    lampText.textContent = 'Lámpara: Off';
+                    lampText.textContent = `Lámpara: ${isKnown ? 'Off' : 'Sin dato'}`;
                     lightingImage.classList.add('hidden');
                     lampStatus.classList.remove(...statusClassesOn);
                     lampStatus.classList.add(...statusClassesOff);
@@ -884,11 +939,10 @@
                 }
             }
 
-            if (lampActuatorId && actuatorStates[lampActuatorId] === 1) {
-                applyLampUi(true);
-            } else {
-                applyLampUi(false);
-            }
+            const lampActuatorKey = lampControlGroup ? lampControlGroup.dataset.actuatorKey : null;
+            applyLampUi(lampActuatorKey && actuatorStates[lampActuatorKey]
+                ? actuatorStates[lampActuatorKey].reported_state
+                : null);
 
             if (lampControlGroup) {
                 lampControlGroup.addEventListener('click', function(event) {
@@ -984,46 +1038,46 @@
                     if (!resp.ok) return;
 
                     const data = await resp.json();
+                    updateActuatorSummaries(data);
 
-                    if (data['2'] !== undefined) {
-                        const on = data['2'] === 1;
-                        isBD1On.value = on;
-                        paintActuator(bd1Toggle, bd1Image, bd1Dot, bd1Text, 'BD1', on);
+                    if (data.flora_micro_pump !== undefined) {
+                        const reported = data.flora_micro_pump.reported_state;
+                        isBD1On.value = reported === 1;
+                        paintActuator(bd1Toggle, bd1Image, bd1Dot, bd1Text, 'BD1', reported);
                     }
 
-                    if (data['3'] !== undefined) {
-                        const on = data['3'] === 1;
-                        isBD2On.value = on;
-                        paintActuator(bd2Toggle, bd2Image, bd2Dot, bd2Text, 'BD2', on);
+                    if (data.flora_bloom_pump !== undefined) {
+                        const reported = data.flora_bloom_pump.reported_state;
+                        isBD2On.value = reported === 1;
+                        paintActuator(bd2Toggle, bd2Image, bd2Dot, bd2Text, 'BD2', reported);
                     }
 
-                    if (data['1'] !== undefined) {
-                        const on = data['1'] === 1;
-                        isBD3On.value = on;
-                        paintActuator(bd3Toggle, bd3Image, bd3Dot, bd3Text, 'BD3', on);
+                    if (data.flora_grow_pump !== undefined) {
+                        const reported = data.flora_grow_pump.reported_state;
+                        isBD3On.value = reported === 1;
+                        paintActuator(bd3Toggle, bd3Image, bd3Dot, bd3Text, 'BD3', reported);
                     }
 
-                    if (data['4'] !== undefined) {
-                        const on = data['4'] === 1;
-                        isBAOn.value = on;
-                        paintActuator(baToggle, baImage, baDot, baText, 'BA', on);
+                    if (data.water_pump !== undefined) {
+                        const reported = data.water_pump.reported_state;
+                        isBAOn.value = reported === 1;
+                        paintActuator(baToggle, baImage, baDot, baText, 'BA', reported);
                     }
 
-                    if (data['5'] !== undefined) {
-                        const on = data['5'] === 1;
-                        applyLampUi(on);
+                    if (data.light !== undefined) {
+                        applyLampUi(data.light.reported_state);
                     }
 
-                    if (data['6'] !== undefined) {
-                        const on = data['6'] === 1;
-                        isFanOn.value = on;
+                    if (data.fan !== undefined) {
+                        const reported = data.fan.reported_state;
+                        isFanOn.value = reported === 1;
                         paintActuator(
                             fanToggle,
                             fanImage,
                             fanDot,
                             fanText,
                             'FAN',
-                            on,
+                            reported,
                             '{{ asset('images/fan.gif') }}',
                             '{{ asset('images/fan_off.png') }}',
                             false
@@ -1032,6 +1086,35 @@
                 } catch (e) {
                     console.error('Error refrescando estados de actuadores:', e);
                 }
+            }
+
+            function updateActuatorSummaries(states) {
+                const availabilityLabels = {
+                    online: 'En línea',
+                    offline: 'Fuera de línea',
+                    stale: 'Desactualizado',
+                    unknown: 'Desconocida',
+                    legacy: 'Legacy',
+                };
+
+                Object.entries(states).forEach(([key, state]) => {
+                    const card = document.querySelector(`[data-actuator-summary="${key}"]`);
+                    if (!card) return;
+
+                    const desired = card.querySelector('[data-state-field="desired"]');
+                    const reported = card.querySelector('[data-state-field="reported"]');
+                    const availability = card.querySelector('[data-state-field="availability"]');
+                    if (desired) desired.textContent = state.desired_state === 1 ? 'Encendido' : 'Apagado';
+                    if (reported) {
+                        reported.textContent = state.reported_state === null
+                            ? 'Sin dato'
+                            : (state.reported_state === 1 ? 'Encendido' : 'Apagado');
+                    }
+                    if (availability) {
+                        availability.textContent = availabilityLabels[state.availability_key]
+                            ?? state.availability_key;
+                    }
+                });
             }
 
             refreshSensors();

@@ -1,35 +1,6 @@
 @php
-    use App\Models\SeleccionHortalizas;
-    use App\Models\ConfigSensores;
-
-    // Hortaliza seleccionada (reusamos si ya viene del controlador)
-    $scadaSelectedCrop = $selectedCrop
-        ?? SeleccionHortalizas::where('seleccion', 1)->orderByDesc('fecha')->first();
-
-    // Mapa id_sensor -> key (igual que en Comparación)
-    $sensorMap = [
-        2 => 'temp_ambiente',
-        4 => 'humedad',
-        1 => 'ph',
-        3 => 'temp_agua',
-        5 => 'orp',
-        6 => 'ultrasonico',
-    ];
-
-    // Rangos para la hortaliza seleccionada
-    $rangesScada = [];
-    if ($scadaSelectedCrop) {
-        $configs = ConfigSensores::where('id_hortaliza', $scadaSelectedCrop->id_hortaliza)->get();
-        foreach ($configs as $cfg) {
-            if (isset($sensorMap[$cfg->id_sensor])) {
-                $key = $sensorMap[$cfg->id_sensor];
-                $rangesScada[$key] = [
-                    'min' => (float) $cfg->valor_min_acept,
-                    'max' => (float) $cfg->valor_max_acept,
-                ];
-            }
-        }
-    }
+    $measurements = $scadaSnapshot['measurements'] ?? null;
+    $rangesScada = $scadaSnapshot['ranges'] ?? [];
 
     // Misma lógica que en Comparación: bad / warn / ok
     $judgeScada = function ($val, $min, $max) {
@@ -51,21 +22,16 @@
     };
 
     // Devuelve el estado de un sensor concreto
-    $sensorState = function (string $key) use ($latest, $rangesScada, $judgeScada) {
-        if (empty($latest)) {
+    $sensorValue = fn (string $key) => is_array($measurements)
+        && array_key_exists($key, $measurements)
+            ? $measurements[$key]
+            : null;
+
+    $sensorState = function (string $key) use ($sensorValue, $rangesScada, $judgeScada) {
+        $value = $sensorValue($key);
+        if ($value === null) {
             return 'na';
         }
-
-        $mapValues = [
-            'temp_ambiente' => $latest->tam_value ?? null,
-            'humedad'       => $latest->hum_value ?? null,
-            'ph'            => $latest->ph_value ?? null,
-            'temp_agua'     => $latest->tagua_value ?? null,
-            'orp'           => $latest->ce_value ?? null,
-            'ultrasonico'   => $latest->us_value ?? null,
-        ];
-
-        $val   = $mapValues[$key] ?? null;
         $range = $rangesScada[$key] ?? null;
 
         if (!$range) {
@@ -73,7 +39,7 @@
         }
 
         return $judgeScada(
-            $val !== null ? (float) $val : null,
+            (float) $value,
             $range['min'],
             $range['max'],
         );
@@ -94,8 +60,8 @@
 <div id="tempSensor" class="absolute top-[78px] left-[47%] z-20 flex items-center">
     <span class="text-sm px-3 py-1 rounded-full border-2 shadow-md whitespace-nowrap
                  {{ $pillClass($sensorState('temp_ambiente')) }}">
-        @if(!empty($latest))
-            T. Amb: {{ number_format((float)$latest->tam_value, 1, '.', '') }}°C
+        @if($sensorValue('temp_ambiente') !== null)
+            T. Amb: {{ number_format((float) $sensorValue('temp_ambiente'), 1, '.', '') }}°C
         @else
             T. Amb: —°C
         @endif
@@ -108,8 +74,8 @@
     <img src="{{ asset('images/humedad.png') }}" alt="Sensor de Humedad" class="h-24 w-auto">
     <span class="text-sm px-3 py-1 rounded-full border-2 shadow-md whitespace-nowrap
                  {{ $pillClass($sensorState('humedad')) }}">
-        @if(!empty($latest))
-            Humedad: {{ number_format((float)$latest->hum_value, 1, '.', '') }}%
+        @if($sensorValue('humedad') !== null)
+            Humedad: {{ number_format((float) $sensorValue('humedad'), 1, '.', '') }}%
         @else
             Humedad: —%
         @endif
@@ -120,8 +86,8 @@
 <div class="absolute top-[79%] left-[32%] z-20 flex flex-col space-y-2 items-start">
     <span class="text-sm px-3 py-1 rounded-full border-2 shadow-md whitespace-nowrap
                  {{ $pillClass($sensorState('temp_agua')) }}">
-        @if(!empty($latest))
-            T. Agua: {{ number_format((float)$latest->tagua_value, 1, '.', '') }}°C
+        @if($sensorValue('temp_agua') !== null)
+            T. Agua: {{ number_format((float) $sensorValue('temp_agua'), 1, '.', '') }}°C
         @else
             T. Agua: —°C
         @endif
@@ -129,8 +95,8 @@
 
     <span class="text-sm px-3 py-1 rounded-full border-2 shadow-md whitespace-nowrap
                  {{ $pillClass($sensorState('orp')) }}">
-        @if(!empty($latest))
-            ORP: {{ number_format((float)$latest->ce_value, 0, '.', '') }} mV
+        @if($sensorValue('orp') !== null)
+            ORP: {{ number_format((float) $sensorValue('orp'), 0, '.', '') }} mV
         @else
             ORP: — mV
         @endif
@@ -138,8 +104,8 @@
 
     <span class="text-sm px-3 py-1 rounded-full border-2 shadow-md whitespace-nowrap
                  {{ $pillClass($sensorState('ph')) }}">
-        @if(!empty($latest))
-            pH: {{ number_format((float)$latest->ph_value, 2, '.', '') }}
+        @if($sensorValue('ph') !== null)
+            pH: {{ number_format((float) $sensorValue('ph'), 2, '.', '') }}
         @else
             pH: —
         @endif
@@ -150,8 +116,8 @@
 <div class="absolute top-[75%] left-[58%] z-20">
     <span class="text-sm px-3 py-1 rounded-full border-2 shadow-md whitespace-nowrap
                  {{ $pillClass($sensorState('ultrasonico')) }}">
-        @if(!empty($latest))
-            N. Agua: {{ number_format((float)$latest->us_value, 0, '.', '') }}cm
+        @if($sensorValue('ultrasonico') !== null)
+            N. Agua: {{ number_format((float) $sensorValue('ultrasonico'), 0, '.', '') }}cm
         @else
             N. Agua: —cm
         @endif
