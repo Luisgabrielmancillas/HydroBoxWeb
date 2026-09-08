@@ -6,6 +6,7 @@ use App\Contracts\CropManagementDataSource;
 use App\Contracts\CropStatusDataSource;
 use App\Contracts\DashboardDataSource;
 use App\Contracts\HistoryDataSource;
+use App\Contracts\MqttV1Publisher;
 use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
 use App\Services\Crops\CoreCropManagementDataSource;
@@ -16,6 +17,7 @@ use App\Services\Dashboard\CoreDashboardDataSource;
 use App\Services\Dashboard\LegacyDashboardDataSource;
 use App\Services\History\CoreHistoryDataSource;
 use App\Services\History\LegacyHistoryDataSource;
+use App\Services\MqttV1\PhpMqttV1Publisher;
 use App\Services\Scada\CoreScadaControlGateway;
 use App\Services\Scada\CoreScadaDataSource;
 use App\Services\Scada\LegacyScadaControlGateway;
@@ -32,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(MqttV1Publisher::class, PhpMqttV1Publisher::class);
+
         $this->app->bind(ScadaControlGateway::class, function ($app): ScadaControlGateway {
             return match (config('hydrobox.web_domain_source', 'core')) {
                 'core' => $app->make(CoreScadaControlGateway::class),

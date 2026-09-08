@@ -152,12 +152,23 @@ dispositivo, outbox Core transaccional, expiry, dedupe y trazabilidad. Los
 receipts y hechos Edge→servidor permanecen en el sync HTTPS de HD-012 para no
 confundir PUBACK con persistencia o ACK físico.
 
-Los schemas y golden fixtures viven en `docs/mqtt/v1/`. La primera unidad de
+Los schemas y golden fixtures viven en `docs/mqtt/v1/`. La
 [implementación](docs/WB_007_IMPLEMENTATION.md) añade outbox Core transaccional,
-worker con lease/retry/expiry y un port de publicación probado con fake. El modo
-`HYDROBOX_MQTT_V1_ENABLED=false` es el default; habilitarlo exige un
-`HYDROBOX_MQTT_V1_DEVICE_KEY` lógico explícito.
+worker con lease/retry/expiry y un publisher MQTT 3.1.1 que exige mTLS, verifica
+peer/hostname y espera PUBACK antes de devolver éxito. El modo
+`HYDROBOX_MQTT_V1_ENABLED=false` es el default; habilitarlo exige identidad,
+destino y rutas absolutas de certificados explícitos.
 
 No configurar todavía broker/PKI ni activar el transporte fuera de su harness:
-el adapter productivo, TLS/ACL efímero y subscriber Edge siguen pendientes. El
-MQTT legacy continúa aislado, nunca como fallback automático del flujo Core.
+el adapter existe, pero TLS/ACL efímero y el subscriber Edge productivo siguen
+pendientes de validación. El MQTT legacy continúa aislado, nunca como fallback
+automático del flujo Core.
+
+El worker operacional se ejecuta como singleton mediante:
+
+```powershell
+php artisan hydrobox:mqtt-v1-work --isolated
+```
+
+`--once` procesa un solo lote. Ningún comando se inicia automáticamente y el
+modo deshabilitado no abre red.
