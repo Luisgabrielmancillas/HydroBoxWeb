@@ -130,5 +130,12 @@ Dashboard, Comparación, Notificaciones, Historial/PDF y Gestión de hortalizas 
 usan Core mediante ports internos. Historial conserva filtros, paginación, UTC y
 la diferencia entre cero y dato ausente. El cambio Web de cultivo usa una key
 lógica, exige rol administrador y cierra/inicia el ciclo activo atómicamente;
-repetir la selección actual no crea otro ciclo. SCADA y la retirada de contratos
-legacy continúan pendientes.
+repetir la selección actual no crea otro ciclo. Las mutaciones SCADA y la
+retirada de contratos legacy continúan pendientes.
+
+La lectura SCADA también usa Core: sensores y actuadores se identifican por keys
+lógicas, y la interfaz separa estado deseado, reportado y disponibilidad. Para
+evitar estado optimista o publicaciones directas inseguras, los controles MQTT
+legacy quedan deshabilitados cuando `HYDROBOX_WEB_DOMAIN_SOURCE=core`; solo el
+rollback explícito `legacy` conserva temporalmente esos controles. Su reemplazo
+por commands/dosing v1 es el siguiente slice de WB-006.

@@ -58,15 +58,18 @@ secretos, RPO/RTO, manifests y cualquier deployment real. No inventar esos
 datos ni interpretar el diseño como infraestructura ya provisionada.
 
 WB-006 está en migración incremental. Landing, Dashboard, Comparación,
-Notificaciones, Historial/PDF y Gestión de hortalizas usan por defecto ports
-Core configurados con
+Notificaciones, Historial/PDF, Gestión de hortalizas y las lecturas SCADA usan
+por defecto ports Core configurados con
 `HYDROBOX_WEB_DOMAIN_SOURCE=core`; `legacy` es únicamente un rollback explícito
 y nunca un fallback automático. Consultar
 `docs/WB_006_LEGACY_AUDIT.md`, `docs/WB_006_TRANSITION_DESIGN.md` y
 `docs/WB_006_IMPLEMENTATION.md`. El cambio Web de cultivo recibe `crop_key`, es
 administrativo y cambia el único ciclo Core activo de forma atómica; seleccionar
-el mismo cultivo es idempotente. SCADA/MQTT y rutas Mobile legacy continúan sin
-migrar y no deben eliminarse todavía.
+el mismo cultivo es idempotente. SCADA muestra `desired_state`,
+`reported_state` y disponibilidad por separado; con fuente Core, los endpoints
+de control directo legacy fallan cerrados antes de publicar MQTT. Las mutaciones
+SCADA modernas y las rutas Mobile legacy continúan pendientes y no deben
+eliminarse todavía.
 
 ## Flujo autónomo y de recuperación de Codex
 

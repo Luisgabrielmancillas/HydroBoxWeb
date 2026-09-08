@@ -2,7 +2,7 @@
 
 Actualizado: 2026-09-07
 
-Estado: **IN PROGRESS — READ SLICES AND CROP MANAGEMENT COMPLETE**
+Estado: **IN PROGRESS — CORE READ SLICES COMPLETE**
 
 ## Implementado
 
@@ -39,22 +39,32 @@ Estado: **IN PROGRESS — READ SLICES AND CROP MANAGEMENT COMPLETE**
 - seleccionar la key actualmente activa es idempotente y no crea otro ciclo;
 - el polling del cultivo actual está autenticado y devuelve `crop_key` y
   `cycle_uuid`, no `id_hortaliza`.
+- port `ScadaDataSource` con adapters Core/legacy explícitos para el snapshot de
+  sensores y estados de actuadores;
+- SCADA identifica actuadores por `actuator_key` y presenta por separado
+  `desired_state`, `reported_state` y `availability_key`; `null` no se convierte
+  en apagado ni un desired se presenta como reported;
+- las lecturas periódicas de sensores reutilizan telemetría/rangos Core y
+  preservan cero frente a dato ausente;
+- bajo fuente Core, la UI de control queda deshabilitada y los tres endpoints
+  legacy responden 409 antes de tocar DB o publicar MQTT. El rollback `legacy`
+  conserva temporalmente el control anterior.
 
-No se modificaron tablas, migrations, API legacy, SCADA, MQTT ni contratos
-Mobile.
+No se modificaron tablas, migrations, API Mobile legacy, transporte MQTT ni
+contratos Mobile. La publicación MQTT existente no se eliminó: queda aislada y
+solo accesible mediante rollback `legacy` hasta sustituir las mutaciones.
 
 ## Verificación
 
-- slices Web focalizados de cultivos/landing: 6/6 tests, 40 assertions;
-- suite Web: 126/126 tests, 1198 assertions;
-- sintaxis: 244 archivos PHP;
+- slice SCADA focalizado: 4/4 tests, 34 assertions;
+- suite Web: 130/130 tests, 1232 assertions;
+- sintaxis: 248 archivos PHP;
 - Pint focalizado: PASS;
 - Composer/lock/plataforma: PASS;
 - build Vite desde lock existente: PASS.
 
 ## Pendiente de WB-006
 
-1. migrar SCADA de lectura mostrando desired/reported/availability;
-2. sustituir mutaciones SCADA por commands/dosing v1 con WB-007;
-3. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
+1. sustituir mutaciones SCADA por commands/dosing v1 con WB-007;
+2. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
    cero consumidores.

@@ -66,6 +66,19 @@ anterior e inicia el nuevo con el mismo timestamp UTC, duración por defecto del
 catálogo y `source=web`. No se equipara el flag legacy `seleccion` con un ciclo
 Core ni se modifica el contrato Mobile legacy.
 
+## Slice 5 — SCADA de lectura
+
+`ScadaDataSource` compone el snapshot de cultivo/sensores con el catálogo de
+actuadores. El adapter Core devuelve únicamente actuadores habilitados y conserva
+sin fusionar `desired_state`, `reported_state`, `availability_key` y sus
+timestamps. La UI usa `actuator_key`; un reported `null` se muestra como “Sin
+dato” y no como apagado. La telemetría conserva cero y ausencia por separado.
+
+Este corte no traduce la publicación MQTT legacy a éxito. Mientras las
+mutaciones no utilicen commands/dosing v1, la fuente Core deshabilita controles y
+los endpoints antiguos responden 409 antes de acceder a DB legacy o MQTT. El
+adapter `legacy` mantiene la operación anterior únicamente como rollback manual.
+
 ## Verificación y rollback
 
 - contract tests del adapter Core con SQLite aislado;
