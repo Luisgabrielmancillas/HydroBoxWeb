@@ -142,3 +142,16 @@ cada dosis registra una intención durable en ml; ambas permanecen `pending`
 hasta que Edge aporte transporte, calibración y evidencia física. Web no publica
 MQTT ni presenta la aceptación como ACK. El rollback explícito `legacy` conserva
 temporalmente los IDs numéricos y el control MQTT anterior.
+
+## Transporte MQTT v1 propuesto
+
+WB-007 ya dispone de [auditoría](docs/WB_007_MQTT_AUDIT.md) y
+[diseño](docs/WB_007_MQTT_DESIGN.md). El contrato sigue **PROPOSED**: plantea
+topics versionados backend→Edge, QoS 1 no-retained, TLS con identidad/ACL por
+dispositivo, outbox Core transaccional, expiry, dedupe y trazabilidad. Los
+receipts y hechos Edge→servidor permanecen en el sync HTTPS de HD-012 para no
+confundir PUBACK con persistencia o ACK físico.
+
+No configurar todavía broker/PKI ni activar el transporte. La implementación
+requiere aprobar primero el contrato compartido; el MQTT legacy continúa
+aislado y no es un fallback automático del flujo Core.
