@@ -52,11 +52,27 @@ telemetría, la vista conserva sus estados vacíos; cero sigue siendo una lectur
 real. Las últimas 20 muestras se filtran por `crop_key` y se ordenan para gráfica
 sin convertir timestamps fuera de UTC en la persistencia.
 
+## Slice 4 — catálogo y cambio de ciclo
+
+Landing y Gestión de hortalizas comparten `CropManagementDataSource`. El adapter
+Core obtiene catálogo/rangos mediante keys lógicas y deriva la selección del
+único `crop_cycle` activo; el adapter legacy solo existe para rollback explícito.
+
+El formulario Web envía `crop`, nunca `id_hortaliza`, y requiere rol
+administrador. Una key debe existir y estar habilitada. Si ya es la activa, la
+operación devuelve el ciclo actual sin insertar otro. Si cambia, una sola
+transacción bloquea el catálogo habilitado y el ciclo activo, cierra el ciclo
+anterior e inicia el nuevo con el mismo timestamp UTC, duración por defecto del
+catálogo y `source=web`. No se equipara el flag legacy `seleccion` con un ciclo
+Core ni se modifica el contrato Mobile legacy.
+
 ## Verificación y rollback
 
 - contract tests del adapter Core con SQLite aislado;
 - regresión del adapter legacy;
 - feature tests de las tres rutas Dashboard;
+- feature tests de Landing, catálogo, polling autenticado, autorización,
+  selección idempotente y transición atómica del ciclo;
 - suite Web completa y build Vite;
 - rollback operativo explícito: configurar `HYDROBOX_WEB_DOMAIN_SOURCE=legacy`
   y reiniciar/config-cache de la aplicación. No se modifica ni destruye Core.
