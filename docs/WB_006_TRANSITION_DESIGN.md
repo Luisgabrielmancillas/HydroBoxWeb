@@ -2,7 +2,7 @@
 
 Actualizado: 2026-09-07
 
-Estado: **ACCEPTED FOR INCREMENTAL IMPLEMENTATION**
+Estado: **IMPLEMENTED LOCALLY — RETIREMENT GATES REMAIN**
 
 ## Reglas del diseño
 
@@ -95,6 +95,14 @@ ejecución. El endpoint stop MQTT no aplica a una intención Core y falla con 40
 En modo `legacy`, el gateway separado conserva los IDs/aliases, la escritura
 optimista y MQTT anteriores sólo como rollback. No existe fallback automático
 desde Core.
+
+## Slice 7 — frontera de retiro
+
+La reauditoría posterior a los slices Core detectó y migró la lectura de cultivo
+del encabezado de Gestión de usuarios. El manifiesto
+`WB_006_RETIREMENT_MANIFEST.md` separa ahora superficies Core, rollback Web,
+rutas Mobile confirmadas, rutas sin consumidor local y controllers huérfanos.
+Ausencia de referencias estáticas no equivale a cero uso operacional.
 
 ## Verificación y rollback
 

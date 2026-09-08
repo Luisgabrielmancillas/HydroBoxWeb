@@ -125,7 +125,9 @@ No representa un deployment ni contiene datos reales del servidor.
 
 La auditoría y el diseño incremental WB-006 están en
 [docs/WB_006_LEGACY_AUDIT.md](docs/WB_006_LEGACY_AUDIT.md) y
-[docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md). Landing,
+[docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md); el
+[manifiesto de retiro](docs/WB_006_RETIREMENT_MANIFEST.md) separa rollback,
+contratos Mobile y candidatos sin ruta. Landing,
 Dashboard, Comparación, Notificaciones, Historial/PDF y Gestión de hortalizas ya
 usan Core mediante ports internos. Historial conserva filtros, paginación, UTC y
 la diferencia entre cero y dato ausente. El cambio Web de cultivo usa una key

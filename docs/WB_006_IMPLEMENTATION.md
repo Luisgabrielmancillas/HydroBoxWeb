@@ -2,7 +2,7 @@
 
 Actualizado: 2026-09-07
 
-Estado: **IN PROGRESS — CORE PRESENTATION SLICES COMPLETE; LEGACY RETIREMENT GATED**
+Estado: **IMPLEMENTATION COMPLETE / PUBLICATION PENDING — LEGACY RETIREMENT GATED**
 
 ## Implementado
 
@@ -58,6 +58,8 @@ Estado: **IN PROGRESS — CORE PRESENTATION SLICES COMPLETE; LEGACY RETIREMENT G
   muestra feedback inline de aceptación pendiente o error;
 - el adapter `legacy` encapsula temporalmente IDs numéricos, escritura de
   `registro_actuador` y MQTT sólo para rollback explícito.
+- Gestión de usuarios obtiene el cultivo de su encabezado mediante
+  `CropManagementDataSource`; ya no consulta `SeleccionHortalizas` directamente.
 
 No se modificaron tablas, migrations, API Mobile legacy, transporte MQTT ni
 contratos Mobile. La publicación MQTT existente no se eliminó: queda aislada y
@@ -66,15 +68,18 @@ solo accesible mediante rollback `legacy` hasta retirar consumidores antiguos.
 ## Verificación
 
 - slice SCADA focalizado: 6/6 tests, 84 assertions;
-- suite Web: 132/132 tests, 1282 assertions;
+- suite Web: 132/132 tests, 1285 assertions;
 - sintaxis: 248 archivos PHP;
 - Pint focalizado sobre 9 PHP: PASS;
 - Composer/lock/plataforma: PASS;
 - build Vite desde lock existente: PASS.
 
-## Pendiente de WB-006
+## Retiro diferido por dependencias
 
 1. retirar modelos, procedures y rutas legacy solo tras migrar Mobile y probar
    cero consumidores.
 2. mantener transporte, calibración y evidencia física bajo HD-012/WB-007; no
    promover una intención Web pendiente a ejecución confirmada.
+
+La clasificación y las condiciones de retiro están en
+`WB_006_RETIREMENT_MANIFEST.md`.

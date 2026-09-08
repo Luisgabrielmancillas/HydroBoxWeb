@@ -57,20 +57,24 @@ Continúan pendientes el runtime autorizado, datos del servidor, DNS/TLS,
 secretos, RPO/RTO, manifests y cualquier deployment real. No inventar esos
 datos ni interpretar el diseño como infraestructura ya provisionada.
 
-WB-006 está en migración incremental. Landing, Dashboard, Comparación,
-Notificaciones, Historial/PDF, Gestión de hortalizas y SCADA usan
+WB-006 está implementado localmente y pendiente de publicación. Landing,
+Dashboard, Comparación, Notificaciones, Historial/PDF, Gestión de hortalizas y
+SCADA usan
 por defecto ports Core configurados con
 `HYDROBOX_WEB_DOMAIN_SOURCE=core`; `legacy` es únicamente un rollback explícito
 y nunca un fallback automático. Consultar
 `docs/WB_006_LEGACY_AUDIT.md`, `docs/WB_006_TRANSITION_DESIGN.md` y
-`docs/WB_006_IMPLEMENTATION.md`. El cambio Web de cultivo recibe `crop_key`, es
-administrativo y cambia el único ciclo Core activo de forma atómica; seleccionar
-el mismo cultivo es idempotente. SCADA muestra `desired_state`,
+`docs/WB_006_IMPLEMENTATION.md`; la frontera de retiro está clasificada en
+`docs/WB_006_RETIREMENT_MANIFEST.md`. El cambio Web de cultivo recibe
+`crop_key`, es administrativo y cambia el único ciclo Core activo de forma
+atómica; seleccionar el mismo cultivo es idempotente. SCADA muestra `desired_state`,
 `reported_state` y disponibilidad por separado. Sus mutaciones Core generan
 UUIDs y persisten commands o intenciones de dosing en estado `pending`; no
 publican MQTT, no convierten ml a tiempo y no fabrican ACK ni aplicación física.
 El control MQTT/números legacy queda aislado en el adapter de rollback. Las rutas
 Mobile legacy no deben eliminarse hasta migrar ese consumidor y probar cero uso.
+El siguiente bloque es WB-007: transporte MQTT seguro y trazable, coordinado con
+HD-012 y sin deployment ni credenciales reales.
 
 ## Flujo autónomo y de recuperación de Codex
 
