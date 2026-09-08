@@ -9,7 +9,7 @@ function mqttDesignDocument(string $relativePath): string
     return $contents;
 }
 
-test('WB-007 remains a proposed contract with deployment gated', function () {
+test('WB-007 records accepted contract while deployment remains gated', function () {
     $audit = mqttDesignDocument('docs/WB_007_MQTT_AUDIT.md');
     $design = mqttDesignDocument('docs/WB_007_MQTT_DESIGN.md');
 
@@ -17,8 +17,8 @@ test('WB-007 remains a proposed contract with deployment gated', function () {
         ->toContain('AUDIT COMPLETE / DESIGN PENDING ACCEPTANCE')
         ->toContain('no se desplegó infraestructura')
         ->and($design)
-        ->toContain('PROPOSED / SHARED CONTRACT HARD GATE')
-        ->toContain('no autoriza broker, credenciales ni deployment');
+        ->toContain('ACCEPTED / IMPLEMENTATION IN PROGRESS')
+        ->toContain('ni autoriza broker, credenciales o deployment');
 });
 
 test('WB-007 separates MQTT intents from durable HTTPS evidence', function () {

@@ -73,12 +73,12 @@ UUIDs y persisten commands o intenciones de dosing en estado `pending`; no
 publican MQTT, no convierten ml a tiempo y no fabrican ACK ni aplicación física.
 El control MQTT/números legacy queda aislado en el adapter de rollback. Las rutas
 Mobile legacy no deben eliminarse hasta migrar ese consumidor y probar cero uso.
-WB-007 tiene auditoría completa y un diseño **PROPOSED** en
+WB-007 tiene auditoría completa y un diseño **ACCEPTED** en
 `docs/WB_007_MQTT_AUDIT.md` y `docs/WB_007_MQTT_DESIGN.md`. Propone MQTT v1
 solo para intents backend→Edge y reserva receipts/evidencia durable al sync
-HTTPS de HD-012. Topics y payloads compartidos siguen bajo HARD GATE: no
-implementar adapters, aceptar el contrato, desplegar ni introducir credenciales
-sin resolverlo explícitamente.
+HTTPS de HD-012. Los schemas/fixtures v1 están en `docs/mqtt/v1/`; implementar
+adapters por commits separados y mantenerlos deshabilitados por defecto. Broker,
+deployment y credenciales reales continúan bajo HARD GATE.
 
 ## Flujo autónomo y de recuperación de Codex
 

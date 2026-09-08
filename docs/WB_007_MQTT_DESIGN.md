@@ -2,10 +2,11 @@
 
 Actualizado: **2026-09-08**
 
-Estado: **PROPOSED / SHARED CONTRACT HARD GATE**
+Estado: **ACCEPTED / IMPLEMENTATION IN PROGRESS**
 
-Este documento propone el contrato aditivo backend→Edge. No está implementado,
-no reemplaza MQTT legacy y no autoriza broker, credenciales ni deployment.
+Este documento define el contrato aditivo backend→Edge aceptado por el usuario
+el **2026-09-08**. Sus schemas/fixtures ya están implementados; todavía no
+reemplaza MQTT legacy ni autoriza broker, credenciales o deployment.
 
 ## 1. Decisión propuesta
 
@@ -241,9 +242,9 @@ borra filas ni reactiva automáticamente MQTT legacy.
 - suites Web, Edge y harness contractual pasan; legacy permanece caracterizado;
 - no se reporta deployment ni validación física.
 
-## 12. Hard gate solicitado
+## 12. Hard gate resuelto
 
-Aceptar este diseño fija por primera vez topics y payloads MQTT compartidos.
-Después de la aprobación, se registrará la decisión como Accepted y se
-implementará por commits separados en Web y Desktop/Edge. Cualquier cambio
-incompatible posterior requerirá `v2` y coordinación cross-repo.
+El usuario aceptó este diseño el **2026-09-08**. Topics/payloads v1 quedan
+congelados en `docs/mqtt/v1/` y en el bundle canónico del coordinador Desktop.
+La implementación continúa por commits separados Web y Desktop/Edge. Cualquier
+cambio incompatible posterior requiere `v2` y coordinación cross-repo.

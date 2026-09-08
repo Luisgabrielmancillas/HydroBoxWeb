@@ -146,12 +146,12 @@ temporalmente los IDs numéricos y el control MQTT anterior.
 ## Transporte MQTT v1 propuesto
 
 WB-007 ya dispone de [auditoría](docs/WB_007_MQTT_AUDIT.md) y
-[diseño](docs/WB_007_MQTT_DESIGN.md). El contrato sigue **PROPOSED**: plantea
+[diseño aceptado](docs/WB_007_MQTT_DESIGN.md). El contrato define
 topics versionados backend→Edge, QoS 1 no-retained, TLS con identidad/ACL por
 dispositivo, outbox Core transaccional, expiry, dedupe y trazabilidad. Los
 receipts y hechos Edge→servidor permanecen en el sync HTTPS de HD-012 para no
 confundir PUBACK con persistencia o ACK físico.
 
-No configurar todavía broker/PKI ni activar el transporte. La implementación
-requiere aprobar primero el contrato compartido; el MQTT legacy continúa
-aislado y no es un fallback automático del flujo Core.
+Los schemas y golden fixtures viven en `docs/mqtt/v1/`. No configurar todavía
+broker/PKI ni activar el transporte: la implementación permanece en curso y el
+MQTT legacy continúa aislado, nunca como fallback automático del flujo Core.
