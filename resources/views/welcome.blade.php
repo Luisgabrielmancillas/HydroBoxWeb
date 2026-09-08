@@ -462,10 +462,10 @@
             <li>• <b>Germinación:</b> 2–4 días en esponja.</li>
             <li>• <b>Trasplante:</b> raíz 1–2 cm.</li>
             <li>
-              • <b>pH:</b> {{ $guide[1]['ph'] ?? '5.8–6.2' }}
-              · <b>Temp agua:</b> {{ $guide[1]['temp_agua'] ?? '18–22°C' }}
+              • <b>pH:</b> {{ $guide['lettuce']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['lettuce']['temp_agua'] ?? 'Sin datos' }}
             </li>
-            <li>• <b>ORP:</b> {{ $guide[1]['orp'] ?? '250–400 mV' }}</li>
+            <li>• <b>ORP:</b> {{ $guide['lettuce']['orp'] ?? 'Sin datos' }}</li>
             <li>• <b>Luz:</b> 12–16 h · LED medio</li>
             <li>• <b>Nutrientes:</b> Micro/Grow/Bloom semanal (ligero)</li>
             <li>• <b>Cosecha:</b> 30–45 días</li>
@@ -481,10 +481,10 @@
           <ul class="mt-3 text-sm muted space-y-2">
             <li>• <b>Germinación:</b> 5–8 días (remojo previo opcional).</li>
             <li>
-              • <b>pH:</b> {{ $guide[2]['ph'] ?? '6.0–6.5' }}
-              · <b>Temp agua:</b> {{ $guide[2]['temp_agua'] ?? '18–20°C' }}
+              • <b>pH:</b> {{ $guide['spinach']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['spinach']['temp_agua'] ?? 'Sin datos' }}
             </li>
-            <li>• <b>ORP:</b> {{ $guide[2]['orp'] ?? '250–400 mV' }}</li>
+            <li>• <b>ORP:</b> {{ $guide['spinach']['orp'] ?? 'Sin datos' }}</li>
             <li>• <b>Luz:</b> 12–14 h · ambiente fresco</li>
             <li>• <b>Nutrientes:</b> Micro/Grow/Bloom semanal (moderado)</li>
             <li>• <b>Cosecha:</b> 35–50 días (corte por hojas)</li>
@@ -500,10 +500,10 @@
           <ul class="mt-3 text-sm muted space-y-2">
             <li>• <b>Germinación:</b> 5–7 días.</li>
             <li>
-              • <b>pH:</b> {{ $guide[3]['ph'] ?? '6.0–6.5' }}
-              · <b>Temp agua:</b> {{ $guide[3]['temp_agua'] ?? '18–24°C' }}
+              • <b>pH:</b> {{ $guide['chard']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['chard']['temp_agua'] ?? 'Sin datos' }}
             </li>
-            <li>• <b>ORP:</b> {{ $guide[3]['orp'] ?? '300–400 mV' }}</li>
+            <li>• <b>ORP:</b> {{ $guide['chard']['orp'] ?? 'Sin datos' }}</li>
             <li>• <b>Luz:</b> 12–14 h · tolera ligeros calores</li>
             <li>• <b>Nutrientes:</b> Micro/Grow/Bloom semanal (moderado)</li>
             <li>• <b>Cosecha:</b> 45–60 días (cortes sucesivos)</li>
@@ -519,10 +519,10 @@
           <ul class="mt-3 text-sm muted space-y-2">
             <li>• <b>Germinación:</b> 2–3 días.</li>
             <li>
-              • <b>pH:</b> {{ $guide[4]['ph'] ?? '5.8–6.2' }}
-              · <b>Temp agua:</b> {{ $guide[4]['temp_agua'] ?? '18–22°C' }}
+              • <b>pH:</b> {{ $guide['arugula']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['arugula']['temp_agua'] ?? 'Sin datos' }}
             </li>
-            <li>• <b>ORP:</b> {{ $guide[4]['orp'] ?? '250–400 mV' }}</li>
+            <li>• <b>ORP:</b> {{ $guide['arugula']['orp'] ?? 'Sin datos' }}</li>
             <li>• <b>Luz:</b> 12–16 h</li>
             <li>• <b>Nutrientes:</b> Micro/Grow/Bloom semanal (ligero)</li>
             <li>• <b>Cosecha:</b> 25–35 días</li>
@@ -538,10 +538,10 @@
           <ul class="mt-3 text-sm muted space-y-2">
             <li>• <b>Germinación:</b> 4–7 días.</li>
             <li>
-              • <b>pH:</b> {{ $guide[5]['ph'] ?? '5.8–6.2' }}
-              · <b>Temp agua:</b> {{ $guide[5]['temp_agua'] ?? '20–22°C' }}
+              • <b>pH:</b> {{ $guide['basil']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['basil']['temp_agua'] ?? 'Sin datos' }}
             </li>
-            <li>• <b>ORP:</b> {{ $guide[5]['orp'] ?? '250–400 mV' }}</li>
+            <li>• <b>ORP:</b> {{ $guide['basil']['orp'] ?? 'Sin datos' }}</li>
             <li>• <b>Luz:</b> 14–16 h · luz alta</li>
             <li>• <b>Nutrientes:</b> Micro/Grow/Bloom semanal (moderado)</li>
             <li>• <b>Cosecha:</b> 35–50 días (poda apical)</li>
@@ -557,10 +557,10 @@
           <ul class="mt-3 text-sm muted space-y-2">
             <li>• <b>Germinación:</b> 2–4 días.</li>
             <li>
-              • <b>pH:</b> {{ $guide[6]['ph'] ?? '6.0–6.5' }}
-              · <b>Temp agua:</b> {{ $guide[6]['temp_agua'] ?? '18–22°C' }}
+              • <b>pH:</b> {{ $guide['mustard']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['mustard']['temp_agua'] ?? 'Sin datos' }}
             </li>
-            <li>• <b>ORP:</b> {{ $guide[6]['orp'] ?? '250–400 mV' }}</li>
+            <li>• <b>ORP:</b> {{ $guide['mustard']['orp'] ?? 'Sin datos' }}</li>
             <li>• <b>Luz:</b> 12–14 h</li>
             <li>• <b>Nutrientes:</b> Micro/Grow/Bloom semanal (moderado)</li>
             <li>• <b>Cosecha:</b> 25–40 días (cortes sucesivos)</li>

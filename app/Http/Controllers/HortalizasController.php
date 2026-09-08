@@ -2,27 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\CropManagementDataSource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use App\Models\SeleccionHortalizas;
-use App\Models\ConfigSensores;
-use App\Models\Sensores;
-use Carbon\Carbon;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class HortalizasController extends Controller
 {
-    // Mostrar la vista con todas las hortalizas y sus rangos óptimos
-    public function index()
+    public function __construct(
+        private readonly CropManagementDataSource $dataSource,
+    ) {}
+
+    public function index(): View
     {
-
-        $selectedCrop = SeleccionHortalizas::where('seleccion', 1)
-            ->orderByDesc('fecha')
-            ->first();
-
-        // Cargar todas las hortalizas con sus configuraciones y sensores relacionados
-        $hortalizas = SeleccionHortalizas::with(['config_sensores.sensore'])->get();
-        $seleccionada = SeleccionHortalizas::where('seleccion', 1)->first();
-
-        // Iconos de hortalizas (ya centralizados aquí)
+        $hortalizas = $this->dataSource->crops();
+        $selectedCrop = $this->dataSource->selectedCrop();
         $icons = [
             'lechuga' => 'lechuga.png',
             'espinaca' => 'espinaca.png',
@@ -32,25 +28,30 @@ class HortalizasController extends Controller
             'mostaza' => 'mostaza.png',
         ];
 
-        return view('Dashboard.HortalizasView.hortalizas', compact('hortalizas', 'seleccionada', 'icons', 'selectedCrop'));
+        return view('Dashboard.HortalizasView.hortalizas', compact(
+            'hortalizas',
+            'icons',
+            'selectedCrop',
+        ));
     }
 
-    // Cambiar hortaliza activa
-    public function cambiar(Request $request)
+    public function cambiar(Request $request): RedirectResponse
     {
-        $request->validate([
-            'id_hortaliza' => 'required|integer|exists:seleccion_hortalizas,id_hortaliza'
+        $available = $this->dataSource->crops()->pluck('value')->all();
+        $validated = $request->validate([
+            'crop' => ['required', 'string', Rule::in($available)],
         ]);
 
-        // Reinicia todas las selecciones
-        SeleccionHortalizas::query()->update(['seleccion' => 0]);
+        $this->dataSource->select($validated['crop']);
 
-        // Activa la nueva
-        $hortaliza = SeleccionHortalizas::find($request->id_hortaliza);
-        $hortaliza->seleccion = 1;
-        $hortaliza->fecha = Carbon::now();
-        $hortaliza->save();
+        return redirect()->back()->with(
+            'success',
+            'El ciclo activo se actualizó correctamente.',
+        );
+    }
 
-        return redirect()->back()->with('success', 'Hortaliza seleccionada correctamente');
+    public function current(): JsonResponse
+    {
+        return response()->json($this->dataSource->selectedCrop());
     }
 }

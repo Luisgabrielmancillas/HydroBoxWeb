@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Contracts\CropManagementDataSource;
 use App\Contracts\CropStatusDataSource;
 use App\Contracts\DashboardDataSource;
 use App\Contracts\HistoryDataSource;
+use App\Services\Crops\CoreCropManagementDataSource;
+use App\Services\Crops\LegacyCropManagementDataSource;
 use App\Services\CropStatus\CoreCropStatusDataSource;
 use App\Services\CropStatus\LegacyCropStatusDataSource;
 use App\Services\Dashboard\CoreDashboardDataSource;
@@ -23,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(CropManagementDataSource::class, function ($app): CropManagementDataSource {
+            return match (config('hydrobox.web_domain_source', 'core')) {
+                'core' => $app->make(CoreCropManagementDataSource::class),
+                'legacy' => $app->make(LegacyCropManagementDataSource::class),
+                default => throw new \InvalidArgumentException(
+                    'HYDROBOX_WEB_DOMAIN_SOURCE must be core or legacy.',
+                ),
+            };
+        });
+
         $this->app->bind(DashboardDataSource::class, function ($app): DashboardDataSource {
             return match (config('hydrobox.web_domain_source', 'core')) {
                 'core' => $app->make(CoreDashboardDataSource::class),

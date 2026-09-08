@@ -140,8 +140,8 @@
 
                                 <button
                                     type="button"
-                                    onclick="toggleRangos({{ $hortaliza->id_hortaliza }})"
-                                    id="icono-{{ $hortaliza->id_hortaliza }}"
+                                    onclick="toggleRangos(@js($hortaliza->value))"
+                                    id="icono-{{ $hortaliza->value }}"
                                     class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition duration-300 hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-emerald-500/50 dark:hover:text-emerald-300"
                                     aria-label="Mostrar rangos de {{ $hortaliza->nombre }}">
                                     <svg xmlns="http://www.w3.org/2000/svg"
@@ -155,7 +155,7 @@
                                 </button>
                             </div>
 
-                            <div id="rangos-{{ $hortaliza->id_hortaliza }}" class="hidden border-t border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-950/40 sm:p-6">
+                            <div id="rangos-{{ $hortaliza->value }}" class="hidden border-t border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-950/40 sm:p-6">
                                 <div class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                                     <div>
                                         <h5 class="text-base font-black text-slate-900 dark:text-white">
@@ -177,8 +177,8 @@
                                             @php
                                                 $nombreSensor = strtolower(trim($config->sensore->nombre));
 
-                                                $unidad = '';
-                                                if (str_contains($nombreSensor, 'temperatura')) $unidad = '°C';
+                                                $unidad = $config->unit_symbol ?? '';
+                                                if (!$unidad && str_contains($nombreSensor, 'temperatura')) $unidad = '°C';
                                                 elseif (str_contains($nombreSensor, 'ph')) $unidad = 'pH';
                                                 elseif (str_contains($nombreSensor, 'orp')) $unidad = 'mV';
                                                 elseif (str_contains($nombreSensor, 'conductividad')) $unidad = 'µS/cm';
@@ -254,7 +254,7 @@
                                 Selecciona una hortaliza
                             </h4>
                             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                El cultivo seleccionado actualizará los rangos usados por el sistema.
+                                Cambiar de cultivo cerrará el ciclo activo e iniciará uno nuevo. Elegir el cultivo actual no crea otro ciclo.
                             </p>
                         </div>
 
@@ -276,8 +276,8 @@
                                 $iconPath = asset('images/' . ($icons[$nombre] ?? 'lechuga.png'));
                             @endphp
 
-                            <button name="id_hortaliza"
-                                    value="{{ $hortaliza->id_hortaliza }}"
+                            <button name="crop"
+                                    value="{{ $hortaliza->value }}"
                                     class="group flex items-center gap-3 rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md
                                     {{ $hortaliza->seleccion
                                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20'
@@ -352,14 +352,14 @@
     </script>
 
     <script>
-        let currentSelected = {{ $selectedCrop->id_hortaliza ?? 0 }};
+        let currentSelected = @js($selectedCrop->value ?? null);
 
         setInterval(async () => {
             try {
-                const response = await fetch("/hortalizas/seleccion-actual");
+                const response = await fetch(@js(route('hortalizas.current')));
                 const data = await response.json();
 
-                const newSelected = data?.id_hortaliza ?? 0;
+                const newSelected = data?.value ?? null;
 
                 if (newSelected !== currentSelected) {
                     location.reload();

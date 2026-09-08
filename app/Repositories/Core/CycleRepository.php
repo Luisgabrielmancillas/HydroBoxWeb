@@ -8,6 +8,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use RuntimeException;
 
 class CycleRepository
 {
@@ -152,6 +155,79 @@ class CycleRepository
         $connection->table('crop_cycles')->where('cycle_uuid', $cycleUuid)->update($updates);
 
         return $this->find($cycleUuid);
+    }
+
+    public function selectCrop(string $cropKey, string $source = 'web'): array
+    {
+        if (! preg_match('/^[a-z][a-z0-9_]{1,49}$/', $cropKey)) {
+            throw new InvalidArgumentException('crop_key is invalid.');
+        }
+        $source = trim($source);
+        if ($source === '' || strlen($source) > 32) {
+            throw new InvalidArgumentException('source must contain between 1 and 32 characters.');
+        }
+
+        $connection = $this->connection();
+
+        return $connection->transaction(function () use ($connection, $cropKey, $source): array {
+            $available = $connection->table('crops')
+                ->where('is_active', true)
+                ->orderBy('crop_id')
+                ->lockForUpdate()
+                ->get(['crop_id', 'crop_key', 'default_cycle_days']);
+            $target = $available->first(fn (object $crop): bool => $crop->crop_key === $cropKey);
+            if ($target === null) {
+                throw new InvalidArgumentException('The requested crop does not exist or is inactive.');
+            }
+
+            $active = $connection->table('crop_cycles')
+                ->where('is_active', true)
+                ->orderBy('crop_cycle_id')
+                ->limit(2)
+                ->lockForUpdate()
+                ->get();
+            if ($active->count() > 1) {
+                throw new RuntimeException('Core contains more than one active crop cycle.');
+            }
+
+            $current = $active->first();
+            if ($current !== null && (int) $current->crop_id === (int) $target->crop_id) {
+                return $this->find($current->cycle_uuid)
+                    ?? throw new RuntimeException('The active crop cycle could not be reloaded.');
+            }
+
+            $transitionAt = now('UTC')->format('Y-m-d H:i:s.u');
+            if ($current !== null) {
+                $updated = $connection->table('crop_cycles')
+                    ->where('crop_cycle_id', $current->crop_cycle_id)
+                    ->where('is_active', true)
+                    ->update([
+                        'is_active' => false,
+                        'ended_at' => $transitionAt,
+                        'updated_at' => $transitionAt,
+                    ]);
+                if ($updated !== 1) {
+                    throw new RuntimeException('The previous active crop cycle could not be closed.');
+                }
+            }
+
+            $cycleUuid = (string) Str::uuid();
+            $connection->table('crop_cycles')->insert([
+                'cycle_uuid' => $cycleUuid,
+                'crop_id' => $target->crop_id,
+                'started_at' => $transitionAt,
+                'ended_at' => null,
+                'planned_duration_days' => $target->default_cycle_days,
+                'is_active' => true,
+                'source' => $source,
+                'notes' => null,
+                'created_at' => $transitionAt,
+                'updated_at' => null,
+            ]);
+
+            return $this->find($cycleUuid)
+                ?? throw new RuntimeException('The new crop cycle could not be loaded.');
+        });
     }
 
     private function baseQuery()
