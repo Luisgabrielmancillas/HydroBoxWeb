@@ -2,24 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\CropManagementDataSource;
 use App\Mail\UserStatusChangedMail;
-use App\Models\SeleccionHortalizas;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class GestionController extends Controller
 {
+    public function __construct(
+        private readonly CropManagementDataSource $cropDataSource,
+    ) {}
+
     /** Estados válidos en la DB */
     private array $validStates = ['Activo', 'Inactivo', 'Solicitado'];
 
     // ===================== Vista principal =====================
     public function index(Request $request)
     {
-        $selectedCrop = SeleccionHortalizas::where('seleccion', 1)
-            ->orderByDesc('fecha')
-            ->first();
+        $selectedCrop = $this->cropDataSource->selectedCrop();
 
         [$items, $filters] = $this->query($request);
 
@@ -32,7 +34,7 @@ class GestionController extends Controller
         [$items] = $this->query($request);
 
         return response()->json([
-            'tbody'      => view('Dashboard.GestionUsuariosView.partials.tbody', compact('items'))->render(),
+            'tbody' => view('Dashboard.GestionUsuariosView.partials.tbody', compact('items'))->render(),
             'pagination' => view('Dashboard.GestionUsuariosView.partials.pagination', compact('items'))->render(),
         ]);
     }
@@ -97,7 +99,7 @@ class GestionController extends Controller
 
         // “Todos” en UI = 'all' (no existe en DB)
         $estado = (string) $request->input('estado', 'all'); // 'all' | Activo | Inactivo | Solicitado
-        $q      = trim((string) $request->input('q', ''));
+        $q = trim((string) $request->input('q', ''));
 
         $query = User::query()->where('role', 'usuario');
 
@@ -130,7 +132,7 @@ class GestionController extends Controller
     private function sendStatusMail(User $user, string $type): void
     {
         $contact = config('mail.from.address');
-        $site    = 'https://hydrobox.pi.jademajesty.com/';
+        $site = 'https://hydrobox.pi.jademajesty.com/';
 
         switch ($type) {
             case 'accepted':
@@ -138,30 +140,30 @@ class GestionController extends Controller
                 $lines = [
                     "¡Estamos felices de informarle que su solicitud con el correo <b>{$user->email}</b> ha sido aprobada!",
                     "Ya puede acceder a nuestra página: <a href=\"{$site}\">{$site}</a> e iniciar sesión.",
-                    "Cualquier duda, contáctenos: {$contact}."
+                    "Cualquier duda, contáctenos: {$contact}.",
                 ];
                 break;
             case 'rejected':
                 $title = 'HydroBox: Solicitud rechazada';
                 $lines = [
-                    "Lamentamos informarle que su solicitud de registro en HydroBox ha sido rechazada.",
-                    "Puede contactarse con nosotros para asistirle en un nuevo proceso de registro.",
-                    "Correo: {$contact}."
+                    'Lamentamos informarle que su solicitud de registro en HydroBox ha sido rechazada.',
+                    'Puede contactarse con nosotros para asistirle en un nuevo proceso de registro.',
+                    "Correo: {$contact}.",
                 ];
                 break;
             case 'suspended':
                 $title = 'HydroBox: Cuenta suspendida';
                 $lines = [
                     "Su cuenta asociada a <b>{$user->email}</b> ha sido suspendida temporalmente.",
-                    "Puede comunicarse con nosotros ({$contact}) y podremos ayudarle a encontrar una solución."
+                    "Puede comunicarse con nosotros ({$contact}) y podremos ayudarle a encontrar una solución.",
                 ];
                 break;
             case 'activated':
                 $title = 'HydroBox: Cuenta reactivada';
                 $lines = [
-                    "Su cuenta ha sido reactivada con éxito.",
+                    'Su cuenta ha sido reactivada con éxito.',
                     "Ya puede volver a acceder a <a href=\"{$site}\">{$site}</a>.",
-                    "Si necesita soporte, escríbanos a {$contact}."
+                    "Si necesita soporte, escríbanos a {$contact}.",
                 ];
                 break;
             default:
@@ -172,12 +174,11 @@ class GestionController extends Controller
             Mail::to($user->email)->send(new UserStatusChangedMail($title, $lines));
         } catch (\Throwable $e) {
             Log::warning('Fallo al enviar correo de estado', [
-                'msg'     => $e->getMessage(),
+                'msg' => $e->getMessage(),
                 'user_id' => $user->id ?? null,
-                'type'    => $type,
+                'type' => $type,
             ]);
         }
 
     }
-
 }

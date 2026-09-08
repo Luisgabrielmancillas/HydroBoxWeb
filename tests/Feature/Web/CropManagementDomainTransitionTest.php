@@ -121,6 +121,12 @@ test('landing and crop management render Core catalog ranges and logical identit
         ->assertSee('5.5');
 
     $this->actingAs($admin)
+        ->get('/gestionusuarios')
+        ->assertOk()
+        ->assertSee('Hortaliza seleccionada:')
+        ->assertSee('Lechuga');
+
+    $this->actingAs($admin)
         ->getJson('/hortalizas/seleccion-actual')
         ->assertOk()
         ->assertJsonPath('value', 'lettuce')
