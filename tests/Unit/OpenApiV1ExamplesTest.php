@@ -48,20 +48,33 @@ function openApiV1SchemaErrors(
 ): array {
     $schema = openApiV1ResolveSchema($document, $schema);
 
+    if (isset($schema['allOf'])) {
+        $errors = [];
+        foreach ($schema['allOf'] as $candidate) {
+            $errors = array_merge(
+                $errors,
+                openApiV1SchemaErrors($value, $candidate, $document, $path),
+            );
+        }
+
+        return $errors;
+    }
+
     if (isset($schema['oneOf'])) {
-        $matches = array_filter(
-            $schema['oneOf'],
-            fn (array $candidate): bool => openApiV1SchemaErrors(
+        $evaluated = array_map(
+            fn (array $candidate): array => openApiV1SchemaErrors(
                 $value,
                 $candidate,
                 $document,
                 $path,
-            ) === [],
+            ),
+            $schema['oneOf'],
         );
+        $matches = array_filter($evaluated, fn (array $errors): bool => $errors === []);
 
         return count($matches) === 1
             ? []
-            : ["{$path} must match exactly one schema option"];
+            : ["{$path} must match exactly one schema option: ".json_encode($evaluated)];
     }
 
     if (array_key_exists('const', $schema) && $value !== $schema['const']) {
@@ -223,6 +236,24 @@ function openApiV1Example(string $filename): array
         JSON_THROW_ON_ERROR,
     );
 }
+
+test('every canonical Sync v1 golden batch conforms to the specialized OpenAPI schema', function () {
+    $document = openApiV1ExamplesDocument();
+    $fixtures = json_decode(
+        file_get_contents(__DIR__.'/../../docs/sync/v1/golden_batches.json'),
+        true,
+        512,
+        JSON_THROW_ON_ERROR,
+    );
+
+    foreach ($fixtures['valid'] as $case) {
+        expect(openApiV1SchemaErrors(
+            $case['batch'],
+            $document['components']['schemas']['SyncEventBatch'],
+            $document,
+        ))->toBe([], $case['name']);
+    }
+});
 
 test('documented API v1 valid examples conform to their schemas', function (
     string $filename,

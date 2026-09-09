@@ -157,7 +157,19 @@ test('sync is site scoped versioned bounded and returns per-event receipts', fun
         ->and($sync['x-required-scopes'])->toBe(['sync:write'])
         ->and($schemas['SyncEventBatch']['required'])->toContain('device_key')
         ->and($schemas['SyncEventBatch']['properties']['events']['maxItems'])->toBe(100)
-        ->and($schemas['SyncEvent']['properties']['payload_version']['const'])->toBe(1)
+        ->and($schemas['SyncEvent']['oneOf'])->toHaveCount(9)
+        ->and($schemas['SyncEventBase']['properties']['payload_version']['const'])->toBe(1)
+        ->and($schemas['SyncEventBase']['required'])->toContain(
+            'source_key',
+            'source_sequence',
+            'correlation_uuid',
+            'causation_uuid',
+        )
+        ->and($schemas['SyncCommandCompletedPayload']['required'])->toContain(
+            'boot_id',
+            'edge_session',
+            'basis',
+        )
         ->and($schemas['IngestReceipt']['properties']['status']['enum'])->toBe([
             'accepted',
             'duplicate',

@@ -1551,9 +1551,9 @@
         "additionalProperties": false,
         "required": ["batch_uuid", "payload_version", "device_key", "events"],
         "properties": {
-          "batch_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "batch_uuid": { "$ref": "#/components/schemas/SyncUuid" },
           "payload_version": { "type": "integer", "const": 1 },
-          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "device_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
           "events": {
             "type": "array",
             "minItems": 1,
@@ -1564,22 +1564,286 @@
         }
       },
       "SyncEvent": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/SyncTelemetryEvent" },
+          { "$ref": "#/components/schemas/SyncCommandReceivedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandAcceptedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandCompletedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandFailedEvent" },
+          { "$ref": "#/components/schemas/SyncReportedStateEvent" },
+          { "$ref": "#/components/schemas/SyncDosingReceivedEvent" },
+          { "$ref": "#/components/schemas/SyncNutrientAppliedEvent" },
+          { "$ref": "#/components/schemas/SyncHealthEvent" }
+        ],
+        "discriminator": { "propertyName": "event_type" }
+      },
+      "SyncEventBase": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["event_uuid", "event_type", "payload_version", "occurred_at", "aggregate_type", "aggregate_key", "payload"],
+        "required": [
+          "event_uuid", "event_type", "payload_version", "source_key",
+          "source_sequence", "occurred_at", "aggregate_type", "aggregate_key",
+          "correlation_uuid", "causation_uuid", "payload"
+        ],
         "properties": {
-          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
-          "event_type": {
-            "type": "string",
-            "enum": ["telemetry.measurement_captured", "command.accepted", "command.completed", "command.failed", "actuator.state_reported", "nutrient.applied"]
-          },
+          "event_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "event_type": { "type": "string" },
           "payload_version": { "type": "integer", "const": 1 },
-          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
-          "aggregate_type": { "type": "string", "enum": ["measurement", "command", "actuator", "nutrient_application"] },
+          "source_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "source_sequence": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
+          "occurred_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" },
+          "aggregate_type": { "type": "string" },
           "aggregate_key": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "correlation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/SyncUuid" }, { "type": "null" }] },
+          "causation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/SyncUuid" }, { "type": "null" }] },
           "payload": { "type": "object" }
-        },
-        "description": "Event-specific payload schemas remain the next HD-012 design unit"
+        }
+      },
+      "SyncUuid": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "SyncLogicalKey": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+      },
+      "SyncUtcTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+      },
+      "SyncTelemetryEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "telemetry.measurement_captured" },
+            "aggregate_type": { "const": "measurement" },
+            "payload": { "$ref": "#/components/schemas/SyncTelemetryPayload" }
+          } }
+        ]
+      },
+      "SyncCommandReceivedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.received" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandReceivedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandAcceptedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.accepted" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandAcceptedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandCompletedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.completed" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandCompletedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandFailedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.failed" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandFailedPayload" }
+          } }
+        ]
+      },
+      "SyncReportedStateEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "actuator.state_reported" },
+            "aggregate_type": { "const": "actuator" },
+            "payload": { "$ref": "#/components/schemas/SyncReportedStatePayload" }
+          } }
+        ]
+      },
+      "SyncDosingReceivedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "dosing_request.received" },
+            "aggregate_type": { "const": "dosing_request" },
+            "payload": { "$ref": "#/components/schemas/SyncDosingReceivedPayload" }
+          } }
+        ]
+      },
+      "SyncNutrientAppliedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "nutrient.applied" },
+            "aggregate_type": { "const": "nutrient_application" },
+            "payload": { "$ref": "#/components/schemas/SyncNutrientAppliedPayload" }
+          } }
+        ]
+      },
+      "SyncHealthEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "device.health_reported" },
+            "aggregate_type": { "const": "device" },
+            "payload": { "$ref": "#/components/schemas/SyncHealthPayload" }
+          } }
+        ]
+      },
+      "SyncReadingOk": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "unit", "status", "uptime_ms", "value"],
+        "properties": {
+          "sensor_key": { "$ref": "#/components/schemas/SyncSensorKey" },
+          "unit": { "type": "string", "enum": ["percent", "degC", "mV", "pH", "cm"] },
+          "status": { "const": "ok" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "value": { "type": "number" }
+        }
+      },
+      "SyncReadingUnavailable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "unit", "status", "uptime_ms", "error_code"],
+        "properties": {
+          "sensor_key": { "$ref": "#/components/schemas/SyncSensorKey" },
+          "unit": { "type": "string", "enum": ["percent", "degC", "mV", "pH", "cm"] },
+          "status": { "type": "string", "enum": ["missing", "error"] },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "error_code": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "SyncTelemetryPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measurement_uuid", "boot_id", "edge_session", "batch_seq", "batch_status", "readings"],
+        "properties": {
+          "measurement_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "batch_seq": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "batch_status": { "type": "string", "enum": ["complete", "partial"] },
+          "readings": {
+            "type": "array", "minItems": 1, "maxItems": 6,
+            "items": { "oneOf": [{ "$ref": "#/components/schemas/SyncReadingOk" }, { "$ref": "#/components/schemas/SyncReadingUnavailable" }] }
+          }
+        }
+      },
+      "SyncSensorKey": {
+        "type": "string",
+        "enum": ["air_humidity", "air_temperature", "orp", "ph", "water_level", "water_temperature"]
+      },
+      "SyncCommandReceivedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "transport", "received_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "transport": { "type": "string", "enum": ["mqtt", "https"] },
+          "received_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncCommandAcceptedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "boot_id", "edge_session", "uptime_ms"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "basis": { "type": "string", "enum": ["output_applied", "feedback_verified", "safe_state_applied"] }
+        }
+      },
+      "SyncCommandCompletedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "boot_id", "edge_session", "uptime_ms", "basis"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "basis": { "type": "string", "enum": ["output_applied", "feedback_verified", "safe_state_applied"] }
+        }
+      },
+      "SyncCommandFailedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "outcome", "code", "uptime_ms"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "outcome": { "type": "string", "enum": ["failed", "expired"] },
+          "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+        }
+      },
+      "SyncReportedStatePayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["actuator_key", "state", "basis", "boot_id", "edge_session", "uptime_ms"],
+        "properties": {
+          "actuator_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "state": { "type": "integer", "enum": [0, 1] },
+          "basis": { "type": "string", "enum": ["output_applied", "feedback_verified", "safe_state_applied"] },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" }
+        }
+      },
+      "SyncDosingReceivedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["request_uuid", "transport", "received_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "transport": { "type": "string", "enum": ["mqtt", "https"] },
+          "received_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncNutrientAppliedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["application_uuid", "request_uuid", "command_uuid", "nutrient_key", "actuator_key", "amount_ml", "evidence_basis", "applied_at"],
+        "properties": {
+          "application_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "request_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "amount_ml": { "type": "string", "pattern": "^(?:0\\.(?!000)\\d{3}|[1-9]\\d{0,6}\\.\\d{3})$" },
+          "evidence_basis": { "type": "string", "enum": ["output_applied", "feedback_verified"] },
+          "applied_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncHealthComponent": {
+        "type": "object", "additionalProperties": false,
+        "required": ["component_key", "state", "detail_code", "updated_at"],
+        "properties": {
+          "component_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "state": { "type": "string", "enum": ["starting", "online", "offline", "degraded", "failed", "stopped"] },
+          "detail_code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_.-]{1,95}$" },
+          "updated_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncHealthPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["status", "observed_at", "components"],
+        "properties": {
+          "status": { "type": "string", "enum": ["starting", "ready", "degraded_remote", "degraded_hardware", "degraded_storage", "stopping"] },
+          "observed_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" },
+          "components": {
+            "type": "array", "minItems": 1, "maxItems": 16,
+            "items": { "$ref": "#/components/schemas/SyncHealthComponent" }
+          }
+        }
       },
       "IngestReceipt": {
         "type": "object",

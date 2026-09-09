@@ -1,17 +1,24 @@
 {
-  "batch_uuid": "bd021eb6-2988-4603-ac6a-1e1dd9ba77df",
+  "batch_uuid": "a904147c-e25e-5a24-b565-b10ac45c5352",
   "payload_version": 1,
-  "device_key": "edge_greenhouse_a",
+  "device_key": "edge_main",
   "events": [
     {
-      "event_uuid": "6ef32d84-f8a6-4ce8-89a2-d755f5b2bdbd",
+      "event_uuid": "7fb335a8-776e-59c7-8bee-1763fe453918",
       "event_type": "command.completed",
       "payload_version": 1,
-      "occurred_at": "2026-09-06T18:01:02.456Z",
+      "source_key": "edge_main",
+      "source_sequence": 4,
+      "occurred_at": "2026-09-09T08:00:03.000Z",
       "aggregate_type": "command",
-      "aggregate_key": "6d225f7f-690f-4dfa-b699-d25f2286cbba",
+      "aggregate_key": "33333333-3333-4333-8333-333333333333",
+      "correlation_uuid": "33333333-3333-4333-8333-333333333333",
+      "causation_uuid": "b037e74f-c0d7-51f2-a1d6-517a8d0aec0c",
       "payload": {
-        "command_uuid": "6d225f7f-690f-4dfa-b699-d25f2286cbba",
+        "command_uuid": "33333333-3333-4333-8333-333333333333",
+        "boot_id": "0123456789abcdef",
+        "edge_session": "22222222-2222-4222-8222-222222222222",
+        "uptime_ms": 300,
         "basis": "output_applied"
       }
     }
