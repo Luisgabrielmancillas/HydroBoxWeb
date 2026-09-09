@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\AutomationController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
+use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\TelemetryController;
 use Illuminate\Support\Facades\Route;
 
@@ -50,6 +51,9 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware('api.v1.access:telemetry:read');
         Route::post('/telemetry/batches', [TelemetryController::class, 'store'])
             ->middleware('api.v1.edge:telemetry:write');
+
+        Route::post('/sync/events', [SyncController::class, 'store'])
+            ->middleware('api.v1.edge:sync:write');
 
         Route::get('/commands', [ControlController::class, 'commands'])
             ->middleware('api.v1.access:command:read');

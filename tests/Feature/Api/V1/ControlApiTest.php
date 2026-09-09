@@ -67,6 +67,7 @@ beforeEach(function () {
         $table->unsignedInteger('requested_by_user_id')->nullable();
         $table->decimal('amount_ml', 10, 3);
         $table->string('status_key');
+        $table->uuid('command_uuid')->nullable();
         $table->unsignedInteger('actuator_command_id')->nullable();
         $table->unsignedInteger('nutrient_application_id')->nullable();
         $table->dateTime('requested_at');

@@ -1,0 +1,551 @@
+<?php
+
+namespace App\Repositories\Core;
+
+use App\Exceptions\ApiV1Exception;
+use App\Support\SyncV1\SyncBatch;
+use App\Support\SyncV1\SyncContractException;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Facades\DB;
+
+final class SyncIngestRepository
+{
+    private const TERMINAL_COMMAND_STATES = ['acknowledged', 'failed', 'expired'];
+
+    private function connection(): ConnectionInterface
+    {
+        return DB::connection(config('hydrobox.core_connection'));
+    }
+
+    public function ingest(string $siteKey, string $deviceKey, array $batch): array
+    {
+        $connection = $this->connection();
+        $requestHash = SyncBatch::canonicalHash($batch);
+        $receivedAt = now('UTC')->format('Y-m-d H:i:s.u');
+
+        return $connection->transaction(function () use (
+            $connection,
+            $siteKey,
+            $deviceKey,
+            $batch,
+            $requestHash,
+            $receivedAt,
+        ): array {
+            $existingBatch = $connection->table('sync_ingest_batches')
+                ->where('batch_uuid', $batch['batch_uuid'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($existingBatch !== null) {
+                $same = $existingBatch->site_key === $siteKey
+                    && $existingBatch->device_key === $deviceKey
+                    && (int) $existingBatch->payload_version === (int) $batch['payload_version']
+                    && (int) $existingBatch->event_count === count($batch['events'])
+                    && hash_equals($existingBatch->request_hash, $requestHash);
+                if (! $same) {
+                    throw new ApiV1Exception(
+                        409,
+                        'request.idempotency_conflict',
+                        'Idempotency conflict',
+                        'The batch UUID was already used with a different sync request.',
+                    );
+                }
+
+                return array_map(
+                    fn (array $event): array => $this->duplicateReceipt(
+                        $connection,
+                        $siteKey,
+                        $deviceKey,
+                        $event,
+                    ),
+                    $batch['events'],
+                );
+            }
+
+            $batchId = $connection->table('sync_ingest_batches')->insertGetId([
+                'batch_uuid' => $batch['batch_uuid'],
+                'site_key' => $siteKey,
+                'device_key' => $deviceKey,
+                'payload_version' => $batch['payload_version'],
+                'event_count' => count($batch['events']),
+                'request_hash' => $requestHash,
+                'received_at' => $receivedAt,
+            ]);
+
+            $receipts = [];
+            $previousSequence = 0;
+            $seenSequences = [];
+            foreach ($batch['events'] as $event) {
+                $eventHash = SyncBatch::canonicalHash($event);
+                $existingReceipt = $this->findReceipt($connection, $event['event_uuid']);
+                if ($existingReceipt !== null) {
+                    $receipts[] = $this->resolveExistingReceipt(
+                        $existingReceipt,
+                        $siteKey,
+                        $deviceKey,
+                        $eventHash,
+                    );
+
+                    continue;
+                }
+
+                try {
+                    SyncBatch::validateSingleEvent($event, $deviceKey);
+                    if (CarbonImmutable::parse($event['occurred_at'])->utc()
+                        ->lessThan(now('UTC')->subDays(30))) {
+                        throw new SyncContractException(
+                            'sync.window_exceeded',
+                            'The event is outside the automatic 30-day sync window.',
+                        );
+                    }
+                    $sequence = $event['source_sequence'];
+                    if (isset($seenSequences[$sequence]) || $sequence <= $previousSequence
+                        || $connection->table('sync_ingest_events')
+                            ->where('site_key', $siteKey)
+                            ->where('device_key', $deviceKey)
+                            ->where('source_sequence', $sequence)
+                            ->exists()) {
+                        throw new SyncContractException(
+                            'sync.sequence_conflict',
+                            'source_sequence conflicts with an accepted event.',
+                        );
+                    }
+
+                    $receipt = $connection->transaction(function () use (
+                        $connection,
+                        $batchId,
+                        $siteKey,
+                        $deviceKey,
+                        $event,
+                        $eventHash,
+                        $receivedAt,
+                    ): array {
+                        $eventId = $connection->table('sync_ingest_events')->insertGetId([
+                            'sync_ingest_batch_id' => $batchId,
+                            'event_uuid' => $event['event_uuid'],
+                            'site_key' => $siteKey,
+                            'device_key' => $deviceKey,
+                            'source_sequence' => $event['source_sequence'],
+                            'event_type' => $event['event_type'],
+                            'payload_version' => $event['payload_version'],
+                            'occurred_at' => $this->databaseTime($event['occurred_at']),
+                            'aggregate_type' => $event['aggregate_type'],
+                            'aggregate_key' => $event['aggregate_key'],
+                            'correlation_uuid' => $event['correlation_uuid'],
+                            'causation_uuid' => $event['causation_uuid'],
+                            'event_payload' => SyncBatch::encode($event['payload']),
+                            'event_hash' => $eventHash,
+                            'received_at' => $receivedAt,
+                        ]);
+
+                        $this->project($connection, $deviceKey, $event, $receivedAt);
+                        $connection->table('sync_event_receipts')->insert([
+                            'sync_ingest_batch_id' => $batchId,
+                            'sync_ingest_event_id' => $eventId,
+                            'event_uuid' => $event['event_uuid'],
+                            'site_key' => $siteKey,
+                            'device_key' => $deviceKey,
+                            'event_hash' => $eventHash,
+                            'status_key' => 'accepted',
+                            'error_code' => null,
+                            'received_at' => $receivedAt,
+                        ]);
+
+                        return $this->receipt($event['event_uuid'], 'accepted', $receivedAt);
+                    });
+
+                    $seenSequences[$sequence] = true;
+                    $previousSequence = $sequence;
+                    $receipts[] = $receipt;
+                } catch (SyncContractException $exception) {
+                    $connection->table('sync_event_receipts')->insert([
+                        'sync_ingest_batch_id' => $batchId,
+                        'sync_ingest_event_id' => null,
+                        'event_uuid' => $event['event_uuid'],
+                        'site_key' => $siteKey,
+                        'device_key' => $deviceKey,
+                        'event_hash' => $eventHash,
+                        'status_key' => 'rejected',
+                        'error_code' => $exception->errorCode,
+                        'received_at' => $receivedAt,
+                    ]);
+                    $receipts[] = $this->receipt(
+                        $event['event_uuid'],
+                        'rejected',
+                        $receivedAt,
+                        $exception->errorCode,
+                        $exception->getMessage(),
+                    );
+                }
+            }
+
+            return $receipts;
+        }, 3);
+    }
+
+    private function duplicateReceipt(
+        ConnectionInterface $connection,
+        string $siteKey,
+        string $deviceKey,
+        array $event,
+    ): array {
+        $receipt = $this->findReceipt($connection, $event['event_uuid']);
+        if ($receipt === null) {
+            throw new ApiV1Exception(
+                503,
+                'sync.ingest_incomplete',
+                'Sync temporarily unavailable',
+                'The stored batch does not have a terminal receipt for every event.',
+            );
+        }
+
+        return $this->resolveExistingReceipt(
+            $receipt,
+            $siteKey,
+            $deviceKey,
+            SyncBatch::canonicalHash($event),
+        );
+    }
+
+    private function resolveExistingReceipt(
+        object $receipt,
+        string $siteKey,
+        string $deviceKey,
+        string $eventHash,
+    ): array {
+        if ($receipt->site_key !== $siteKey
+            || $receipt->device_key !== $deviceKey
+            || ! hash_equals($receipt->event_hash, $eventHash)) {
+            return $this->receipt(
+                $receipt->event_uuid,
+                'rejected',
+                $this->databaseTimestampToUtc($receipt->received_at),
+                'sync.event_payload_conflict',
+                'The event UUID was already used with different identity or content.',
+            );
+        }
+
+        return $this->receipt(
+            $receipt->event_uuid,
+            'duplicate',
+            $this->databaseTimestampToUtc($receipt->received_at),
+            $receipt->error_code,
+            $receipt->error_code === null
+                ? null
+                : 'The original event was rejected permanently.',
+        );
+    }
+
+    private function findReceipt(ConnectionInterface $connection, string $eventUuid): ?object
+    {
+        return $connection->table('sync_event_receipts')
+            ->where('event_uuid', $eventUuid)
+            ->first();
+    }
+
+    private function project(
+        ConnectionInterface $connection,
+        string $deviceKey,
+        array $event,
+        string $receivedAt,
+    ): void {
+        match ($event['event_type']) {
+            'telemetry.measurement_captured' => $this->projectTelemetry(
+                $connection, $deviceKey, $event, $receivedAt,
+            ),
+            'command.received', 'command.accepted' => $this->projectCommandSent(
+                $connection, $event,
+            ),
+            'command.completed' => $this->projectCommandCompleted($connection, $event),
+            'command.failed' => $this->projectCommandFailed($connection, $event),
+            'actuator.state_reported' => $this->projectActuatorState($connection, $event),
+            'dosing_request.received' => $this->requireDosingRequest($connection, $event),
+            'nutrient.applied' => $this->projectNutrientApplication(
+                $connection, $event, $receivedAt,
+            ),
+            'device.health_reported' => null,
+        };
+    }
+
+    private function projectTelemetry(
+        ConnectionInterface $connection,
+        string $deviceKey,
+        array $event,
+        string $receivedAt,
+    ): void {
+        $payload = $event['payload'];
+        if ($connection->table('measurement_batches')
+            ->where('event_uuid', $payload['measurement_uuid'])
+            ->exists()) {
+            throw $this->projectionConflict('The measurement UUID already exists.');
+        }
+
+        [$cropId, $cycleId] = $this->cycleAt($connection, $event['occurred_at']);
+        $batchId = $connection->table('measurement_batches')->insertGetId([
+            'event_uuid' => $payload['measurement_uuid'],
+            'crop_id' => $cropId,
+            'crop_cycle_id' => $cycleId,
+            'source_key' => $deviceKey,
+            'source_record_key' => 'sync:'.$event['event_uuid'],
+            'captured_at' => $this->databaseTime($event['occurred_at']),
+            'ingested_at' => $receivedAt,
+        ]);
+
+        $readings = array_values(array_filter(
+            $payload['readings'],
+            fn (array $reading): bool => $reading['status'] === 'ok',
+        ));
+        if ($readings === []) {
+            return;
+        }
+        $sensorIds = $connection->table('sensors')
+            ->whereIn('sensor_key', array_column($readings, 'sensor_key'))
+            ->pluck('sensor_id', 'sensor_key');
+        if ($sensorIds->count() !== count($readings)) {
+            throw $this->projectionConflict('A telemetry sensor is not present in Core.');
+        }
+        $connection->table('measurement_values')->insert(array_map(
+            fn (array $reading): array => [
+                'measurement_batch_id' => $batchId,
+                'sensor_id' => $sensorIds[$reading['sensor_key']],
+                'value' => $reading['value'],
+            ],
+            $readings,
+        ));
+    }
+
+    private function projectCommandSent(ConnectionInterface $connection, array $event): void
+    {
+        $command = $this->command($connection, $event['payload']['command_uuid']);
+        if (in_array($command->status_key, self::TERMINAL_COMMAND_STATES, true)) {
+            return;
+        }
+        if (! in_array($command->status_key, ['pending', 'sent'], true)) {
+            throw $this->projectionConflict('The command lifecycle is incompatible.');
+        }
+        $occurredAt = $this->databaseTime($event['occurred_at']);
+        if ($occurredAt < $command->requested_at) {
+            throw $this->projectionConflict('Command evidence predates its request.');
+        }
+        $connection->table('actuator_commands')
+            ->where('actuator_command_id', $command->actuator_command_id)
+            ->update([
+                'status_key' => 'sent',
+                'sent_at' => $command->sent_at ?? $occurredAt,
+            ]);
+    }
+
+    private function projectCommandCompleted(ConnectionInterface $connection, array $event): void
+    {
+        $command = $this->command($connection, $event['payload']['command_uuid']);
+        if (in_array($command->status_key, self::TERMINAL_COMMAND_STATES, true)) {
+            return;
+        }
+        $occurredAt = $this->databaseTime($event['occurred_at']);
+        if ($occurredAt < $command->requested_at) {
+            throw $this->projectionConflict('Command evidence predates its request.');
+        }
+        $connection->table('actuator_commands')
+            ->where('actuator_command_id', $command->actuator_command_id)
+            ->update([
+                'status_key' => 'acknowledged',
+                'sent_at' => $command->sent_at ?? $occurredAt,
+                'acknowledged_at' => $occurredAt,
+                'failed_at' => null,
+                'error_message' => null,
+            ]);
+    }
+
+    private function projectCommandFailed(ConnectionInterface $connection, array $event): void
+    {
+        $command = $this->command($connection, $event['payload']['command_uuid']);
+        if (in_array($command->status_key, self::TERMINAL_COMMAND_STATES, true)) {
+            return;
+        }
+        $occurredAt = $this->databaseTime($event['occurred_at']);
+        if ($occurredAt < $command->requested_at) {
+            throw $this->projectionConflict('Command evidence predates its request.');
+        }
+        $failed = $event['payload']['outcome'] === 'failed';
+        $connection->table('actuator_commands')
+            ->where('actuator_command_id', $command->actuator_command_id)
+            ->update([
+                'status_key' => $event['payload']['outcome'],
+                'failed_at' => $failed ? $occurredAt : null,
+                'error_message' => $event['payload']['code'],
+            ]);
+    }
+
+    private function projectActuatorState(ConnectionInterface $connection, array $event): void
+    {
+        $actuator = $connection->table('actuators')
+            ->where('actuator_key', $event['payload']['actuator_key'])
+            ->first();
+        if ($actuator === null) {
+            throw $this->projectionConflict('The actuator key is not present in Core.');
+        }
+        $state = $connection->table('actuator_states')
+            ->where('actuator_id', $actuator->actuator_id)
+            ->first();
+        if ($state === null) {
+            throw $this->projectionConflict('The actuator state row is missing.');
+        }
+        $occurredAt = $this->databaseTime($event['occurred_at']);
+        if ($state->reported_at !== null && $occurredAt < $state->reported_at) {
+            return;
+        }
+        $connection->table('actuator_states')
+            ->where('actuator_id', $actuator->actuator_id)
+            ->update([
+                'reported_state' => $event['payload']['state'],
+                'availability_key' => 'online',
+                'reported_at' => $occurredAt,
+                'last_seen_at' => $occurredAt,
+            ]);
+    }
+
+    private function requireDosingRequest(ConnectionInterface $connection, array $event): void
+    {
+        if (! $connection->table('dosing_requests')
+            ->where('request_uuid', $event['payload']['request_uuid'])
+            ->exists()) {
+            throw $this->projectionConflict('The dosing request is not present in Core.');
+        }
+    }
+
+    private function projectNutrientApplication(
+        ConnectionInterface $connection,
+        array $event,
+        string $receivedAt,
+    ): void {
+        $payload = $event['payload'];
+        $request = $connection->table('dosing_requests as dr')
+            ->join('nutrients as n', 'n.nutrient_id', '=', 'dr.nutrient_id')
+            ->join('actuators as a', 'a.actuator_id', '=', 'dr.actuator_id')
+            ->where('dr.request_uuid', $payload['request_uuid'])
+            ->first([
+                'dr.*', 'n.nutrient_key', 'a.actuator_key',
+            ]);
+        if ($request === null
+            || $request->nutrient_key !== $payload['nutrient_key']
+            || $request->actuator_key !== $payload['actuator_key']
+            || abs((float) $request->amount_ml - (float) $payload['amount_ml']) >= 0.0005) {
+            throw $this->projectionConflict('Nutrient evidence does not match its dosing intent.');
+        }
+
+        $existingApplication = $connection->table('nutrient_applications')
+            ->where('application_uuid', $payload['application_uuid'])
+            ->first();
+        if ($request->status_key === 'completed') {
+            if ($existingApplication !== null
+                && $request->command_uuid === $payload['command_uuid']
+                && (int) $request->nutrient_application_id
+                    === (int) $existingApplication->nutrient_application_id) {
+                return;
+            }
+            throw $this->projectionConflict('The dosing request is already completed differently.');
+        }
+        if (! in_array($request->status_key, ['pending', 'command_created'], true)
+            || $existingApplication !== null
+            || $connection->table('dosing_requests')
+                ->where('command_uuid', $payload['command_uuid'])
+                ->where('dosing_request_id', '<>', $request->dosing_request_id)
+                ->exists()) {
+            throw $this->projectionConflict('The dosing lifecycle or physical command conflicts.');
+        }
+
+        [, $cycleId] = $this->cycleAt($connection, $payload['applied_at']);
+        $applicationId = $connection->table('nutrient_applications')->insertGetId([
+            'application_uuid' => $payload['application_uuid'],
+            'nutrient_id' => $request->nutrient_id,
+            'actuator_id' => $request->actuator_id,
+            'crop_cycle_id' => $cycleId,
+            'requested_by_user_id' => $request->requested_by_user_id,
+            'amount_ml' => $payload['amount_ml'],
+            'evidence_basis' => $payload['evidence_basis'],
+            'applied_at' => $this->databaseTime($payload['applied_at']),
+            'recorded_at' => $receivedAt,
+            'notes' => null,
+        ]);
+        $appliedAt = $this->databaseTime($payload['applied_at']);
+        if ($appliedAt < $request->requested_at) {
+            throw $this->projectionConflict('Nutrient evidence predates its request.');
+        }
+        $connection->table('dosing_requests')
+            ->where('dosing_request_id', $request->dosing_request_id)
+            ->update([
+                'status_key' => 'completed',
+                'command_uuid' => $payload['command_uuid'],
+                'nutrient_application_id' => $applicationId,
+                'correlated_at' => $appliedAt,
+                'completed_at' => $appliedAt,
+                'failed_at' => null,
+                'error_message' => null,
+                'updated_at' => $receivedAt,
+            ]);
+    }
+
+    private function command(ConnectionInterface $connection, string $commandUuid): object
+    {
+        $command = $connection->table('actuator_commands')
+            ->where('command_uuid', $commandUuid)
+            ->first();
+        if ($command === null) {
+            throw $this->projectionConflict('The command is not present in Core.');
+        }
+
+        return $command;
+    }
+
+    private function cycleAt(ConnectionInterface $connection, string $timestamp): array
+    {
+        $at = $this->databaseTime($timestamp);
+        $cycle = $connection->table('crop_cycles')
+            ->where(function ($query) use ($at): void {
+                $query->whereNull('started_at')->orWhere('started_at', '<=', $at);
+            })
+            ->where(function ($query) use ($at): void {
+                $query->whereNull('ended_at')->orWhere('ended_at', '>=', $at);
+            })
+            ->orderByDesc('started_at')
+            ->first(['crop_cycle_id', 'crop_id']);
+
+        return $cycle === null
+            ? [null, null]
+            : [(int) $cycle->crop_id, (int) $cycle->crop_cycle_id];
+    }
+
+    private function receipt(
+        string $eventUuid,
+        string $status,
+        string $receivedAt,
+        ?string $errorCode = null,
+        ?string $errorDetail = null,
+    ): array {
+        return [
+            'event_uuid' => $eventUuid,
+            'status' => $status,
+            'received_at' => str_contains($receivedAt, 'T')
+                ? $receivedAt
+                : $this->databaseTimestampToUtc($receivedAt),
+            'error_code' => $errorCode,
+            'error_detail' => $errorDetail,
+        ];
+    }
+
+    private function projectionConflict(string $detail): SyncContractException
+    {
+        return new SyncContractException('sync.event_payload_conflict', $detail);
+    }
+
+    private function databaseTime(string $timestamp): string
+    {
+        return CarbonImmutable::parse($timestamp)->utc()->format('Y-m-d H:i:s.u');
+    }
+
+    private function databaseTimestampToUtc(string $timestamp): string
+    {
+        return CoreValue::utc($timestamp) ?? throw new \LogicException('Receipt time is required.');
+    }
+}

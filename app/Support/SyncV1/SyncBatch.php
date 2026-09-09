@@ -47,6 +47,36 @@ final class SyncBatch
 
     public static function validate(array $batch, ?string $expectedDeviceKey = null): void
     {
+        self::validateEnvelope($batch, $expectedDeviceKey);
+        $deviceKey = $batch['device_key'];
+        $events = $batch['events'];
+
+        $eventUuids = [];
+        $sequences = [];
+        $previousSequence = 0;
+        foreach ($events as $event) {
+            self::validateEvent($event, $deviceKey);
+            $eventUuid = $event['event_uuid'];
+            $sequence = $event['source_sequence'];
+            if (isset($eventUuids[$eventUuid])) {
+                self::invalid('Sync batch event_uuid values must be unique.');
+            }
+            if (isset($sequences[$sequence]) || $sequence <= $previousSequence) {
+                throw new SyncContractException(
+                    'sync.sequence_conflict',
+                    'source_sequence must be unique and strictly increasing within a batch.',
+                );
+            }
+            $eventUuids[$eventUuid] = true;
+            $sequences[$sequence] = true;
+            $previousSequence = $sequence;
+        }
+    }
+
+    public static function validateEnvelope(
+        array $batch,
+        ?string $expectedDeviceKey = null,
+    ): void {
         self::assertKeys($batch, self::BATCH_KEYS, 'sync batch');
         self::assertUuid($batch['batch_uuid'] ?? null, 'batch_uuid');
         if (($batch['payload_version'] ?? null) !== 1) {
@@ -67,27 +97,15 @@ final class SyncBatch
         }
 
         $eventUuids = [];
-        $sequences = [];
-        $previousSequence = 0;
         foreach ($events as $event) {
             if (! is_array($event) || array_is_list($event)) {
                 self::invalid('Sync event must be an object.');
             }
-            self::validateEvent($event, $deviceKey);
-            $eventUuid = $event['event_uuid'];
-            $sequence = $event['source_sequence'];
+            $eventUuid = self::assertUuid($event['event_uuid'] ?? null, 'event_uuid');
             if (isset($eventUuids[$eventUuid])) {
                 self::invalid('Sync batch event_uuid values must be unique.');
             }
-            if (isset($sequences[$sequence]) || $sequence <= $previousSequence) {
-                throw new SyncContractException(
-                    'sync.sequence_conflict',
-                    'source_sequence must be unique and strictly increasing within a batch.',
-                );
-            }
             $eventUuids[$eventUuid] = true;
-            $sequences[$sequence] = true;
-            $previousSequence = $sequence;
         }
 
         if (! hash_equals(
@@ -96,6 +114,11 @@ final class SyncBatch
         )) {
             self::invalid('batch_uuid does not match the ordered event identities.');
         }
+    }
+
+    public static function validateSingleEvent(array $event, string $deviceKey): void
+    {
+        self::validateEvent($event, $deviceKey);
     }
 
     public static function batchUuidFor(string $deviceKey, array $eventUuids): string
@@ -128,6 +151,39 @@ final class SyncBatch
                 $exception,
             );
         }
+    }
+
+    public static function canonicalHash(array $value): string
+    {
+        try {
+            return hash('sha256', json_encode(
+                self::canonicalize($value),
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION,
+            ));
+        } catch (JsonException $exception) {
+            throw new SyncContractException(
+                'sync.payload_invalid',
+                'Sync payload is not canonical JSON.',
+                $exception,
+            );
+        }
+    }
+
+    private static function canonicalize(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+        if (array_is_list($value)) {
+            return array_map(self::canonicalize(...), $value);
+        }
+
+        ksort($value, SORT_STRING);
+        foreach ($value as $key => $item) {
+            $value[$key] = self::canonicalize($item);
+        }
+
+        return $value;
     }
 
     private static function validateEvent(array $event, string $deviceKey): void

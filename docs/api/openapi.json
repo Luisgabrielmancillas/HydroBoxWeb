@@ -1387,7 +1387,7 @@
       "NutrientApplication": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Confirmed physical application. Core v3 does not persist a durable command correlation, so v1 must not fabricate one.",
+        "description": "Confirmed physical application. Core v5 correlates the physical Edge command UUID; Web must not fabricate command parameters.",
         "required": ["application_uuid", "nutrient_key", "actuator_key", "amount_ml", "applied_at", "evidence_basis"],
         "properties": {
           "application_uuid": { "$ref": "#/components/schemas/Uuid" },

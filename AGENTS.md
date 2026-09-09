@@ -15,7 +15,8 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - Sanctum, Chatify, Google Translate, DomPDF y `php-mqtt/client` están declarados.
 - Pest/PHPUnit en `tests/`; scripts Composer `dev` y `test`; scripts npm `dev` y `build`.
 - Modelos y 23 migraciones actuales usan esquema legacy (`actuadores`, `sensores`, `config_sensores`, `registro_mediciones`, `seleccion_hortalizas`, etc.).
-- Hay rutas API y MQTT actuales, pero son **TRANSITIONAL**; no representan todavía la API central v1 ni DB v2.
+- Hay rutas API/MQTT legacy **TRANSITIONAL** y una API central `/api/v1`
+  implementada incrementalmente sobre Core v5; no confundir ambas superficies.
 - WB-001 está implementado: `.env.example` y el entorno de tests
   son sanitizados; `vendor/` y `node_modules/` permanecen locales/ignorados.
 - La verificación canónica es `scripts/verify-web.ps1`; usa SQLite en memoria,
@@ -57,7 +58,7 @@ Continúan pendientes el runtime autorizado, datos del servidor, DNS/TLS,
 secretos, RPO/RTO, manifests y cualquier deployment real. No inventar esos
 datos ni interpretar el diseño como infraestructura ya provisionada.
 
-WB-006 está implementado localmente y pendiente de publicación. Landing,
+WB-006 está implementado y publicado. Landing,
 Dashboard, Comparación, Notificaciones, Historial/PDF, Gestión de hortalizas y
 SCADA usan
 por defecto ports Core configurados con
@@ -82,6 +83,13 @@ publisher MQTT 3.1.1 con mTLS/PUBACK, deshabilitados por defecto. No interpretar
 `sync_outbox.synced` como Edge/Arduino ACK. El subscriber Edge Paho y el harness
 efímero TLS/ACL están implementados y validados localmente; broker institucional,
 PKI/credenciales reales y deployment continúan pendientes o bajo HARD GATE.
+
+HD-012 implementa localmente el contrato Sync v1 y el endpoint batch
+`POST /api/v1/sites/{site_key}/sync/events` sobre Core v5. Mantener receipts por
+evento, idempotencia por batch/event, proyección atómica, estados terminales sin
+regresión y separación `sent != ACK`. `nutrient.applied` usa
+`dosing_requests.command_uuid`; nunca fabricar un command central sin parámetros
+físicos. El feed catch-up y el adapter HTTPS Edge continúan pendientes.
 
 ## Flujo autónomo y de recuperación de Codex
 

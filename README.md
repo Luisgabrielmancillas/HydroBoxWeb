@@ -34,10 +34,10 @@ La API usa dos conexiones separadas:
 
 - `DB_*`: datos propios de Laravel/Web, incluidos memberships y principales
   Edge;
-- `HYDROBOX_CORE_DB_*`: esquema canónico Core v4 (`hydrobox`). Sus tablas de
+- `HYDROBOX_CORE_DB_*`: esquema canónico Core v5 (`hydrobox`). Sus tablas de
   dominio se instalan desde `../Desktop/database/`; Laravel no duplica ese DDL.
 
-Core v4 aún no tiene una dimensión multi-sitio. Por seguridad,
+Core v5 aún no tiene una dimensión multi-sitio de dominio. Por seguridad,
 `HYDROBOX_CORE_SITE_KEY` es obligatorio y liga esa conexión a un solo sitio;
 una petición para otro sitio se oculta con 404 y una configuración ausente
 falla con 503. Multi-tenancy real requiere diseño/esquema posterior.
@@ -94,9 +94,11 @@ El diseño WB-002 fue **ACCEPTED** el 2026-09-06. `WB-003` implementa once rutas
 - listado paginado e ingesta idempotente de telemetría.
 
 Las rutas v1 usan Sanctum, scopes, membresía por sitio, roles humanos y un
-principal Edge separado ligado a sitio/dispositivo. Los schemas específicos de
-sync se definirán en HD-012 y el bootstrap/rotación de credenciales Edge sigue
-pendiente para la fase de seguridad del servidor.
+principal Edge separado ligado a sitio/dispositivo. HD-012 ya implementa el
+contrato y `POST /api/v1/sites/{site_key}/sync/events`: persiste receipts
+parciales, deduplica y proyecta cada evento atómicamente sobre Core v5. El
+bootstrap/rotación de credenciales Edge sigue pendiente para la fase de
+seguridad del servidor.
 
 `WB-004` agrega doce operaciones para commands, dosing y Automation. Commands
 se persisten `pending`; dosing guarda una intención propia en ml y nunca
@@ -106,7 +108,7 @@ simulan como éxito.
 
 La implementación incremental continúa en el
 [Epic Web #1](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/1).
-Core v4 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
+Core v5 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
 siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
 migrations Laravel.
 
@@ -178,3 +180,19 @@ modo deshabilitado no abre red.
 El probe `scripts/mqtt-v1-publish-fixture.php` es exclusivo del harness
 coordinado por `../Desktop/scripts/verify-mqtt-v1-transport.ps1`; no es un
 entrypoint productivo y solo consume golden fixtures versionados.
+
+## Sync HTTPS v1
+
+El endpoint Edge `POST /api/v1/sites/{site_key}/sync/events` exige Sanctum,
+scope `sync:write`, sitio/dispositivo coincidentes e `Idempotency-Key` igual al
+`batch_uuid`. Core v5 conserva batch, eventos aceptados y receipts terminales;
+un retry idéntico devuelve `duplicate` sin reproyectar. Validación o conflicto
+permanente produce un receipt `rejected` por evento, mientras un fallo de
+infraestructura revierte el batch completo.
+
+Las proyecciones cubren telemetría, lifecycle de commands, reported state,
+recepción de dosing, aplicaciones físicas y health. Solo lecturas `ok` producen
+valores; cero se conserva y missing/error se omiten. `nutrient.applied` enlaza
+la intención con el `command_uuid` calibrado por Edge y no fabrica una fila
+`actuator_commands`. Ver
+[implementación HD-012](docs/HD_012_SYNC_INGEST_IMPLEMENTATION.md).

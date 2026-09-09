@@ -206,7 +206,7 @@ class ControlRepository
             ->leftJoin('nutrient_applications as na', 'na.nutrient_application_id', '=', 'dr.nutrient_application_id')
             ->select([
                 'dr.request_uuid', 'n.nutrient_key', 'a.actuator_key',
-                'dr.amount_ml', 'dr.status_key', 'ac.command_uuid',
+                'dr.amount_ml', 'dr.status_key', 'dr.command_uuid',
                 'na.application_uuid', 'dr.requested_at', 'dr.expires_at',
                 'dr.correlated_at', 'dr.completed_at', 'dr.failed_at',
                 'dr.error_message', 'dr.updated_at',
