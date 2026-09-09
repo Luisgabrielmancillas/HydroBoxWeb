@@ -5,15 +5,50 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiV1Response;
 use App\Models\EdgePrincipal;
+use App\Repositories\Core\SyncCommandFeedRepository;
 use App\Repositories\Core\SyncIngestRepository;
 use App\Support\SyncV1\SyncBatch;
 use App\Support\SyncV1\SyncContractException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 final class SyncController extends Controller
 {
-    public function __construct(private readonly SyncIngestRepository $sync) {}
+    public function __construct(
+        private readonly SyncIngestRepository $sync,
+        private readonly SyncCommandFeedRepository $feed,
+    ) {}
+
+    public function commands(Request $request, string $site_key): JsonResponse
+    {
+        $validator = Validator::make($request->query(), [
+            'cursor' => ['sometimes', 'string', 'max:512'],
+            'limit' => ['sometimes', 'integer', 'between:1,100'],
+        ]);
+        if ($validator->fails()) {
+            return ApiV1Response::problem(
+                $request,
+                422,
+                'request.validation_failed',
+                'Validation failed',
+                'One or more query fields are invalid.',
+                $validator->errors()->toArray(),
+            );
+        }
+
+        /** @var EdgePrincipal $principal */
+        $principal = $request->attributes->get('hydrobox_edge_principal');
+        $query = $validator->validated();
+        $page = $this->feed->page(
+            $site_key,
+            $principal->device_key,
+            (int) ($query['limit'] ?? 50),
+            $query['cursor'] ?? null,
+        );
+
+        return ApiV1Response::success($request, $page['items'], 200, $page);
+    }
 
     public function store(Request $request, string $site_key): JsonResponse
     {

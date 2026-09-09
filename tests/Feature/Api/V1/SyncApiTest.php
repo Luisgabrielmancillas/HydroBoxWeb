@@ -11,6 +11,7 @@ use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     config()->set('hydrobox.core_connection', 'sqlite');
+    config()->set('hydrobox.core_device_key', 'edge_main');
     CarbonImmutable::setTestNow('2026-09-09T09:00:00Z');
 
     Schema::create('crops', function (Blueprint $table) {
@@ -437,4 +438,80 @@ it('enforces sync scope, device identity and batch idempotency identity', functi
         $batch,
         ['Idempotency-Key' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
     )->assertConflict()->assertJsonPath('code', 'request.idempotency_conflict');
+});
+
+it('serves command and dosing catch-up in one stable cursor feed without mutating state', function () {
+    authorizeSyncEdge(abilities: ['sync:read']);
+
+    $first = $this->getJson('/api/v1/sites/university-lab/sync/commands?limit=1')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.schema', 'hydrobox.command-request.v1')
+        ->assertJsonPath('data.0.device_key', 'edge_main')
+        ->assertJsonPath('data.0.payload.command_uuid', '33333333-3333-4333-8333-333333333333')
+        ->assertJsonPath('meta.has_more', true);
+
+    $cursor = $first->json('meta.next_cursor');
+    expect($cursor)->toBeString()->not->toBeEmpty();
+
+    $second = $this->getJson('/api/v1/sites/university-lab/sync/commands?limit=1&cursor='.urlencode($cursor))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.schema', 'hydrobox.dosing-request.v1')
+        ->assertJsonPath('data.0.payload.request_uuid', '44444444-4444-4444-8444-444444444444')
+        ->assertJsonPath('data.0.payload.amount_ml', '12.500')
+        ->assertJsonPath('meta.has_more', false);
+
+    $terminalCursor = $second->json('meta.next_cursor');
+    expect($terminalCursor)->toBeString()->not->toBe($cursor);
+    $this->getJson('/api/v1/sites/university-lab/sync/commands?cursor='.urlencode($terminalCursor))
+        ->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonPath('meta.next_cursor', $terminalCursor);
+
+    expect(DB::table('actuator_commands')->where('actuator_command_id', 1)->value('status_key'))->toBe('pending')
+        ->and(DB::table('actuator_commands')->where('actuator_command_id', 1)->value('sent_at'))->toBeNull()
+        ->and(DB::table('dosing_requests')->value('status_key'))->toBe('pending');
+});
+
+it('excludes expired and terminal intents from catch-up', function () {
+    authorizeSyncEdge(abilities: ['sync:read']);
+    DB::table('actuator_commands')->where('actuator_command_id', 1)->update(['status_key' => 'acknowledged']);
+    DB::table('dosing_requests')->update(['status_key' => 'completed']);
+
+    $this->getJson('/api/v1/sites/university-lab/sync/commands')
+        ->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonPath('meta.has_more', false)
+        ->assertJsonPath('meta.next_cursor', null);
+});
+
+it('binds catch-up cursors and access to the configured Edge device', function () {
+    authorizeSyncEdge(abilities: ['sync:read']);
+    $cursor = $this->getJson('/api/v1/sites/university-lab/sync/commands?limit=1')
+        ->assertOk()
+        ->json('meta.next_cursor');
+
+    DB::table('api_edge_principals')->delete();
+    config()->set('hydrobox.core_device_key', 'edge_other');
+    authorizeSyncEdge(deviceKey: 'edge_other', abilities: ['sync:read']);
+    $this->getJson('/api/v1/sites/university-lab/sync/commands?cursor='.urlencode($cursor))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'request.validation_failed');
+
+    config()->set('hydrobox.core_device_key', null);
+    $this->getJson('/api/v1/sites/university-lab/sync/commands')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'service.unavailable');
+
+    config()->set('hydrobox.core_device_key', 'INVALID DEVICE');
+    $this->getJson('/api/v1/sites/university-lab/sync/commands')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'service.unavailable');
+});
+
+it('requires the sync read scope for catch-up', function () {
+    authorizeSyncEdge(abilities: ['sync:write']);
+
+    $this->getJson('/api/v1/sites/university-lab/sync/commands')->assertForbidden();
 });

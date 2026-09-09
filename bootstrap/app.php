@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'chat.desktop' => \App\Http\Middleware\ChatDesktopOnly::class,
             'api.v1.request-id' => \App\Http\Middleware\AssignApiV1RequestId::class,
             'api.v1.core-site' => \App\Http\Middleware\RequireConfiguredCoreSite::class,
+            'api.v1.core-device' => \App\Http\Middleware\RequireConfiguredCoreDevice::class,
             'api.v1.access' => \App\Http\Middleware\RequireApiV1Access::class,
             'api.v1.edge' => \App\Http\Middleware\RequireEdgeApiV1Access::class,
         ]);

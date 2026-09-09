@@ -84,12 +84,15 @@ publisher MQTT 3.1.1 con mTLS/PUBACK, deshabilitados por defecto. No interpretar
 efímero TLS/ACL están implementados y validados localmente; broker institucional,
 PKI/credenciales reales y deployment continúan pendientes o bajo HARD GATE.
 
-HD-012 implementa localmente el contrato Sync v1 y el endpoint batch
-`POST /api/v1/sites/{site_key}/sync/events` sobre Core v5. Mantener receipts por
+HD-012 implementa localmente el contrato Sync v1, el endpoint batch
+`POST /api/v1/sites/{site_key}/sync/events` y el feed
+`GET /api/v1/sites/{site_key}/sync/commands` sobre Core v5. Mantener receipts por
 evento, idempotencia por batch/event, proyección atómica, estados terminales sin
-regresión y separación `sent != ACK`. `nutrient.applied` usa
-`dosing_requests.command_uuid`; nunca fabricar un command central sin parámetros
-físicos. El feed catch-up y el adapter HTTPS Edge continúan pendientes.
+regresión y separación `sent != ACK`. El feed reutiliza envelopes MQTT v1,
+requiere `HYDROBOX_CORE_DEVICE_KEY`, usa cursor firmado/scoped y nunca muta el
+estado al leer. `nutrient.applied` usa `dosing_requests.command_uuid`; nunca
+fabricar un command central sin parámetros físicos. El adapter HTTPS Edge y la
+reconciliación cross-repo continúan pendientes.
 
 ## Flujo autónomo y de recuperación de Codex
 

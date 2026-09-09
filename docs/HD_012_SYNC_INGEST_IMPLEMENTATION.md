@@ -1,4 +1,4 @@
-# HD-012 — Ingestión y proyección Sync v1
+# HD-012 — Ingestión, proyección y catch-up Sync v1
 
 Estado: **IMPLEMENTED LOCALLY / NOT DEPLOYED**
 
@@ -38,10 +38,29 @@ presenta como rechazo permanente.
 Los commands terminales no retroceden. La ventana automática acepta eventos de
 hasta 30 días; evidencia anterior recibe `sync.window_exceeded`.
 
+## Feed catch-up
+
+`GET /api/v1/sites/{site_key}/sync/commands` requiere principal Edge con scope
+`sync:read` y coincidencia con `HYDROBOX_CORE_DEVICE_KEY`. Core v5 aún no incluye
+routing multi-device en sus tablas de dominio, por lo que esta configuración
+liga de forma fail-closed el sitio al único Edge autoritativo actual.
+
+El feed combina commands `pending|sent` y dosing requests `pending` todavía
+vigentes en orden ascendente `requested_at + kind + UUID`. Cada item es el mismo
+envelope inmutable MQTT v1, de modo que MQTT y HTTPS convergen en el mismo inbox
+Edge. El cursor HMAC es opaco y está ligado a versión, endpoint, sitio y
+dispositivo; también se devuelve al alcanzar el final para conservar el punto
+incremental de polling. Una página vacía conserva el cursor recibido.
+
+Leer el feed no cambia `status_key`, `sent_at`, aceptación, ACK ni evidencia
+física. Los terminales y expirados se excluyen; Edge seguirá siendo responsable
+de persistir la página antes de avanzar el cursor y de deduplicar UUIDs antes de
+cualquier ejecución.
+
 ## Verificación
 
-- Sync focalizado: 7 escenarios de endpoint y 3 de contrato.
-- Suite completa Web: 163/163 pruebas, 1682 aserciones.
+- Sync focalizado: 11 escenarios de endpoints y 3 de contrato.
+- Suite completa Web: 167/167 pruebas, 1754 aserciones.
 - Pint: archivos modificados sin diferencias de formato.
 
 Las pruebas usan SQLite en memoria y no migran bases persistentes. Core v5 se
@@ -49,7 +68,6 @@ validó por separado en MariaDB temporal desde el repositorio Desktop.
 
 ## Pendiente
 
-- feed `GET .../sync/commands` con cursor firmado y scoped;
 - adapter HTTPS/retry/receipts/cursor durable en Edge;
 - prueba cross-repo de sync sobre transporte HTTPS real;
 - credenciales, rate limits, observabilidad y deployment institucional.

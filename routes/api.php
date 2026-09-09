@@ -54,6 +54,8 @@ Route::prefix('v1/sites/{site_key}')
 
         Route::post('/sync/events', [SyncController::class, 'store'])
             ->middleware('api.v1.edge:sync:write');
+        Route::get('/sync/commands', [SyncController::class, 'commands'])
+            ->middleware(['api.v1.edge:sync:read', 'api.v1.core-device']);
 
         Route::get('/commands', [ControlController::class, 'commands'])
             ->middleware('api.v1.access:command:read');

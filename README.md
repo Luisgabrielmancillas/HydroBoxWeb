@@ -40,7 +40,11 @@ La API usa dos conexiones separadas:
 Core v5 aún no tiene una dimensión multi-sitio de dominio. Por seguridad,
 `HYDROBOX_CORE_SITE_KEY` es obligatorio y liga esa conexión a un solo sitio;
 una petición para otro sitio se oculta con 404 y una configuración ausente
-falla con 503. Multi-tenancy real requiere diseño/esquema posterior.
+falla con 503. El feed catch-up usa además `HYDROBOX_CORE_DEVICE_KEY` para ligar
+los intents del sitio a su único Edge autorizado actual; puede heredar
+temporalmente `HYDROBOX_MQTT_V1_DEVICE_KEY`, pero se recomienda declararlo de
+forma explícita. Multi-tenancy y routing multi-device reales requieren
+diseño/esquema posterior.
 
 La transición de pantallas Web usa `HYDROBOX_WEB_DOMAIN_SOURCE=core`. El valor
 `legacy` conserva temporalmente el origen anterior como rollback explícito; un

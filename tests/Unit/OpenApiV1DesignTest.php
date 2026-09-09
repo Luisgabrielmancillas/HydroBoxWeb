@@ -174,7 +174,10 @@ test('sync is site scoped versioned bounded and returns per-event receipts', fun
             'accepted',
             'duplicate',
             'rejected',
-        ]);
+        ])
+        ->and($document['paths']['/api/v1/sites/{site_key}/sync/commands']['get']['responses']['200']['content']['application/json']['schema']['$ref'])
+        ->toBe('#/components/schemas/CatchUpIntentListEnvelope')
+        ->and($schemas['CatchUpIntent']['oneOf'])->toHaveCount(2);
 });
 
 test('pagination and confirmed nutrient applications match current Core semantics', function () {

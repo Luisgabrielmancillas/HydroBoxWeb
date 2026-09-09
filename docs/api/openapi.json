@@ -834,11 +834,14 @@
             "description": "Stable command feed; reading it is not command ACK",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/CommandListEnvelope" }
+                "schema": { "$ref": "#/components/schemas/CatchUpIntentListEnvelope" }
               }
             }
           },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
     }
@@ -1384,6 +1387,73 @@
           "updated_at": { "$ref": "#/components/schemas/UtcTimestamp" }
         }
       },
+      "CatchUpCommandPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "target_state", "duration_ms", "requested_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "enum": ["set_state", "run_for"] },
+          "target_state": { "type": ["integer", "null"], "enum": [0, 1, null] },
+          "duration_ms": { "type": ["integer", "null"], "minimum": 1, "maximum": 86400000 },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CatchUpDosingPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_uuid", "nutrient_key", "actuator_key", "amount_ml", "requested_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "string", "pattern": "^(?:0\\.(?!000)\\d{3}|[1-9]\\d{0,6}\\.\\d{3})$" },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CatchUpCommandIntent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema", "message_id", "site_key", "device_key", "source_key", "occurred_at", "correlation_id", "causation_id", "expires_at", "payload"],
+        "properties": {
+          "schema": { "type": "string", "const": "hydrobox.command-request.v1" },
+          "message_id": { "$ref": "#/components/schemas/Uuid" },
+          "site_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_key": { "type": "string", "const": "api" },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "correlation_id": { "$ref": "#/components/schemas/Uuid" },
+          "causation_id": { "type": "null" },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "payload": { "$ref": "#/components/schemas/CatchUpCommandPayload" }
+        }
+      },
+      "CatchUpDosingIntent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema", "message_id", "site_key", "device_key", "source_key", "occurred_at", "correlation_id", "causation_id", "expires_at", "payload"],
+        "properties": {
+          "schema": { "type": "string", "const": "hydrobox.dosing-request.v1" },
+          "message_id": { "$ref": "#/components/schemas/Uuid" },
+          "site_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_key": { "type": "string", "const": "api" },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "correlation_id": { "$ref": "#/components/schemas/Uuid" },
+          "causation_id": { "type": "null" },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "payload": { "$ref": "#/components/schemas/CatchUpDosingPayload" }
+        }
+      },
+      "CatchUpIntent": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/CatchUpCommandIntent" },
+          { "$ref": "#/components/schemas/CatchUpDosingIntent" }
+        ],
+        "discriminator": { "propertyName": "schema" },
+        "description": "Same immutable intent envelope used by MQTT v1; feed delivery is not sent, accepted or physical ACK."
+      },
       "NutrientApplication": {
         "type": "object",
         "additionalProperties": false,
@@ -1906,6 +1976,11 @@
         "type": "object",
         "required": ["data", "meta"],
         "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Command" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "CatchUpIntentListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/CatchUpIntent" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
       },
       "DosingRequestEnvelope": {
         "type": "object",
