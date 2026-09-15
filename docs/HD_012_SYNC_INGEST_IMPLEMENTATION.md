@@ -61,6 +61,8 @@ cualquier ejecución.
 
 - Sync focalizado: 11 escenarios de endpoints y 3 de contrato.
 - Suite completa Web: 167/167 pruebas, 1754 aserciones.
+- Harness Edge↔Laravel: 1/1 con catch-up, pérdida de response, retry/restart,
+  duplicate, conflicto, receipts mixtos y cursor durable.
 - Pint: archivos modificados sin diferencias de formato.
 
 Las pruebas usan SQLite en memoria y no migran bases persistentes. Core v5 se
@@ -68,6 +70,10 @@ validó por separado en MariaDB temporal desde el repositorio Desktop.
 
 ## Pendiente
 
-- adapter HTTPS/retry/receipts/cursor durable en Edge;
-- prueba cross-repo de sync sobre transporte HTTPS real;
-- credenciales, rate limits, observabilidad y deployment institucional.
+- credenciales/bootstrap/rotación del principal Edge y rate limits operativos;
+- read models, métricas y alertas integrales de las fases de observabilidad;
+- endpoint, TLS/PKI e infraestructura institucional desplegados.
+
+El adapter HTTPS, retry/receipts/cursor durable Edge y la matriz cross-repo
+están implementados localmente. El bridge es exclusivo de tests y no abre un
+servicio productivo.

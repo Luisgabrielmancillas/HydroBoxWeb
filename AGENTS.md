@@ -92,7 +92,9 @@ regresión y separación `sent != ACK`. El feed reutiliza envelopes MQTT v1,
 requiere `HYDROBOX_CORE_DEVICE_KEY`, usa cursor firmado/scoped y nunca muta el
 estado al leer. `nutrient.applied` usa `dosing_requests.command_uuid`; nunca
 fabricar un command central sin parámetros físicos. El adapter HTTPS Edge y la
-reconciliación cross-repo continúan pendientes.
+reconciliación cross-repo están implementados y validados localmente mediante
+Laravel real + SQLite temporal; credenciales, rate limiting e infraestructura
+desplegada continúan pendientes/gated.
 
 ## Flujo autónomo y de recuperación de Codex
 

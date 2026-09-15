@@ -200,3 +200,10 @@ valores; cero se conserva y missing/error se omiten. `nutrient.applied` enlaza
 la intención con el `command_uuid` calibrado por Edge y no fabrica una fila
 `actuator_commands`. Ver
 [implementación HD-012](docs/HD_012_SYNC_INGEST_IMPLEMENTATION.md).
+
+El feed `GET /api/v1/sites/{site_key}/sync/commands` entrega commands y dosing
+vigentes al Edge configurado sin mutar su lifecycle. El harness coordinado por
+`../Desktop/scripts/verify-sync-v1-cross-repo.ps1` ejecuta Laravel real con
+SQLite temporal y el adapter HTTPS Edge por un bridge local sin listener. Cubre
+response perdida, retry/restart, duplicate, conflicto, receipts mixtos y cursor
+durable; no usa red externa ni representa un deployment institucional.
