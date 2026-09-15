@@ -1,9 +1,11 @@
 # HydroBox API v1 — modelo de seguridad
 
-Actualizado: **2026-09-06**
+Actualizado: **2026-09-15**
 
-Estado: **ACCEPTED / WB-002 COMPLETADO / DESIGN ONLY**. Aprobado el
-**2026-09-06**; no implica credenciales ni deployment creados.
+Estado: **ACCEPTED / IMPLEMENTADO PARCIALMENTE**. El diseño WB-002 fue aprobado
+el **2026-09-06**. La autenticación humana se implementó y validó localmente el
+**2026-09-15**; identidad Edge productiva, credenciales e infraestructura real
+continúan pendientes y no se realizó deployment.
 
 ## Principios
 
@@ -32,6 +34,14 @@ Parámetros iniciales aceptados:
 - logout revoca la familia actual;
 - cambio de password, suspensión o baja revoca todas las familias;
 - tokens guardados hasheados en servidor y comparados en tiempo constante.
+
+Implementación actual: `POST /api/v1/auth/token`, `POST
+/api/v1/auth/refresh`, `POST /api/v1/auth/logout` y `GET /api/v1/me` usan
+Sanctum y una tabla separada de familias refresh. El servidor entrega cada
+secreto solo al emitir/rotar; persiste hashes, UUID público del principal y
+fechas de expiración. Reuse, expiración, revocación, scopes, rate limit y
+respuesta uniforme se cubren con SQLite aislado. Aplicar la migration a un
+entorno real y desplegar siguen siendo acciones separadas.
 
 La sesión Blade Web puede continuar con cookie `Secure`, `HttpOnly`,
 `SameSite=Lax/Strict` y CSRF. No se entrega refresh token al JavaScript del

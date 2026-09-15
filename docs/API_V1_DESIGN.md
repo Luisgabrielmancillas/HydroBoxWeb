@@ -237,5 +237,8 @@ La base v1 quedó aprobada el 2026-09-06:
    referencian desde OpenAPI.
 
 WB-003 y WB-004 implementan el subconjunto descrito en sus documentos de
-cierre. No se creó credencial, MQTT productivo ni deployment; auth completa,
-sync, alertas y retirada legacy siguen siendo unidades posteriores y separadas.
+cierre. La autenticación humana del contrato (`token`, refresh rotatorio,
+logout y `me`) quedó implementada localmente el 2026-09-15, con revocación de
+familias y rate limit. No se creó una credencial real ni se hizo deployment;
+bootstrap Edge, alertas y retirada legacy siguen siendo unidades posteriores y
+separadas.

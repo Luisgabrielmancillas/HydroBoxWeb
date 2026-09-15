@@ -2,9 +2,9 @@
 
 Aplicación Laravel de HydroBox para operación web, visualización y gestión. El
 repositorio conserva todavía el esquema y los contratos Web/Mobile legacy. La
-API central `/api/v1` ya expone catálogos, ciclos, telemetría, commands,
-intenciones de dosis y Automation; la migración completa de Web y Mobile
-continúa pendiente.
+API central `/api/v1` ya expone autenticación humana, perfil, catálogos, ciclos,
+telemetría, commands, intenciones de dosis y Automation; la migración completa
+de Web y Mobile continúa pendiente.
 
 ## Stack verificado
 
@@ -96,6 +96,19 @@ El diseño WB-002 fue **ACCEPTED** el 2026-09-06. `WB-003` implementa once rutas
 - cinco catálogos canónicos por keys lógicas;
 - listado, creación idempotente, detalle y actualización de ciclos;
 - listado paginado e ingesta idempotente de telemetría.
+
+La frontera humana v1 implementa además:
+
+- `POST /api/v1/auth/token`: access opaco de 15 minutos y refresh de 30 días;
+- `POST /api/v1/auth/refresh`: rotación de ambos tokens y detección de reuse;
+- `POST /api/v1/auth/logout`: revocación de la familia actual;
+- `GET /api/v1/me`: principal, rol, sitios y scopes canónicos.
+
+Los tokens se persisten únicamente como hashes. Cambiar password o rol,
+suspender o eliminar la cuenta revoca todas sus familias. La migration añade el
+UUID API de usuarios y el store de refresh; debe ejecutarse por el proceso de
+despliegue del entorno, nunca contra una base desconocida. Esta implementación
+no crea credenciales reales ni autoriza deployment.
 
 Las rutas v1 usan Sanctum, scopes, membresía por sitio, roles humanos y un
 principal Edge separado ligado a sitio/dispositivo. HD-012 ya implementa el

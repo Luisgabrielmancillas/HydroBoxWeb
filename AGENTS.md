@@ -26,7 +26,8 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 
 - Mobile depende hoy de estas rutas: no cambiar contratos silenciosamente. Diseñar/versionar la transición junto con Mobile.
 - La arquitectura objetivo es API central autenticada/autorizada; clientes no acceden directamente a MariaDB.
-- No asumir que las rutas API actuales están protegidas: `routes/api.php` no muestra middleware auth en la auditoría actual.
+- Las rutas `/api/*` legacy siguen sin bearer v1; no confundirlas con `/api/v1`,
+  que exige Sanctum, scopes, rol y sitio salvo health, emisión y refresh.
 - No ejecutar migraciones contra una DB compartida/desconocida. No adaptar aún el esquema legacy a DB v2 sin diseño y tarea explícita.
 - MQTT directo desde Web es transicional; comandos futuros requieren IDs, expiration, deduplicación y ACK real.
 - No crear un cuarto repo API por defecto; la API central v1 aceptada pertenece
@@ -41,11 +42,13 @@ AUDIT → DESIGN → IMPLEMENT → TEST → VERIFY → COMMIT → PUSH only with
 
 Después de disponer de dependencias y cuando el alcance lo permita, ejecutar tests Laravel y build frontend relevantes. Revisar `git diff --check`, diff completo y staging explícito. No hacer commit/push sin autorización.
 
-WB-002 dispone de un diseño **ACCEPTED / DESIGN ONLY** en
+WB-002 dispone de un diseño **ACCEPTED** en
 `docs/API_V1_DESIGN.md`, `docs/API_SECURITY.md` y `docs/api/openapi.json`, con
-ejemplos contractuales. Implementar endpoints solo dentro de las unidades
-WB-003/WB-004 y no retirar rutas legacy sin evidencia de cero consumidores y
-aprobación del cambio incompatible.
+ejemplos contractuales. La autenticación humana ya implementa token, refresh
+rotatorio, logout y `me`; access dura 15 minutos y refresh 30 días. Reuse revoca
+la familia, y cambios de password/rol, suspensión o baja revocan todas las
+familias. Los secretos solo se almacenan hasheados en servidor. No retirar rutas
+legacy sin evidencia de cero consumidores y aprobación del cambio incompatible.
 
 WB-004 está implementado en `b0b2b4a`: commands permanecen `pending` sin fake
 ACK, dosing persiste una intención durable en ml para calibración posterior en
