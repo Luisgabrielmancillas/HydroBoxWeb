@@ -9,6 +9,8 @@ use App\Contracts\HistoryDataSource;
 use App\Contracts\MqttV1Publisher;
 use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
+use App\Models\User;
+use App\Observers\UserSecurityObserver;
 use App\Services\Crops\CoreCropManagementDataSource;
 use App\Services\Crops\LegacyCropManagementDataSource;
 use App\Services\CropStatus\CoreCropStatusDataSource;
@@ -22,8 +24,11 @@ use App\Services\Scada\CoreScadaControlGateway;
 use App\Services\Scada\CoreScadaDataSource;
 use App\Services\Scada\LegacyScadaControlGateway;
 use App\Services\Scada\LegacyScadaDataSource;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\ServiceProvider;
 
@@ -102,6 +107,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        User::observe(UserSecurityObserver::class);
+
+        RateLimiter::for('api-auth', function (Request $request): Limit {
+            $identity = (string) ($request->input('email') ?? $request->input('refresh_token', ''));
+            $identityKey = hash('sha256', mb_strtolower(trim($identity)));
+
+            return Limit::perMinute(5)->by($request->ip().'|'.$identityKey);
+        });
+
         if (app()->environment(['local', 'testing', 'staging'])) {
             $to = config('mail.capture_to', env('MAIL_CAPTURE_TO'));
             if (! empty($to)) {

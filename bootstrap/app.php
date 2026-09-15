@@ -61,4 +61,21 @@ return Application::configure(basePath: dirname(__DIR__))
                 'A valid bearer token is required.',
             );
         });
+
+        $exceptions->render(function (
+            \Illuminate\Http\Exceptions\ThrottleRequestsException $exception,
+            \Illuminate\Http\Request $request,
+        ) {
+            if (! $request->is('api/v1/*')) {
+                return null;
+            }
+
+            return \App\Http\Responses\ApiV1Response::problem(
+                $request,
+                429,
+                'request.rate_limited',
+                'Too many requests',
+                'Too many requests were received. Retry later.',
+            )->withHeaders($exception->getHeaders());
+        });
     })->create();

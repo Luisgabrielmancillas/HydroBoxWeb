@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\DataApiController;
 use App\Http\Controllers\Api\RegistroActuadorApiController;
 use App\Http\Controllers\Api\SeleccionHortalizaApiController;
 use App\Http\Controllers\Api\UserApiController;
+use App\Http\Controllers\Api\V1\AuthTokenController;
 use App\Http\Controllers\Api\V1\AutomationController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ControlController;
@@ -24,6 +25,17 @@ Route::post('/hortaliza/cambiar', [SeleccionHortalizaApiController::class, 'set'
 
 Route::post('/actuador/estado', [RegistroActuadorApiController::class, 'estado']);
 Route::post('/actuador/cambiar-estado', [RegistroActuadorApiController::class, 'cambiarEstado']);
+
+Route::prefix('v1/auth')
+    ->middleware('api.v1.request-id')
+    ->group(function (): void {
+        Route::post('/token', [AuthTokenController::class, 'issue'])->middleware('throttle:api-auth');
+        Route::post('/refresh', [AuthTokenController::class, 'refresh'])->middleware('throttle:api-auth');
+        Route::post('/logout', [AuthTokenController::class, 'logout'])->middleware('auth:sanctum');
+    });
+
+Route::get('/v1/me', [AuthTokenController::class, 'me'])
+    ->middleware(['api.v1.request-id', 'auth:sanctum']);
 
 Route::prefix('v1/sites/{site_key}')
     ->middleware(['api.v1.request-id', 'auth:sanctum', 'api.v1.core-site'])
