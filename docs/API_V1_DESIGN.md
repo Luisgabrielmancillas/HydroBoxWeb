@@ -238,7 +238,8 @@ La base v1 quedó aprobada el 2026-09-06:
 
 WB-003 y WB-004 implementan el subconjunto descrito en sus documentos de
 cierre. La autenticación humana del contrato (`token`, refresh rotatorio,
-logout y `me`) quedó implementada localmente el 2026-09-15, con revocación de
-familias y rate limit. No se creó una credencial real ni se hizo deployment;
-bootstrap Edge, alertas y retirada legacy siguen siendo unidades posteriores y
-separadas.
+logout y `me`) quedó implementada y publicada en `9ab7ee3`–`3f5e712` el
+2026-09-15, con revocación de familias y rate limit. Mobile MB-002 consume y
+verifica esa frontera desde `54f28c3`; las demás rutas Mobile continúan legacy
+hasta MB-003. No se creó una credencial real ni se hizo deployment; bootstrap
+Edge, alertas y retirada legacy siguen siendo unidades posteriores y separadas.
