@@ -99,6 +99,14 @@ reconciliación cross-repo están implementados y validados localmente mediante
 Laravel real + SQLite temporal; credenciales, rate limiting e infraestructura
 desplegada continúan pendientes/gated.
 
+Fase 23 congela la superficie Mobile implementada mediante
+`docs/api/mobile_v1_operations.json`: 24 operaciones `/api/v1` validadas contra
+OpenAPI, scopes, status y rutas Laravel. El espejo Mobile debe permanecer
+byte-idéntico. Los fixtures Sync/MQTT copiados entre Web y Desktop también son
+canónicos byte a byte; no reformatearlos aisladamente. La CI unificada vive en
+Desktop y requiere acceso read-only a este repo privado, nunca un credential
+versionado.
+
 ## Flujo autónomo y de recuperación de Codex
 
 HydroBox utiliza dos archivos de instrucciones operativas a nivel del
