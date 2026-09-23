@@ -1,6 +1,6 @@
 # WB-006 — Manifiesto de retiro legacy
 
-Actualizado: 2026-09-07
+Actualizado: 2026-09-23
 
 Estado: **AUDITED — REMOVAL PARTIALLY GATED**
 
@@ -33,22 +33,22 @@ todavía requiere modelos/tablas legacy y, para SCADA, `MqttActuatorsClient`.
 No se retirará este rollback hasta definir ventana de reversión, comprobar que
 Core opera en el entorno objetivo y retirar también el consumidor Mobile.
 
-## Contratos Mobile confirmados por código
+## Migración Mobile confirmada por código
 
-`../Mobile/app/src/main/.../HydroApi.kt` consume hoy:
+Mobile está **MIGRADO / VERIFICADO / PUBLICADO** sobre `/api/v1`:
 
-| Ruta Web legacy | Consumidor Mobile actual | Estado |
-|---|---|---|
-| `POST /api/login` | login de `AuthRepository` | **KEEP / MIGRATION REQUIRED** |
-| `GET /api/hortaliza/actual` | Gestión de cultivo | **KEEP / MIGRATION REQUIRED** |
-| `POST /api/hortaliza/cambiar` | Gestión de cultivo | **KEEP / MIGRATION REQUIRED** |
-| `GET /api/registro-mediciones` | Resumen/Historial | **KEEP / MIGRATION REQUIRED** |
-| `GET /api/sensores` | Sensores | **KEEP / MIGRATION REQUIRED** |
+- auth usa token/refresh/logout/me y no persiste password;
+- catálogos, ciclos y telemetría usan keys/UUID/UTC y scoping por sitio;
+- commands/dosing usan intents API y conservan lifecycle/ACK separados;
+- Automation usa ETag/`If-Match` e idempotencia;
+- no existe cliente, dependencia, configuración ni publicación MQTT directa;
+- el escaneo de sources activos no encuentra `/api/login`, `/api/hortaliza/*`,
+  `/api/registro-mediciones`, `/api/sensores`, `HydroMqtt` ni aliases físicos.
 
-`Mobile/.../HydroMqtt.kt` y `ActuatorsScreen.kt` además publican directamente en
-`hydrobox/actuators/{alias}/set` con aliases `pump`, `fan`, `light` y
-`doser_a|b|c`. Ese flujo no usa commands v1 ni evidencia ACK y debe migrarse
-antes de retirar MQTT legacy.
+Esta evidencia satisface la migración del cliente versionado en el workspace,
+pero **no demuestra cero consumidores externos o versiones Mobile antiguas en
+operación**. Las rutas legacy y el rollback Web continúan disponibles hasta
+cumplir la evidencia operacional y ventana de reversión restantes.
 
 ## Rutas sin consumidor Mobile encontrado en el workspace
 
@@ -92,8 +92,8 @@ ya era deuda del baseline y no se resuelve inventando SQL.
 
 ## Condiciones para retirar
 
-1. Mobile migra a API v1 autenticada y deja de publicar MQTT directamente.
-2. Tests Mobile y contract tests Web confirman los nuevos contratos.
+1. **CUMPLIDA EN CÓDIGO/CI:** Mobile usa API v1 autenticada y no publica MQTT.
+2. **CUMPLIDA EN CÓDIGO/CI:** tests Mobile y Web confirman los contratos v1.
 3. Se obtiene evidencia operacional de cero uso para cada ruta legacy y se
    descartan consumidores externos.
 4. Se acuerda y cumple la ventana de rollback.
@@ -103,6 +103,7 @@ ya era deuda del baseline y no se resuelve inventando SQL.
 
 ## Siguiente acción segura
 
-Mantener las rutas y el rollback. Continuar con el diseño/implementación de los
-contratos que desbloquean la migración Mobile y el transporte seguro
-(`HD-012`/`WB-007`), sin deployment ni credenciales reales.
+Mantener las rutas y el rollback durante HD-027. Añadir evidencia operacional de
+uso/cero uso e inventario de clientes cuando exista un entorno autorizado; solo
+entonces acordar ventana y retiro por capas. La integración del spine v1 no
+autoriza deployment ni eliminación incompatible.
