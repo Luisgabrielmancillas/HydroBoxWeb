@@ -8,6 +8,7 @@ use App\Support\MqttV1\MqttPublishException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 final class RecordingMqttV1Publisher implements MqttV1Publisher
@@ -131,6 +132,32 @@ it('publishes exact outbox bytes once and maps transport acceptance only to sent
         ->and(DB::table('sync_outbox')->value('status_key'))->toBe('synced')
         ->and(DB::table('actuator_commands')->value('status_key'))->toBe('sent')
         ->and(DB::table('actuator_commands')->value('sent_at'))->not->toBeNull();
+});
+
+it('logs MQTT lifecycle metadata without the immutable payload', function () {
+    Log::spy();
+    $case = mqttWorkerCommandFixture();
+    insertMqttWorkerCommand($case);
+    $uuid = $case['payload']['message_id'];
+    $publisher = new RecordingMqttV1Publisher;
+
+    (new MqttOutboxWorker(new MqttOutboxRepository, $publisher, fn (): int => 0))
+        ->run(CarbonImmutable::parse('2026-09-08T12:03:00Z'));
+
+    Log::shouldHaveReceived('info')->with(
+        'mqtt.v1.publish.accepted',
+        [
+            'component' => 'mqtt_v1_outbox',
+            'event_uuid' => $uuid,
+            'message_id' => $uuid,
+            'correlation_id' => $uuid,
+            'operation' => 'mqtt.command.requested',
+            'outcome' => 'accepted',
+            'attempts' => 1,
+            'site_key' => $case['payload']['site_key'],
+            'device_key' => $case['payload']['device_key'],
+        ],
+    )->once();
 });
 
 it('retries broker failure with the same bytes uuid and bounded delay', function () {

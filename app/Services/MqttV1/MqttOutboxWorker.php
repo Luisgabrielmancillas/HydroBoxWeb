@@ -10,6 +10,7 @@ use App\Support\MqttV1\MqttPublication;
 use App\Support\MqttV1\MqttPublishException;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Support\Facades\Log;
 use JsonException;
 
 final class MqttOutboxWorker
@@ -52,20 +53,92 @@ final class MqttOutboxWorker
                 ));
                 if ($this->outbox->markTransportAccepted($event['event_uuid'], $clock)) {
                     $summary['accepted']++;
+                    $this->logTransition(
+                        'mqtt.v1.publish.accepted',
+                        'info',
+                        $event,
+                        'accepted',
+                        $envelope,
+                    );
                 }
             } catch (JsonException) {
                 $this->outbox->markTerminal($event['event_uuid'], 'mqtt.payload_invalid', $clock);
                 $summary['rejected']++;
+                $this->logTransition(
+                    'mqtt.v1.publish.rejected',
+                    'warning',
+                    $event,
+                    'rejected',
+                    errorCode: 'mqtt.payload_invalid',
+                );
             } catch (MqttContractException $exception) {
                 $this->outbox->markTerminal($event['event_uuid'], $exception->errorCode, $clock);
                 $summary[$exception->errorCode === 'mqtt.message_expired' ? 'expired' : 'rejected']++;
+                $this->logTransition(
+                    $exception->errorCode === 'mqtt.message_expired'
+                        ? 'mqtt.v1.publish.expired'
+                        : 'mqtt.v1.publish.rejected',
+                    'warning',
+                    $event,
+                    $exception->errorCode === 'mqtt.message_expired' ? 'expired' : 'rejected',
+                    errorCode: $exception->errorCode,
+                );
             } catch (MqttPublishException $exception) {
                 $this->retry($event, $exception->errorCode, $clock);
                 $summary['retried']++;
+                $this->logTransition(
+                    'mqtt.v1.publish.retry_scheduled',
+                    'warning',
+                    $event,
+                    'retry',
+                    errorCode: $exception->errorCode,
+                );
             }
         }
 
+        if ($summary['claimed'] > 0) {
+            Log::info('mqtt.v1.worker.completed', [
+                'component' => 'mqtt_v1_outbox',
+                'outcome' => 'completed',
+                ...$summary,
+            ]);
+        }
+
         return [...$summary, 'disabled' => false];
+    }
+
+    private function logTransition(
+        string $eventName,
+        string $level,
+        array $event,
+        string $outcome,
+        ?array $envelope = null,
+        ?string $errorCode = null,
+    ): void {
+        $context = [
+            'component' => 'mqtt_v1_outbox',
+            'event_uuid' => $event['event_uuid'],
+            'message_id' => $envelope['message_id'] ?? $event['event_uuid'],
+            'correlation_id' => $envelope['correlation_id'] ?? $event['aggregate_key'],
+            'operation' => $event['event_type'],
+            'outcome' => $outcome,
+            'attempts' => $event['attempt'],
+        ];
+        foreach (['site_key', 'device_key'] as $key) {
+            if (isset($envelope[$key]) && is_string($envelope[$key])) {
+                $context[$key] = $envelope[$key];
+            }
+        }
+        if ($errorCode !== null) {
+            $context['error_code'] = $errorCode;
+        }
+
+        if ($level === 'warning') {
+            Log::warning($eventName, $context);
+
+            return;
+        }
+        Log::info($eventName, $context);
     }
 
     private function topic(string $eventType, array $envelope): string
