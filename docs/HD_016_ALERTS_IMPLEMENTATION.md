@@ -2,7 +2,7 @@
 
 Actualizado: **2026-09-25**.
 
-Estado: **IMPLEMENTADO LOCALMENTE / PENDIENTE DE PUBLICACIÓN Y CI**.
+Estado: **IMPLEMENTADO / VERIFICADO / PUBLICADO**.
 
 ## Superficie implementada
 
@@ -46,8 +46,9 @@ cache únicamente para GET y ejecuta ACK solo online.
 - No se ejecutaron migraciones sobre bases persistentes ni Vite; los tres
   artefactos locales `public/build` preexistentes permanecen fuera de commits.
 
-## Pendiente antes de cerrar HD-016
+## Cierre y límite posterior
 
-Publicar los commits autorizados, ejecutar CI cross-repo y cerrar Mobile #8 solo
-si test/lint/assemble confirman el consumidor Android. La sustitución visual de
-las notificaciones Web legacy pertenece a WB-008.
+Web `ac90b2b`–`25f7e41`, Desktop `0adcd2b`–`1efe73f` y Mobile
+`378818d`–`0c8f450` están publicados. CI Desktop `36112737787` y Mobile
+`36112739068` están verdes; Desktop #21 y Mobile #8 están cerradas. La
+sustitución visual de las notificaciones Web legacy pertenece a WB-008.
