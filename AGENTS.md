@@ -16,7 +16,7 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - Pest/PHPUnit en `tests/`; scripts Composer `dev` y `test`; scripts npm `dev` y `build`.
 - Modelos y 23 migraciones actuales usan esquema legacy (`actuadores`, `sensores`, `config_sensores`, `registro_mediciones`, `seleccion_hortalizas`, etc.).
 - Hay rutas API/MQTT legacy **TRANSITIONAL** y una API central `/api/v1`
-  implementada incrementalmente sobre Core v5; no confundir ambas superficies.
+  implementada incrementalmente sobre Core v6; no confundir ambas superficies.
 - WB-001 está implementado: `.env.example` y el entorno de tests
   son sanitizados; `vendor/` y `node_modules/` permanecen locales/ignorados.
 - La verificación canónica es `scripts/verify-web.ps1`; usa SQLite en memoria,
@@ -99,8 +99,13 @@ reconciliación cross-repo están implementados y validados localmente mediante
 Laravel real + SQLite temporal; credenciales, rate limiting e infraestructura
 desplegada continúan pendientes/gated.
 
+HD-016 expone alertas Core v6 mediante listado paginado y ACK humano
+idempotente. El actor Web usa su `api_uuid` portable (`api_user`), nunca un ID
+numérico fingido de Core. ACK humano no resuelve el incidente ni equivale a
+ACK físico; consultar `docs/HD_016_ALERTS_IMPLEMENTATION.md`.
+
 Fase 23 congela la superficie Mobile implementada mediante
-`docs/api/mobile_v1_operations.json`: 24 operaciones `/api/v1` validadas contra
+`docs/api/mobile_v1_operations.json`: 26 operaciones `/api/v1` validadas contra
 OpenAPI, scopes, status y rutas Laravel. El espejo Mobile debe permanecer
 byte-idéntico. Los fixtures Sync/MQTT copiados entre Web y Desktop también son
 canónicos byte a byte; no reformatearlos aisladamente. La CI unificada vive en
