@@ -34,13 +34,12 @@ test('Mobile API v1 consumer manifest is unique bounded and excludes planned dom
     expect($manifest['schema'])->toBe('hydrobox.mobile-api-consumer.v1')
         ->and($manifest['api_version'])->toBe('1')
         ->and($manifest['base_path'])->toBe('/api/v1')
-        ->and($operations)->toHaveCount(24)
+        ->and($operations)->toHaveCount(26)
         ->and(array_unique($ids))->toHaveCount(count($ids))
         ->and(array_unique($methodPaths))->toHaveCount(count($methodPaths));
 
     foreach ($operations as $operation) {
         expect($operation['path'])->toStartWith('/api/v1/')
-            ->and($operation['id'])->not->toContain('alert')
             ->and($operation['id'])->not->toContain('health')
             ->and($operation['id'])->not->toContain('camera');
     }
