@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\DataApiController;
 use App\Http\Controllers\Api\RegistroActuadorApiController;
 use App\Http\Controllers\Api\SeleccionHortalizaApiController;
 use App\Http\Controllers\Api\UserApiController;
+use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AuthTokenController;
 use App\Http\Controllers\Api\V1\AutomationController;
 use App\Http\Controllers\Api\V1\CatalogController;
@@ -95,4 +96,9 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware('api.v1.access:automation:write');
         Route::get('/automation-executions', [AutomationController::class, 'executions'])
             ->middleware('api.v1.access:automation:read');
+
+        Route::get('/alerts', [AlertController::class, 'index'])
+            ->middleware('api.v1.access:alert:read');
+        Route::post('/alerts/{alert_uuid}/acknowledgements', [AlertController::class, 'acknowledge'])
+            ->middleware('api.v1.access:alert:acknowledge');
     });

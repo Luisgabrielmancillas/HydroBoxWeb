@@ -437,7 +437,9 @@
         "parameters": [
           { "$ref": "#/components/parameters/SiteKey" },
           { "$ref": "#/components/parameters/Cursor" },
-          { "$ref": "#/components/parameters/Limit" }
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "status_key", "in": "query", "schema": { "type": "string", "enum": ["open", "acknowledged", "resolved"] } },
+          { "name": "severity", "in": "query", "schema": { "type": "string", "enum": ["info", "warning", "critical"] } }
         ],
         "responses": {
           "200": {
@@ -1606,14 +1608,23 @@
       "Alert": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["alert_uuid", "alert_key", "severity", "status_key", "occurred_at", "acknowledged_at"],
+        "required": ["alert_uuid", "alert_key", "severity", "subject_type", "subject_key", "status_key", "summary", "detail", "occurrence_count", "occurred_at", "first_occurred_at", "last_occurred_at", "acknowledged_at", "resolved_at", "correlation_uuid"],
         "properties": {
           "alert_uuid": { "$ref": "#/components/schemas/Uuid" },
           "alert_key": { "$ref": "#/components/schemas/LogicalKey" },
           "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+          "subject_type": { "type": "string", "enum": ["sensor", "device", "actuator", "command", "dosing", "automation"] },
+          "subject_key": { "type": "string", "minLength": 1, "maxLength": 100 },
           "status_key": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "detail": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "occurrence_count": { "type": "integer", "minimum": 1 },
           "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
-          "acknowledged_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+          "first_occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "last_occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "acknowledged_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "resolved_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "correlation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
         }
       },
       "SyncEventBatch": {
