@@ -78,6 +78,24 @@ final class ProductionSecurityBaseline
             }
         }
 
+        if ((bool) $this->config->get('hydrobox.camera.enabled', false)) {
+            $relayUrl = trim((string) $this->config->get('hydrobox.camera.relay_base_url'));
+            if (! str_starts_with(mb_strtolower($relayUrl), 'https://')) {
+                $violations[] = 'Camera relay URL must use HTTPS';
+            }
+            if (mb_strlen((string) $this->config->get('hydrobox.camera.signing_key')) < 32) {
+                $violations[] = 'Camera signing key must contain at least 32 characters';
+            }
+            if ((int) $this->config->get('hydrobox.camera.session_ttl_seconds') < 30
+                || (int) $this->config->get('hydrobox.camera.session_ttl_seconds') > 900) {
+                $violations[] = 'Camera session TTL must be between 30 and 900 seconds';
+            }
+            if ((int) $this->config->get('hydrobox.camera.max_sessions_per_user') < 1
+                || (int) $this->config->get('hydrobox.camera.max_sessions_per_user') > 10) {
+                $violations[] = 'Camera per-user session limit must be between 1 and 10';
+            }
+        }
+
         return $violations;
     }
 

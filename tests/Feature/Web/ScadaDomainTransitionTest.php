@@ -208,7 +208,10 @@ test('SCADA page polling and sensor block consume the injected canonical snapsho
         ->assertSee('Disponibilidad')
         ->assertSee('Control mediante intents Core')
         ->assertSee('data-nutrient-key="flora_micro"', false)
-        ->assertSee('pH: 0.00');
+        ->assertSee('pH: 0.00')
+        ->assertSee('Cámara no disponible')
+        ->assertDontSee('stream.mjpg', false)
+        ->assertDontSee('10.42.62.18', false);
 
     $this->actingAs($user)
         ->getJson('/scada/actuators/states')

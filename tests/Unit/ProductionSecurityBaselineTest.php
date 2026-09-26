@@ -20,6 +20,13 @@ function secureProductionConfiguration(array $overrides = []): Repository
         'hydrobox' => [
             'web_domain_source' => 'core',
             'core_connection' => 'hydrobox_core',
+            'camera' => [
+                'enabled' => true,
+                'relay_base_url' => 'https://media.internal.example.test',
+                'signing_key' => 'synthetic-camera-signing-key-32-chars',
+                'session_ttl_seconds' => 300,
+                'max_sessions_per_user' => 2,
+            ],
         ],
         'database' => [
             'default' => 'mysql',
@@ -94,4 +101,25 @@ test('unsafe production configuration fails closed without exposing values', fun
     expect(fn () => $baseline->assertSatisfied())
         ->toThrow(LogicException::class)
         ->and(implode('; ', $violations))->not->toContain('must-not-appear');
+});
+
+test('enabled camera fails closed for insecure relay credentials and limits', function () {
+    $baseline = new ProductionSecurityBaseline(secureProductionConfiguration([
+        'hydrobox' => [
+            'camera' => [
+                'enabled' => true,
+                'relay_base_url' => 'http://media.example.test',
+                'signing_key' => 'short',
+                'session_ttl_seconds' => 3600,
+                'max_sessions_per_user' => 0,
+            ],
+        ],
+    ]));
+
+    expect($baseline->violations())->toContain(
+        'Camera relay URL must use HTTPS',
+        'Camera signing key must contain at least 32 characters',
+        'Camera session TTL must be between 30 and 900 seconds',
+        'Camera per-user session limit must be between 1 and 10',
+    );
 });

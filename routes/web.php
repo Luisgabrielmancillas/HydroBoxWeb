@@ -66,6 +66,12 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
         Route::get('/', [ScadaController::class, 'index'])->name('scada.index');
         Route::get('/block', [ScadaController::class, 'block'])->name('scada.block');
         Route::get('/actuators/states', [ScadaController::class, 'actuatorStates'])->name('scada.states');
+        Route::post('/camera-sessions', [ScadaController::class, 'createCameraSession'])
+            ->middleware('throttle:api-physical')
+            ->name('scada.camera.store');
+        Route::delete('/camera-sessions/{session_uuid}', [ScadaController::class, 'closeCameraSession'])
+            ->middleware('throttle:api-physical')
+            ->name('scada.camera.destroy');
     });
 
     Route::prefix('scada')->middleware(['admin'])->group(function () {

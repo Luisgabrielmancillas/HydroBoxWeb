@@ -206,15 +206,24 @@
                     <div class="scada-camera-shell">
                         <div class="scada-camera-header">
                             <span>Cámara del cultivo</span>
-                            <span class="scada-camera-live">LIVE</span>
+                            <span id="cameraLiveBadge" class="scada-camera-live hidden">LIVE</span>
                         </div>
 
                         <div id="cameraFrame" class="camera-frame">
-                            <img
+                            <video
                                 id="cameraStream"
-                                src="http://10.42.62.18:8000/stream.mjpg"
-                                alt="Cámara HydroBox"
-                            >
+                                aria-label="Cámara HydroBox"
+                                autoplay
+                                muted
+                                playsinline
+                                hidden
+                            ></video>
+                            <div id="cameraEmptyState" class="camera-empty-state">
+                                <span id="cameraEmptyText">{{ $canViewCamera ? 'Cámara lista para conectar' : 'Cámara no disponible' }}</span>
+                                @if ($canViewCamera)
+                                    <button id="cameraConnect" type="button" class="camera-connect-button">Conectar</button>
+                                @endif
+                            </div>
                         </div>
                     </div>
 
@@ -479,7 +488,15 @@
             const cameraStatus = document.getElementById('cameraStatus');
             const cameraDot    = document.getElementById('cameraDot');
             const cameraText   = document.getElementById('cameraText');
+            const cameraLiveBadge = document.getElementById('cameraLiveBadge');
+            const cameraEmptyState = document.getElementById('cameraEmptyState');
+            const cameraEmptyText = document.getElementById('cameraEmptyText');
+            const cameraConnect = document.getElementById('cameraConnect');
             let   cameraIsOn   = false;
+            let   cameraPeer   = null;
+            let   cameraSessionUuid = null;
+            let   cameraWhepResourceUrl = null;
+            let   cameraPlaybackToken = null;
 
             function setCameraState(isOn) {
                 cameraIsOn = isOn;
@@ -496,6 +513,7 @@
                     if (cameraFrame) {
                         cameraFrame.classList.add('camera-online', 'cursor-pointer');
                     }
+                    cameraLiveBadge?.classList.remove('hidden');
                 } else {
                     cameraText.textContent = 'Cámara: Off';
                     cameraStatus.classList.remove(...statusClassesOn);
@@ -506,25 +524,117 @@
                     if (cameraFrame) {
                         cameraFrame.classList.remove('camera-online', 'cursor-pointer');
                     }
+                    cameraLiveBadge?.classList.add('hidden');
                 }
             }
 
             setCameraState(false);
 
-            if (cameraStream) {
-                cameraStream.addEventListener('load', () => setCameraState(true));
-                cameraStream.addEventListener('error', () => setCameraState(false));
-            }
-
-            if (cameraFrame && cameraStream) {
-                cameraFrame.addEventListener('click', () => {
-                    if (!cameraIsOn) return;
-                    const url = cameraStream.getAttribute('src');
-                    if (url) {
-                        window.open(url, '_blank');
-                    }
+            async function waitForIceGathering(peer) {
+                if (peer.iceGatheringState === 'complete') return;
+                await new Promise((resolve) => {
+                    const timeout = window.setTimeout(resolve, 5000);
+                    const changed = () => {
+                        if (peer.iceGatheringState !== 'complete') return;
+                        window.clearTimeout(timeout);
+                        peer.removeEventListener('icegatheringstatechange', changed);
+                        resolve();
+                    };
+                    peer.addEventListener('icegatheringstatechange', changed);
                 });
             }
+
+            async function closeCameraSession() {
+                const sessionUuid = cameraSessionUuid;
+                const whepResourceUrl = cameraWhepResourceUrl;
+                const playbackToken = cameraPlaybackToken;
+                cameraSessionUuid = null;
+                cameraWhepResourceUrl = null;
+                cameraPlaybackToken = null;
+                cameraPeer?.close();
+                cameraPeer = null;
+                if (cameraStream) {
+                    cameraStream.srcObject = null;
+                    cameraStream.hidden = true;
+                }
+                setCameraState(false);
+                if (whepResourceUrl && playbackToken) {
+                    await fetch(whepResourceUrl, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${playbackToken}` },
+                        keepalive: true,
+                    }).catch(() => {});
+                }
+                if (sessionUuid) {
+                    await fetch(`/scada/camera-sessions/${encodeURIComponent(sessionUuid)}`, {
+                        method: 'DELETE',
+                        headers: { 'X-CSRF-TOKEN': csrfTokenMeta?.content || '' },
+                        keepalive: true,
+                    }).catch(() => {});
+                }
+            }
+
+            async function connectCamera() {
+                if (!cameraConnect || !cameraStream || cameraPeer) return;
+                cameraConnect.disabled = true;
+                cameraEmptyText.textContent = 'Autorizando sesión…';
+                try {
+                    const sessionResponse = await fetch('/scada/camera-sessions', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfTokenMeta?.content || '',
+                            'Idempotency-Key': crypto.randomUUID(),
+                        },
+                    });
+                    if (!sessionResponse.ok) throw new Error('camera_session_rejected');
+                    const session = (await sessionResponse.json()).data;
+                    cameraSessionUuid = session.session_uuid;
+                    cameraPlaybackToken = session.access_token;
+                    const peer = new RTCPeerConnection();
+                    cameraPeer = peer;
+                    peer.addTransceiver('video', { direction: 'recvonly' });
+                    peer.addEventListener('track', (event) => {
+                        cameraStream.srcObject = event.streams[0];
+                        cameraStream.hidden = false;
+                        cameraEmptyState.hidden = true;
+                        setCameraState(true);
+                    });
+                    peer.addEventListener('connectionstatechange', () => {
+                        if (['failed', 'closed', 'disconnected'].includes(peer.connectionState)) {
+                            setCameraState(false);
+                            cameraEmptyState.hidden = false;
+                            cameraEmptyText.textContent = 'Cámara desconectada';
+                        }
+                    });
+                    await peer.setLocalDescription(await peer.createOffer());
+                    await waitForIceGathering(peer);
+                    const whep = await fetch(session.playback_url, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${session.access_token}`,
+                            'Content-Type': 'application/sdp',
+                        },
+                        body: peer.localDescription.sdp,
+                        cache: 'no-store',
+                    });
+                    if (!whep.ok) throw new Error('camera_media_rejected');
+                    const resourceLocation = whep.headers.get('Location');
+                    cameraWhepResourceUrl = resourceLocation
+                        ? new URL(resourceLocation, session.playback_url).toString()
+                        : null;
+                    await peer.setRemoteDescription({ type: 'answer', sdp: await whep.text() });
+                    cameraEmptyText.textContent = 'Conectando vídeo…';
+                } catch (_) {
+                    await closeCameraSession();
+                    cameraEmptyState.hidden = false;
+                    cameraEmptyText.textContent = 'No fue posible conectar la cámara';
+                    cameraConnect.disabled = false;
+                }
+            }
+
+            cameraConnect?.addEventListener('click', connectCamera);
+            window.addEventListener('pagehide', () => { void closeCameraSession(); });
 
             function paintActuator(toggleEl, imageEl, dotEl, textEl, label, reportedState, imageSrcOn = null, imageSrcOff = null, applyShake = true) {
                 if (!toggleEl) return;
@@ -1421,12 +1531,45 @@
                 transition: transform 0.25s ease, box-shadow 0.25s ease;
             }
 
-            .camera-frame img {
+            .camera-frame video {
                 display: block;
                 width: 100%;
                 height: 100%;
                 object-fit: cover;
             }
+
+            .camera-empty-state {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 0.75rem;
+                padding: 1rem;
+                text-align: center;
+                color: #475569;
+                background: #f8fafc;
+            }
+
+            .camera-empty-state[hidden] { display: none; }
+
+            .dark .camera-empty-state {
+                color: #cbd5e1;
+                background: #111827;
+            }
+
+            .camera-connect-button {
+                border: 1px solid #0f766e;
+                border-radius: 0.5rem;
+                padding: 0.45rem 0.9rem;
+                color: white;
+                background: #0f766e;
+                font-weight: 700;
+            }
+
+            .camera-connect-button:hover { background: #115e59; }
+            .camera-connect-button:disabled { cursor: wait; opacity: 0.65; }
 
             .camera-frame.camera-online:hover {
                 transform: scale(1.18);

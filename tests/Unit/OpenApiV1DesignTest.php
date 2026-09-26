@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(26);
+        ->and($document['paths'])->toHaveCount(29);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -225,6 +225,7 @@ test('protected operations declare scopes and Edge routes use service identity',
     sort($edgeOperations);
 
     expect($edgeOperations)->toBe([
+        'GET /api/v1/sites/{site_key}/camera/demand',
         'GET /api/v1/sites/{site_key}/sync/commands',
         'POST /api/v1/sites/{site_key}/sync/events',
         'POST /api/v1/sites/{site_key}/telemetry/batches',

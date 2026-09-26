@@ -4,8 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
+use App\Models\User;
+use App\Services\Camera\CameraSessionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ScadaController extends Controller
@@ -13,6 +17,7 @@ class ScadaController extends Controller
     public function __construct(
         private readonly ScadaDataSource $dataSource,
         private readonly ScadaControlGateway $control,
+        private readonly CameraSessionService $cameraSessions,
     ) {}
 
     public function index(): View
@@ -28,6 +33,8 @@ class ScadaController extends Controller
             'legacyControlEnabled' => $controlMode === 'legacy',
             'canControlActuators' => auth()->check()
                 && auth()->user()->role === 'admin',
+            'canViewCamera' => auth()->user() instanceof User
+                && $this->canUseCamera(auth()->user()),
         ]);
     }
 
@@ -53,6 +60,45 @@ class ScadaController extends Controller
     public function actuatorStates(): JsonResponse
     {
         return response()->json($this->dataSource->actuatorStates());
+    }
+
+    public function createCameraSession(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User || ! $this->canUseCamera($user)) {
+            abort(403);
+        }
+        $key = (string) $request->header('Idempotency-Key');
+        if (! Str::isUuid($key)) {
+            return response()->json(['message' => 'Idempotency-Key must be a UUID.'], 422);
+        }
+        $data = $this->cameraSessions->create(
+            $user,
+            (string) config('hydrobox.core_site_key'),
+            $key,
+        );
+
+        return response()->json(['data' => $data], 201)->header('Cache-Control', 'no-store');
+    }
+
+    public function closeCameraSession(
+        Request $request,
+        string $session_uuid,
+    ): \Symfony\Component\HttpFoundation\Response {
+        $user = $request->user();
+        if (! $user instanceof User || ! $this->canUseCamera($user)) {
+            abort(403);
+        }
+        if (! Str::isUuid($session_uuid)
+            || ! $this->cameraSessions->close(
+                $user,
+                (string) config('hydrobox.core_site_key'),
+                $session_uuid,
+            )) {
+            abort(404);
+        }
+
+        return response()->noContent();
     }
 
     /**
@@ -102,5 +148,20 @@ class ScadaController extends Controller
     private function acceptedStatus(): int
     {
         return $this->control->mode() === 'core' ? 202 : 200;
+    }
+
+    private function canUseCamera(User $user): bool
+    {
+        if (! (bool) config('hydrobox.camera.enabled', false)
+            || ! in_array($user->role, ['admin', 'usuario'], true)) {
+            return false;
+        }
+        $siteKey = (string) config('hydrobox.core_site_key');
+
+        return $siteKey !== '' && DB::table('api_site_memberships')
+            ->where('user_id', $user->getKey())
+            ->where('site_key', $siteKey)
+            ->where('is_active', true)
+            ->exists();
     }
 }

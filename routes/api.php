@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AuthTokenController;
 use App\Http\Controllers\Api\V1\AutomationController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CameraSessionController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -88,4 +89,11 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware(['throttle:api-read', 'api.v1.access:alert:read']);
         Route::post('/alerts/{alert_uuid}/acknowledgements', [AlertController::class, 'acknowledge'])
             ->middleware(['throttle:api-write', 'api.v1.access:alert:acknowledge']);
+
+        Route::post('/camera-sessions', [CameraSessionController::class, 'store'])
+            ->middleware(['throttle:api-physical', 'api.v1.access:camera:read']);
+        Route::delete('/camera-sessions/{session_uuid}', [CameraSessionController::class, 'destroy'])
+            ->middleware(['throttle:api-physical', 'api.v1.access:camera:read']);
+        Route::get('/camera/demand', [CameraSessionController::class, 'demand'])
+            ->middleware(['throttle:api-edge', 'api.v1.edge:camera:publish', 'api.v1.core-device']);
     });

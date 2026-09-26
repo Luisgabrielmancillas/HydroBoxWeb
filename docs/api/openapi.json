@@ -28,6 +28,7 @@
     { "name": "Dosing" },
     { "name": "Automation" },
     { "name": "Alerts" },
+    { "name": "Camera" },
     { "name": "Sync" }
   ],
   "paths": {
@@ -779,6 +780,81 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/camera-sessions": {
+      "post": {
+        "tags": ["Camera"],
+        "operationId": "createCameraSession",
+        "x-required-scopes": ["camera:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "201": {
+            "description": "Short-lived WHEP grant returned once and never cached",
+            "headers": {
+              "Cache-Control": { "schema": { "type": "string", "const": "no-store" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CameraSessionEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/camera-sessions/{session_uuid}": {
+      "delete": {
+        "tags": ["Camera"],
+        "operationId": "closeCameraSession",
+        "x-required-scopes": ["camera:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          {
+            "name": "session_uuid",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Session closed idempotently" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/camera/demand": {
+      "get": {
+        "tags": ["Camera"],
+        "operationId": "getCameraDemand",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["camera:publish"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current demand and an ephemeral WHIP grant only when sessions exist",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CameraDemandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
     },
@@ -1627,6 +1703,33 @@
           "correlation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
         }
       },
+      "CameraSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["session_uuid", "site_key", "transport", "status", "playback_url", "access_token", "expires_at"],
+        "properties": {
+          "session_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "site_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "transport": { "type": "string", "const": "webrtc-whep" },
+          "status": { "type": "string", "enum": ["requested", "closed", "expired"] },
+          "playback_url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "access_token": { "type": "string", "minLength": 32, "writeOnly": true },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CameraDemand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["active_sessions", "transport"],
+        "properties": {
+          "active_sessions": { "type": "integer", "minimum": 0 },
+          "transport": { "type": "string", "const": "webrtc-whip" },
+          "publish_url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "access_token": { "type": "string", "minLength": 32, "writeOnly": true },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        },
+        "description": "publish_url, access_token and expires_at are absent when active_sessions is zero"
+      },
       "SyncEventBatch": {
         "type": "object",
         "additionalProperties": false,
@@ -2027,6 +2130,16 @@
         "type": "object",
         "required": ["data", "meta"],
         "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Alert" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "CameraSessionEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/CameraSession" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CameraDemandEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/CameraDemand" }, "meta": { "$ref": "#/components/schemas/Meta" } }
       },
       "IngestReceiptEnvelope": {
         "type": "object",

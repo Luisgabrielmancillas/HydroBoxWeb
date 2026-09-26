@@ -5,6 +5,7 @@ namespace App\Services\Auth;
 use App\Exceptions\ApiV1Exception;
 use App\Models\ApiRefreshToken;
 use App\Models\User;
+use App\Services\Camera\CameraSessionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,6 +16,8 @@ final class HumanTokenService
     private const ACCESS_MINUTES = 15;
 
     private const REFRESH_DAYS = 30;
+
+    public function __construct(private readonly CameraSessionService $cameraSessions) {}
 
     public function issue(User $user, string $deviceName): array
     {
@@ -115,6 +118,7 @@ final class HumanTokenService
                 $accessToken->delete();
             }
         });
+        $this->cameraSessions->closeAllForUser($user);
     }
 
     public function revokeAllForUser(User $user): void
@@ -132,6 +136,7 @@ final class HumanTokenService
 
             $user->tokens()->delete();
         });
+        $this->cameraSessions->closeAllForUser($user);
     }
 
     private function createPair(User $user, string $familyUuid, string $deviceName): array
@@ -193,6 +198,7 @@ final class HumanTokenService
             'automation:read',
             'alert:read',
             'alert:acknowledge',
+            'camera:read',
         ];
 
         if ($user->role !== 'admin') {

@@ -89,6 +89,7 @@ class RequireApiV1Access
             'automation:read',
             'alert:read',
             'alert:acknowledge',
+            'camera:read',
         ], true);
     }
 }
