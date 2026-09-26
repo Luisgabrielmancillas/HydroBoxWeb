@@ -42,7 +42,7 @@ Route::prefix('v1/sites/{site_key}')
     ->middleware(['api.v1.request-id', 'auth:sanctum', 'api.v1.core-site'])
     ->group(function (): void {
         Route::prefix('catalogs')
-            ->middleware('api.v1.access:catalog:read')
+            ->middleware(['throttle:api-read', 'api.v1.access:catalog:read'])
             ->group(function (): void {
                 Route::get('/crops', [CatalogController::class, 'crops']);
                 Route::get('/sensors', [CatalogController::class, 'sensors']);
@@ -52,53 +52,53 @@ Route::prefix('v1/sites/{site_key}')
             });
 
         Route::get('/cycles', [CycleController::class, 'index'])
-            ->middleware('api.v1.access:cycle:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:cycle:read']);
         Route::post('/cycles', [CycleController::class, 'store'])
-            ->middleware('api.v1.access:cycle:write');
+            ->middleware(['throttle:api-write', 'api.v1.access:cycle:write']);
         Route::get('/cycles/{cycle_uuid}', [CycleController::class, 'show'])
-            ->middleware('api.v1.access:cycle:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:cycle:read']);
         Route::patch('/cycles/{cycle_uuid}', [CycleController::class, 'update'])
-            ->middleware('api.v1.access:cycle:write');
+            ->middleware(['throttle:api-write', 'api.v1.access:cycle:write']);
 
         Route::get('/telemetry/measurements', [TelemetryController::class, 'index'])
-            ->middleware('api.v1.access:telemetry:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:telemetry:read']);
         Route::post('/telemetry/batches', [TelemetryController::class, 'store'])
-            ->middleware('api.v1.edge:telemetry:write');
+            ->middleware(['throttle:api-edge', 'api.v1.edge:telemetry:write']);
 
         Route::post('/sync/events', [SyncController::class, 'store'])
-            ->middleware('api.v1.edge:sync:write');
+            ->middleware(['throttle:api-edge', 'api.v1.edge:sync:write']);
         Route::get('/sync/commands', [SyncController::class, 'commands'])
-            ->middleware(['api.v1.edge:sync:read', 'api.v1.core-device']);
+            ->middleware(['throttle:api-edge', 'api.v1.edge:sync:read', 'api.v1.core-device']);
 
         Route::get('/commands', [ControlController::class, 'commands'])
-            ->middleware('api.v1.access:command:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:command:read']);
         Route::post('/commands', [ControlController::class, 'storeCommand'])
-            ->middleware('api.v1.access:command:write');
+            ->middleware(['throttle:api-physical', 'api.v1.access:command:write']);
         Route::get('/commands/{command_uuid}', [ControlController::class, 'showCommand'])
-            ->middleware('api.v1.access:command:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:command:read']);
 
         Route::post('/dosing-requests', [ControlController::class, 'storeDosing'])
-            ->middleware('api.v1.access:dosing:write');
+            ->middleware(['throttle:api-physical', 'api.v1.access:dosing:write']);
         Route::get('/dosing-requests/{request_uuid}', [ControlController::class, 'showDosing'])
-            ->middleware('api.v1.access:dosing:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:dosing:read']);
         Route::get('/nutrient-applications', [ControlController::class, 'nutrientApplications'])
-            ->middleware('api.v1.access:dosing:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:dosing:read']);
 
         Route::get('/automations', [AutomationController::class, 'index'])
-            ->middleware('api.v1.access:automation:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:automation:read']);
         Route::post('/automations', [AutomationController::class, 'store'])
-            ->middleware('api.v1.access:automation:write');
+            ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
         Route::get('/automations/{rule_uuid}', [AutomationController::class, 'show'])
-            ->middleware('api.v1.access:automation:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:automation:read']);
         Route::patch('/automations/{rule_uuid}', [AutomationController::class, 'update'])
-            ->middleware('api.v1.access:automation:write');
+            ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
         Route::delete('/automations/{rule_uuid}', [AutomationController::class, 'destroy'])
-            ->middleware('api.v1.access:automation:write');
+            ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
         Route::get('/automation-executions', [AutomationController::class, 'executions'])
-            ->middleware('api.v1.access:automation:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:automation:read']);
 
         Route::get('/alerts', [AlertController::class, 'index'])
-            ->middleware('api.v1.access:alert:read');
+            ->middleware(['throttle:api-read', 'api.v1.access:alert:read']);
         Route::post('/alerts/{alert_uuid}/acknowledgements', [AlertController::class, 'acknowledge'])
-            ->middleware('api.v1.access:alert:acknowledge');
+            ->middleware(['throttle:api-write', 'api.v1.access:alert:acknowledge']);
     });

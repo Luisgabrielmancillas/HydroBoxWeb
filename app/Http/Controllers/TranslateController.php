@@ -9,14 +9,15 @@ class TranslateController extends Controller
 {
     public function traducir(Request $request)
     {
-        $textos = $request->input('textos', []);
-        $idioma = $request->input('idioma', 'es');
+        $validated = $request->validate([
+            'textos' => ['required', 'array', 'min:1', 'max:50'],
+            'textos.*' => ['required', 'string', 'max:500'],
+            'idioma' => ['required', 'in:es,en'],
+        ]);
+        $textos = $validated['textos'];
+        $idioma = $validated['idioma'];
 
-        if (empty($textos) || !is_array($textos)) {
-            return response()->json(['error' => 'No hay textos válidos'], 400);
-        }
-
-        $tr = new GoogleTranslate();
+        $tr = new GoogleTranslate;
         $tr->setTarget($idioma);
 
         $traducciones = [];
@@ -30,7 +31,7 @@ class TranslateController extends Controller
 
         return response()->json([
             'idioma' => $idioma,
-            'traducciones' => $traducciones
+            'traducciones' => $traducciones,
         ]);
     }
 }

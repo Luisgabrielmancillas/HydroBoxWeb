@@ -106,6 +106,7 @@ test('comparison page and refresh block consume the injected snapshot', function
 });
 
 test('notification read evaluates zero and skips missing values', function () {
+    $user = User::factory()->create();
     bindCropStatusSnapshot(cropStatusSnapshot([
         'ranges' => [
             'ph' => [
@@ -126,7 +127,7 @@ test('notification read evaluates zero and skips missing values', function () {
         'measurements' => ['ph' => 0.0, 'humedad' => null],
     ]));
 
-    $this->getJson('/notificaciones')
+    $this->actingAs($user)->getJson('/notificaciones')
         ->assertOk()
         ->assertJsonPath('total', 1)
         ->assertJsonPath('notificaciones.0.tipo', 'bajo')
@@ -135,6 +136,7 @@ test('notification read evaluates zero and skips missing values', function () {
 });
 
 test('notification read keeps no crop and no data as normal empty states', function () {
+    $user = User::factory()->create();
     bindCropStatusSnapshot(cropStatusSnapshot([
         'selected_crop' => null,
         'ranges' => [],
@@ -142,7 +144,7 @@ test('notification read keeps no crop and no data as normal empty states', funct
         'latest' => null,
         'measurement_key' => null,
     ]));
-    $this->getJson('/notificaciones')
+    $this->actingAs($user)->getJson('/notificaciones')
         ->assertOk()
         ->assertJsonPath('total', 0)
         ->assertJsonPath('notificaciones', []);
@@ -159,6 +161,7 @@ test('notification read keeps no crop and no data as normal empty states', funct
 });
 
 test('notification errors do not expose underlying exception messages', function () {
+    $user = User::factory()->create();
     Log::spy();
     $this->app->instance(
         CropStatusDataSource::class,
@@ -171,7 +174,7 @@ test('notification errors do not expose underlying exception messages', function
         },
     );
 
-    $response = $this->getJson('/notificaciones')
+    $response = $this->actingAs($user)->getJson('/notificaciones')
         ->assertStatus(500)
         ->assertJsonPath('status', 'error')
         ->assertJsonMissing(['sensitive database detail']);

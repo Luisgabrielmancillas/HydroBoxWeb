@@ -11,6 +11,7 @@ use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
 use App\Models\User;
 use App\Observers\UserSecurityObserver;
+use App\Security\ProductionSecurityBaseline;
 use App\Services\Crops\CoreCropManagementDataSource;
 use App\Services\Crops\LegacyCropManagementDataSource;
 use App\Services\CropStatus\CoreCropStatusDataSource;
@@ -116,6 +117,21 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip().'|'.$identityKey);
         });
 
+        RateLimiter::for('web-utility', fn (Request $request): Limit => Limit::perMinute(30)->by($this->rateLimitIdentity($request))
+        );
+        RateLimiter::for('api-read', fn (Request $request): Limit => Limit::perMinute(120)->by($this->rateLimitIdentity($request))
+        );
+        RateLimiter::for('api-write', fn (Request $request): Limit => Limit::perMinute(30)->by($this->rateLimitIdentity($request))
+        );
+        RateLimiter::for('api-physical', fn (Request $request): Limit => Limit::perMinute(10)->by($this->rateLimitIdentity($request))
+        );
+        RateLimiter::for('api-edge', fn (Request $request): Limit => Limit::perMinute(60)->by($this->rateLimitIdentity($request))
+        );
+
+        if (app()->environment('production')) {
+            app(ProductionSecurityBaseline::class)->assertSatisfied();
+        }
+
         if (app()->environment(['local', 'testing', 'staging'])) {
             $to = config('mail.capture_to', env('MAIL_CAPTURE_TO'));
             if (! empty($to)) {
@@ -127,5 +143,13 @@ class AppServiceProvider extends ServiceProvider
         if (Session::has('idioma')) {
             App::setLocale(Session::get('idioma'));
         }
+    }
+
+    private function rateLimitIdentity(Request $request): string
+    {
+        $user = $request->user();
+        $identity = $user?->api_uuid ?? $user?->getAuthIdentifier() ?? 'anonymous';
+
+        return hash('sha256', $request->ip().'|'.$identity);
     }
 }

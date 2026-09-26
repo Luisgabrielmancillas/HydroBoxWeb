@@ -46,6 +46,13 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/comparacion', [ComparacionController::class, 'index'])->name('comparacion');
     Route::get('/comparacion/block', [ComparacionController::class, 'block'])->name('comparacion.block');
 
+    Route::post('/traducir', [TranslateController::class, 'traducir'])
+        ->middleware('throttle:web-utility')
+        ->name('traducir');
+    Route::get('/notificaciones', [NotificacionController::class, 'obtenerNotificaciones'])
+        ->middleware('throttle:web-utility')
+        ->name('notificaciones.obtener');
+
     Route::prefix('gestionusuarios')->name('gestion.')->middleware(['admin'])->group(function () {
         Route::get('/', [GestionController::class, 'index'])->name('index');
         Route::get('/table', [GestionController::class, 'table'])->name('table');
@@ -83,9 +90,5 @@ Route::fallback(function () {
         ->route(Auth::check() ? 'dashboard' : 'landing')
         ->with('error', $msg);
 });
-
-Route::post('/traducir', [TranslateController::class, 'traducir'])->name('traducir');
-// Añade esta ruta
-Route::get('/notificaciones', [NotificacionController::class, 'obtenerNotificaciones'])->name('notificaciones.obtener');
 
 require __DIR__.'/auth.php';

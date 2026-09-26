@@ -13,9 +13,9 @@ de Web y Mobile continúa pendiente.
 - Pest/PHPUnit para pruebas con SQLite en memoria.
 - Composer y npm con locks versionados.
 
-El baseline de 2026-09-06 se verificó con PHP 8.3.32, Composer 2.10.2,
-Node 26.5.0 y npm 11.17.0. `package.json` acepta Node `>=22.12.0` o
-`^20.19.0`.
+El baseline de seguridad de 2026-09-25 se verificó con PHP 8.3, Composer y
+Node/npm a partir de locks sin advisories conocidos. `package.json` acepta Node
+`>=22.12.0` o `^20.19.0`.
 
 ## Preparación local
 
@@ -24,6 +24,12 @@ Node 26.5.0 y npm 11.17.0. `package.json` acepta Node `>=22.12.0` o
 3. Sustituir cada marcador `<secret>` con una credencial local; nunca
    versionarla.
 4. Instalar los locks con `composer install` y `npm ci`.
+
+El `.env.example` es exclusivamente DEV. En producción el bootstrap exige
+HTTPS, `APP_DEBUG=false`, `APP_KEY`, cookies secure/HttpOnly/cifradas con
+SameSite `lax|strict`, source Core, CA para DB remota y mTLS completo si MQTT v1
+está habilitado. Consultar
+[HD-017 security hardening](docs/HD_017_SECURITY_HARDENING.md).
 
 No ejecutar `php artisan migrate` sobre una base compartida o desconocida. Las
 migraciones Laravel describen el esquema Web legacy y sus tablas propias de

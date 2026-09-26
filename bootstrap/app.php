@@ -1,8 +1,23 @@
 <?php
 
+use App\Exceptions\ApiV1Exception;
+use App\Http\Middleware\AdminOnly;
+use App\Http\Middleware\AssignApiV1RequestId;
+use App\Http\Middleware\ChatDesktopOnly;
+use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RequireApiV1Access;
+use App\Http\Middleware\RequireConfiguredCoreDevice;
+use App\Http\Middleware\RequireConfiguredCoreSite;
+use App\Http\Middleware\RequireEdgeApiV1Access;
+use App\Http\Middleware\RestrictChatifyDms;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Responses\ApiV1Response;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,30 +27,32 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(SecurityHeaders::class);
+
         // Alias de middlewares por ruta
         $middleware->alias([
-            'active' => \App\Http\Middleware\EnsureUserIsActive::class,
-            'admin' => \App\Http\Middleware\AdminOnly::class,
-            'restrict.chatify' => \App\Http\Middleware\RestrictChatifyDms::class,
-            'chat.desktop' => \App\Http\Middleware\ChatDesktopOnly::class,
-            'api.v1.request-id' => \App\Http\Middleware\AssignApiV1RequestId::class,
-            'api.v1.core-site' => \App\Http\Middleware\RequireConfiguredCoreSite::class,
-            'api.v1.core-device' => \App\Http\Middleware\RequireConfiguredCoreDevice::class,
-            'api.v1.access' => \App\Http\Middleware\RequireApiV1Access::class,
-            'api.v1.edge' => \App\Http\Middleware\RequireEdgeApiV1Access::class,
+            'active' => EnsureUserIsActive::class,
+            'admin' => AdminOnly::class,
+            'restrict.chatify' => RestrictChatifyDms::class,
+            'chat.desktop' => ChatDesktopOnly::class,
+            'api.v1.request-id' => AssignApiV1RequestId::class,
+            'api.v1.core-site' => RequireConfiguredCoreSite::class,
+            'api.v1.core-device' => RequireConfiguredCoreDevice::class,
+            'api.v1.access' => RequireApiV1Access::class,
+            'api.v1.edge' => RequireEdgeApiV1Access::class,
         ]);
 
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (
-            \App\Exceptions\ApiV1Exception $exception,
-            \Illuminate\Http\Request $request,
+            ApiV1Exception $exception,
+            Request $request,
         ) {
             if (! $request->is('api/v1/*')) {
                 return null;
             }
 
-            return \App\Http\Responses\ApiV1Response::problem(
+            return ApiV1Response::problem(
                 $request,
                 $exception->status,
                 $exception->errorCode,
@@ -46,14 +63,14 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (
-            \Illuminate\Auth\AuthenticationException $exception,
-            \Illuminate\Http\Request $request,
+            AuthenticationException $exception,
+            Request $request,
         ) {
             if (! $request->is('api/v1/*')) {
                 return null;
             }
 
-            return \App\Http\Responses\ApiV1Response::problem(
+            return ApiV1Response::problem(
                 $request,
                 401,
                 'auth.token_revoked',
@@ -63,14 +80,14 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (
-            \Illuminate\Http\Exceptions\ThrottleRequestsException $exception,
-            \Illuminate\Http\Request $request,
+            ThrottleRequestsException $exception,
+            Request $request,
         ) {
             if (! $request->is('api/v1/*')) {
                 return null;
             }
 
-            return \App\Http\Responses\ApiV1Response::problem(
+            return ApiV1Response::problem(
                 $request,
                 429,
                 'request.rate_limited',

@@ -66,6 +66,7 @@ return [
                 'NO_ENGINE_SUBSTITUTION',
             ],
             'engine' => null,
+            'ssl_ca' => env('MYSQL_ATTR_SSL_CA'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -86,6 +87,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            'ssl_ca' => env('MYSQL_ATTR_SSL_CA'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -107,6 +109,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            'ssl_ca' => env('HYDROBOX_CORE_DB_SSL_CA'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('HYDROBOX_CORE_DB_SSL_CA'),
             ]) : [],
