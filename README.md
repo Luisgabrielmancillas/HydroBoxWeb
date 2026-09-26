@@ -1,10 +1,11 @@
 # HydroBox Web/API
 
 Aplicación Laravel de HydroBox para operación web, visualización y gestión. El
-repositorio conserva todavía el esquema y los contratos Web/Mobile legacy. La
+repositorio conserva todavía el esquema y el código de rollback Web/Mobile
+legacy, deshabilitado por defecto. La
 API central `/api/v1` ya expone autenticación humana, perfil, catálogos, ciclos,
-telemetría, commands, intenciones de dosis y Automation; la migración completa
-de Web y Mobile continúa pendiente.
+telemetría, commands, intenciones de dosis y Automation. Web y Mobile ya usan
+el dominio versionado; deployment e integración operacional siguen pendientes.
 
 ## Stack verificado
 
@@ -28,7 +29,8 @@ Node/npm a partir de locks sin advisories conocidos. `package.json` acepta Node
 El `.env.example` es exclusivamente DEV. En producción el bootstrap exige
 HTTPS, `APP_DEBUG=false`, `APP_KEY`, cookies secure/HttpOnly/cifradas con
 SameSite `lax|strict`, source Core, CA para DB remota y mTLS completo si MQTT v1
-está habilitado. Consultar
+está habilitado. Las superficies `/api/*` legacy y `chatify/api/*` también
+permanecen deshabilitadas salvo rollback explícito. Consultar
 [HD-017 security hardening](docs/HD_017_SECURITY_HARDENING.md).
 
 No ejecutar `php artisan migrate` sobre una base compartida o desconocida. Las
@@ -55,8 +57,15 @@ diseño/esquema posterior.
 La transición de pantallas Web usa `HYDROBOX_WEB_DOMAIN_SOURCE=core`. El valor
 `legacy` conserva temporalmente el origen anterior como rollback explícito; un
 fallo Core nunca cambia de fuente silenciosamente. Nuevas instalaciones deben
-usar `core` y mantener configuradas ambas conexiones mientras Mobile continúe
-consumiendo las rutas legacy.
+usar `core`. Mobile ya consume API v1; no habilitar la API legacy salvo una
+ventana temporal y documentada de rollback.
+
+`HYDROBOX_LEGACY_API_ENABLED=false` y
+`HYDROBOX_CHATIFY_API_ENABLED=false` son los defaults seguros. El primer opt-in
+vuelve a registrar los once endpoints Mobile sin versión; el segundo vuelve a
+registrar la API separada de Chatify. Ninguno afecta la API v1 ni la UI Chatify
+autenticada en `/chatify`. Tras cambiar un flag, limpiar/recrear el cache de
+configuración del entorno antes de verificar `php artisan route:list`.
 
 La migration de idempotencia API se ejecuta deliberadamente sobre la conexión
 Core para compartir transacción con cada mutación de dominio. Configurar ambas
@@ -89,8 +98,8 @@ proyecto está en `../Desktop/docs/project/`.
 
 ## API central v1
 
-WB-002 definió una superficie aditiva `/api/v1`; la implementación incremental
-no retira las rutas legacy. Consultar:
+WB-002 definió una superficie aditiva `/api/v1`; la implementación conserva el
+código legacy para rollback, pero no registra esas rutas por defecto. Consultar:
 
 - [diseño funcional](docs/API_V1_DESIGN.md);
 - [modelo de seguridad](docs/API_SECURITY.md);
@@ -157,8 +166,9 @@ Dashboard, Comparación, Notificaciones, Historial/PDF y Gestión de hortalizas 
 usan Core mediante ports internos. Historial conserva filtros, paginación, UTC y
 la diferencia entre cero y dato ausente. El cambio Web de cultivo usa una key
 lógica, exige rol administrador y cierra/inicia el ciclo activo atómicamente;
-repetir la selección actual no crea otro ciclo. La retirada de contratos legacy
-continúa pendiente de migrar Mobile y demostrar cero consumidores.
+repetir la selección actual no crea otro ciclo. Mobile ya está migrado; la
+eliminación definitiva del código legacy continúa pendiente de demostrar cero
+consumidores externos.
 
 SCADA también usa Core: sensores, actuadores y nutrientes se identifican por keys
 lógicas, y la interfaz separa estado deseado, reportado y disponibilidad. Bajo

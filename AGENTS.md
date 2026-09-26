@@ -24,10 +24,15 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 
 ## Reglas específicas
 
-- Mobile depende hoy de estas rutas: no cambiar contratos silenciosamente. Diseñar/versionar la transición junto con Mobile.
+- Mobile consume `/api/v1`. El código de rutas Mobile legacy se conserva solo
+  para rollback explícito y sus contratos no deben cambiar silenciosamente.
 - La arquitectura objetivo es API central autenticada/autorizada; clientes no acceden directamente a MariaDB.
-- Las rutas `/api/*` legacy siguen sin bearer v1; no confundirlas con `/api/v1`,
-  que exige Sanctum, scopes, rol y sitio salvo health, emisión y refresh.
+- Las rutas `/api/*` legacy y la API separada de Chatify están deshabilitadas
+  por defecto. Solo se registran temporalmente con
+  `HYDROBOX_LEGACY_API_ENABLED=true` o
+  `HYDROBOX_CHATIFY_API_ENABLED=true`; registrar el motivo y la ventana de
+  rollback. `/api/v1` exige Sanctum, scopes, rol y sitio salvo emisión y
+  refresh. Chatify Web autenticado permanece en `/chatify`.
 - No ejecutar migraciones contra una DB compartida/desconocida. No adaptar aún el esquema legacy a DB v2 sin diseño y tarea explícita.
 - MQTT directo desde Web es transicional; comandos futuros requieren IDs, expiration, deduplicación y ACK real.
 - No crear un cuarto repo API por defecto; la API central v1 aceptada pertenece
@@ -47,8 +52,9 @@ WB-002 dispone de un diseño **ACCEPTED** en
 ejemplos contractuales. La autenticación humana ya implementa token, refresh
 rotatorio, logout y `me`; access dura 15 minutos y refresh 30 días. Reuse revoca
 la familia, y cambios de password/rol, suspensión o baja revocan todas las
-familias. Los secretos solo se almacenan hasheados en servidor. No retirar rutas
-legacy sin evidencia de cero consumidores y aprobación del cambio incompatible.
+familias. Los secretos solo se almacenan hasheados en servidor. `DEC-073`
+autoriza el cierre default-off de las superficies legacy, no su eliminación:
+retirar su código/DB aún requiere evidencia operacional de cero consumidores.
 
 WB-004 está implementado en `b0b2b4a`: commands permanecen `pending` sin fake
 ACK, dosing persiste una intención durable en ml para calibración posterior en
@@ -75,8 +81,9 @@ atómica; seleccionar el mismo cultivo es idempotente. SCADA muestra `desired_st
 `reported_state` y disponibilidad por separado. Sus mutaciones Core generan
 UUIDs y persisten commands o intenciones de dosing en estado `pending`; no
 publican MQTT, no convierten ml a tiempo y no fabrican ACK ni aplicación física.
-El control MQTT/números legacy queda aislado en el adapter de rollback. Las rutas
-Mobile legacy no deben eliminarse hasta migrar ese consumidor y probar cero uso.
+El control MQTT/números legacy queda aislado en el adapter de rollback. Mobile
+ya está migrado; las rutas legacy quedan fuera del arranque normal y no deben
+eliminarse hasta probar cero uso externo.
 WB-007 tiene auditoría completa y un diseño **ACCEPTED** en
 `docs/WB_007_MQTT_AUDIT.md` y `docs/WB_007_MQTT_DESIGN.md`. Propone MQTT v1
 solo para intents backend→Edge y reserva receipts/evidencia durable al sync
@@ -89,7 +96,7 @@ PKI/credenciales reales y deployment continúan pendientes o bajo HARD GATE.
 
 HD-012 implementa localmente el contrato Sync v1, el endpoint batch
 `POST /api/v1/sites/{site_key}/sync/events` y el feed
-`GET /api/v1/sites/{site_key}/sync/commands` sobre Core v5. Mantener receipts por
+`GET /api/v1/sites/{site_key}/sync/commands` sobre Core v6. Mantener receipts por
 evento, idempotencia por batch/event, proyección atómica, estados terminales sin
 regresión y separación `sent != ACK`. El feed reutiliza envelopes MQTT v1,
 requiere `HYDROBOX_CORE_DEVICE_KEY`, usa cursor firmado/scoped y nunca muta el

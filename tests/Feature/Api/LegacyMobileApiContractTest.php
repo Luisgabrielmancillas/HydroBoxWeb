@@ -4,6 +4,14 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
+beforeEach(function (): void {
+    config(['hydrobox.legacy_api_enabled' => true]);
+
+    Route::prefix('api')
+        ->middleware('api')
+        ->group(base_path('routes/legacy_api.php'));
+});
+
 test('legacy API route surface remains explicit', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'api/')

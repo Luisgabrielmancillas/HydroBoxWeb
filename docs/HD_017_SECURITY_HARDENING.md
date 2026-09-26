@@ -2,7 +2,7 @@
 
 Actualizado: **2026-09-25**
 
-Estado: **SLICE A IMPLEMENTADO LOCALMENTE / CI PENDIENTE DE PUSH**.
+Estado: **IMPLEMENTACIÓN COMPLETA LOCALMENTE / CI PENDIENTE DE PUSH**.
 
 ## Controles implementados
 
@@ -21,18 +21,22 @@ Estado: **SLICE A IMPLEMENTADO LOCALMENTE / CI PENDIENTE DE PUSH**.
   valores.
 - `composer.lock` y `package-lock.json` se actualizaron dentro de sus constraints:
   Composer pasó de 52 advisories a 0 y npm de 13 a 0.
-- CI Web ejecuta sintaxis, 193 pruebas, Composer/npm audit y build Vite con
+- Las once rutas `/api/*` Mobile legacy y la API separada `chatify/api/*` no se
+  registran por defecto. Dos flags explícitos permiten un rollback temporal sin
+  borrar código ni persistencia. API v1 y Chatify Web autenticado continúan
+  disponibles.
+- CI Web ejecuta sintaxis, 195 pruebas, Composer/npm audit y build Vite con
   actions fijadas por SHA. Dependabot queda configurado para Composer, npm y
   GitHub Actions.
 
 ## Evidencia local
 
-- Pest: **193 passed / 2,236 assertions**.
-- Tests focales de seguridad: **12 passed / 77 assertions**.
+- Pest: **195 passed / 2,255 assertions**.
+- Tests focales de gate/rollback: **12 passed / 79 assertions**.
 - Composer validate: válido; Composer audit: **0 advisories**.
 - npm audit: **0 vulnerabilities**.
 - Vite 7.3.6: build correcto en directorio temporal aislado.
-- Pint focal sobre los 11 archivos modificados: correcto.
+- Pint focal sobre los archivos PHP del gate: correcto.
 
 El Pint global aún reporta estilo histórico fuera de este alcance; no se hizo
 un rewrite masivo. `public/build` no se regeneró ni se incluyó porque conserva
@@ -52,17 +56,24 @@ SESSION_HTTP_ONLY=true
 SESSION_ENCRYPT=true
 SESSION_SAME_SITE=lax
 HYDROBOX_WEB_DOMAIN_SOURCE=core
+HYDROBOX_LEGACY_API_ENABLED=false
+HYDROBOX_CHATIFY_API_ENABLED=false
 ```
 
 Una DB remota requiere su CA. MQTT v1 habilitado requiere host, client ID, CA,
 certificado y private key. La validación no comprueba todavía infraestructura
 real; deployment permanece gated.
 
-## Riesgos fuera de este slice
+## Gate legacy aceptado
 
-- Las rutas legacy `/api/*` continúan anónimas por compatibilidad WB-006.
-- Chatify API continúa cargada con middleware `api` solamente.
+`DEC-073` autoriza el cierre fail-closed: el arranque normal no registra las
+superficies `SEC-001`/`SEC-002`. Para rollback controlado se puede activar
+temporalmente `HYDROBOX_LEGACY_API_ENABLED=true` o
+`HYDROBOX_CHATIFY_API_ENABLED=true`, registrar motivo/ventana y volver a
+`false`. Las pruebas ejercitan el contrato legacy mediante opt-in sin reabrirlo
+para el resto de la suite.
 
-Ambas superficies están registradas como `SEC-001`/`SEC-002` y `DEC-073`. Su
-retiro o cambio incompatible requiere decisión explícita; bloquean el cierre de
-HD-017, pero no justifican omitir los controles compatibles de este documento.
+Esto mitiga la exposición Critical, pero no equivale a eliminar código, tablas o
+procedures. El retiro definitivo sigue sujeto a evidencia operacional de cero
+consumidores. Infraestructura, credenciales, restore drill y revocación reales
+permanecen pendientes de un entorno autorizado.
