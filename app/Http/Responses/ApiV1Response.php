@@ -34,6 +34,9 @@ final class ApiV1Response
         if ($page !== null) {
             $meta['has_more'] = (bool) $page['has_more'];
             $meta['next_cursor'] = $page['next_cursor'];
+            if (isset($page['revision'])) {
+                $meta['revision'] = (string) $page['revision'];
+            }
         }
 
         return response()->json(

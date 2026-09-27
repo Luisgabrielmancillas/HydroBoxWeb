@@ -49,6 +49,25 @@ beforeEach(function () {
         $table->increments('actuator_id');
         $table->string('actuator_key')->unique();
     });
+    Schema::create('smart_rules', function (Blueprint $table) {
+        $table->increments('smart_rule_id');
+        $table->uuid('rule_uuid')->unique();
+        $table->unsignedInteger('version');
+        $table->unsignedInteger('sensor_id');
+        $table->string('direction_key');
+        $table->decimal('threshold_value', 12, 4);
+        $table->decimal('hysteresis', 12, 4);
+        $table->unsignedSmallInteger('debounce_seconds');
+        $table->unsignedInteger('cooldown_seconds');
+        $table->unsignedSmallInteger('freshness_seconds');
+        $table->unsignedTinyInteger('priority');
+        $table->unsignedInteger('actuator_id');
+        $table->string('actuator_type');
+        $table->unsignedTinyInteger('active_state');
+        $table->unsignedTinyInteger('inactive_state');
+        $table->boolean('is_enabled');
+        $table->dateTime('deleted_at')->nullable();
+    });
     Schema::create('actuator_states', function (Blueprint $table) {
         $table->unsignedInteger('actuator_id')->primary();
         $table->unsignedTinyInteger('desired_state')->default(0);
@@ -163,10 +182,12 @@ beforeEach(function () {
     DB::table('sensors')->insert([
         ['sensor_id' => 1, 'sensor_key' => 'water_level'],
         ['sensor_id' => 2, 'sensor_key' => 'ph'],
+        ['sensor_id' => 3, 'sensor_key' => 'air_temperature'],
     ]);
     DB::table('actuators')->insert([
         ['actuator_id' => 1, 'actuator_key' => 'water_pump'],
         ['actuator_id' => 2, 'actuator_key' => 'flora_grow_pump'],
+        ['actuator_id' => 3, 'actuator_key' => 'fan'],
     ]);
     DB::table('actuator_states')->insert([
         ['actuator_id' => 1, 'desired_state' => 0],
@@ -208,6 +229,65 @@ beforeEach(function () {
         'status_key' => 'pending',
         'requested_at' => '2026-09-09 07:59:00.000000',
         'expires_at' => '2026-09-09 09:30:00.000000',
+    ]);
+    DB::table('smart_rules')->insert([
+        [
+            'smart_rule_id' => 1,
+            'rule_uuid' => '11111111-1111-4111-8111-111111111111',
+            'version' => 2,
+            'sensor_id' => 3,
+            'direction_key' => 'above',
+            'threshold_value' => 30.0000,
+            'hysteresis' => 2.0000,
+            'debounce_seconds' => 5,
+            'cooldown_seconds' => 60,
+            'freshness_seconds' => 30,
+            'priority' => 80,
+            'actuator_id' => 3,
+            'actuator_type' => 'fan',
+            'active_state' => 1,
+            'inactive_state' => 0,
+            'is_enabled' => true,
+            'deleted_at' => null,
+        ],
+        [
+            'smart_rule_id' => 2,
+            'rule_uuid' => '22222222-2222-4222-8222-222222222222',
+            'version' => 1,
+            'sensor_id' => 3,
+            'direction_key' => 'below',
+            'threshold_value' => 18.0000,
+            'hysteresis' => 1.0000,
+            'debounce_seconds' => 10,
+            'cooldown_seconds' => 120,
+            'freshness_seconds' => 60,
+            'priority' => 70,
+            'actuator_id' => 3,
+            'actuator_type' => 'fan',
+            'active_state' => 0,
+            'inactive_state' => 1,
+            'is_enabled' => true,
+            'deleted_at' => null,
+        ],
+        [
+            'smart_rule_id' => 3,
+            'rule_uuid' => '55555555-5555-4555-8555-555555555555',
+            'version' => 1,
+            'sensor_id' => 3,
+            'direction_key' => 'above',
+            'threshold_value' => 40.0000,
+            'hysteresis' => 1.0000,
+            'debounce_seconds' => 0,
+            'cooldown_seconds' => 0,
+            'freshness_seconds' => 30,
+            'priority' => 1,
+            'actuator_id' => 3,
+            'actuator_type' => 'fan',
+            'active_state' => 1,
+            'inactive_state' => 0,
+            'is_enabled' => false,
+            'deleted_at' => null,
+        ],
     ]);
 });
 
@@ -514,4 +594,67 @@ it('requires the sync read scope for catch-up', function () {
     authorizeSyncEdge(abilities: ['sync:write']);
 
     $this->getJson('/api/v1/sites/university-lab/sync/commands')->assertForbidden();
+});
+
+it('serves a bounded immutable Smart Rule snapshot with revision and ETag', function () {
+    authorizeSyncEdge(abilities: ['sync:read']);
+
+    $first = $this->getJson('/api/v1/sites/university-lab/sync/smart-rules?limit=1')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.rule_uuid', '11111111-1111-4111-8111-111111111111')
+        ->assertJsonPath('data.0.version', 2)
+        ->assertJsonPath('data.0.sensor_key', 'air_temperature')
+        ->assertJsonPath('data.0.direction', 'above')
+        ->assertJsonPath('data.0.actuator_key', 'fan')
+        ->assertJsonPath('data.0.actuator_type', 'fan')
+        ->assertJsonPath('data.0.is_enabled', true)
+        ->assertJsonPath('meta.has_more', true);
+    $revision = $first->json('meta.revision');
+    $etag = $first->headers->get('ETag');
+    expect($revision)->toMatch('/^[0-9a-f]{64}$/')
+        ->and($etag)->toBe('"'.$revision.'"');
+
+    $cursor = $first->json('meta.next_cursor');
+    $this->getJson('/api/v1/sites/university-lab/sync/smart-rules?limit=1&cursor='.urlencode($cursor))
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.rule_uuid', '22222222-2222-4222-8222-222222222222')
+        ->assertJsonPath('meta.has_more', false)
+        ->assertJsonPath('meta.next_cursor', null)
+        ->assertJsonPath('meta.revision', $revision);
+
+    $this->withHeader('If-None-Match', $etag)
+        ->get('/api/v1/sites/university-lab/sync/smart-rules')
+        ->assertStatus(304)
+        ->assertHeader('ETag', $etag);
+
+    expect(DB::table('smart_rules')->count())->toBe(3);
+});
+
+it('rejects a Smart Rule cursor after the authoritative snapshot changes', function () {
+    authorizeSyncEdge(abilities: ['sync:read']);
+    $cursor = $this->getJson('/api/v1/sites/university-lab/sync/smart-rules?limit=1')
+        ->assertOk()
+        ->json('meta.next_cursor');
+    DB::table('smart_rules')->where('smart_rule_id', 2)->update(['version' => 2]);
+
+    $this->getJson('/api/v1/sites/university-lab/sync/smart-rules?cursor='.urlencode($cursor))
+        ->assertConflict()
+        ->assertJsonPath('code', 'sync.snapshot_changed');
+});
+
+it('protects the Smart Rule feed with Edge scope and configured device binding', function () {
+    authorizeSyncEdge(abilities: ['sync:write']);
+    $this->getJson('/api/v1/sites/university-lab/sync/smart-rules')->assertForbidden();
+
+    DB::table('api_edge_principals')->delete();
+    config()->set('hydrobox.core_device_key', 'edge_other');
+    authorizeSyncEdge(deviceKey: 'edge_other', abilities: ['sync:read']);
+    $this->getJson('/api/v1/sites/university-lab/sync/smart-rules')->assertOk();
+
+    config()->set('hydrobox.core_device_key', null);
+    $this->getJson('/api/v1/sites/university-lab/sync/smart-rules')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'service.unavailable');
 });

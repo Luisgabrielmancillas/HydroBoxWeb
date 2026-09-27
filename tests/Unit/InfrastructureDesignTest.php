@@ -54,16 +54,16 @@ test('WB-005 covers recovery observability and immutable promotion', function ()
         ->toContain('## Incidente / disaster recovery');
 });
 
-test('examples identify Core v6 without embedding a real password', function () {
+test('examples identify Core v7 without embedding a real password', function () {
     $environment = infrastructureDocument('.env.example');
     $database = infrastructureDocument('config/database.php');
 
     expect($environment)
-        ->toContain('HydroBox Core v6')
-        ->not->toContain('HydroBox Core v5')
+        ->toContain('HydroBox Core v7')
+        ->not->toContain('HydroBox Core v6')
         ->toContain('DB_PASSWORD=<secret>')
         ->toContain('HYDROBOX_CORE_DB_PASSWORD=<secret>')
         ->and($database)
-        ->toContain('HydroBox Core v6')
-        ->not->toContain('HydroBox Core v5');
+        ->toContain('HydroBox Core v7')
+        ->not->toContain('HydroBox Core v6');
 });

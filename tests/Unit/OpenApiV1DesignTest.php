@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(29);
+        ->and($document['paths'])->toHaveCount(30);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -227,9 +227,29 @@ test('protected operations declare scopes and Edge routes use service identity',
     expect($edgeOperations)->toBe([
         'GET /api/v1/sites/{site_key}/camera/demand',
         'GET /api/v1/sites/{site_key}/sync/commands',
+        'GET /api/v1/sites/{site_key}/sync/smart-rules',
         'POST /api/v1/sites/{site_key}/sync/events',
         'POST /api/v1/sites/{site_key}/telemetry/batches',
     ]);
+});
+
+test('Smart Rule feed is Edge-only bounded and excludes dosing or executable scripts', function () {
+    $document = openApiV1Document();
+    $operation = $document['paths']['/api/v1/sites/{site_key}/sync/smart-rules']['get'];
+    $schemas = $document['components']['schemas'];
+
+    expect($operation['security'])->toBe([['edgeBearer' => []]])
+        ->and($operation['x-required-scopes'])->toBe(['sync:read'])
+        ->and($operation['responses'])->toHaveKeys(['200', '304', '403', '404', '409', '422', '503'])
+        ->and($schemas['SmartRuleSnapshotEnvelope']['properties']['data']['maxItems'])->toBe(100)
+        ->and($schemas['SmartRuleSnapshotMeta']['required'])->toContain('revision')
+        ->and($schemas['SmartRuleDefinition']['properties']['actuator_type']['enum'])
+        ->toBe(['water_pump', 'light', 'fan'])
+        ->and($schemas['SmartRuleDefinition']['properties'])->not->toHaveKeys([
+            'amount_ml',
+            'duration_ms',
+            'script',
+        ]);
 });
 
 test('legacy current crop has a key based v1 transition without numeric ids', function () {

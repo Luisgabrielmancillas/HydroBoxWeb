@@ -42,10 +42,10 @@ La API usa dos conexiones separadas:
 
 - `DB_*`: datos propios de Laravel/Web, incluidos memberships y principales
   Edge;
-- `HYDROBOX_CORE_DB_*`: esquema canónico Core v6 (`hydrobox`). Sus tablas de
+- `HYDROBOX_CORE_DB_*`: esquema canónico Core v7 (`hydrobox`). Sus tablas de
   dominio se instalan desde `../Desktop/database/`; Laravel no duplica ese DDL.
 
-Core v6 aún no tiene una dimensión multi-sitio de dominio. Por seguridad,
+Core v7 aún no tiene una dimensión multi-sitio de dominio. Por seguridad,
 `HYDROBOX_CORE_SITE_KEY` es obligatorio y liga esa conexión a un solo sitio;
 una petición para otro sitio se oculta con 404 y una configuración ausente
 falla con 503. El feed catch-up usa además `HYDROBOX_CORE_DEVICE_KEY` para ligar
@@ -128,9 +128,14 @@ no crea credenciales reales ni autoriza deployment.
 Las rutas v1 usan Sanctum, scopes, membresía por sitio, roles humanos y un
 principal Edge separado ligado a sitio/dispositivo. HD-012 ya implementa el
 contrato y `POST /api/v1/sites/{site_key}/sync/events`: persiste receipts
-parciales, deduplica y proyecta cada evento atómicamente sobre Core v6. El
+parciales, deduplica y proyecta cada evento atómicamente sobre Core v7. El
 bootstrap/rotación de credenciales Edge sigue pendiente para la fase de
 seguridad del servidor.
+
+HD-019 añade `GET /api/v1/sites/{site_key}/sync/smart-rules`: entrega únicamente
+reglas habilitadas de Core v7 a la identidad Edge ligada, con scope
+`sync:read`, páginas acotadas, cursor firmado, revisión SHA-256 y ETag fuerte.
+Leer el snapshot no ejecuta comandos ni cambia estado físico.
 
 `WB-004` agrega doce operaciones para commands, dosing y Automation. Commands
 se persisten `pending`; dosing guarda una intención propia en ml y nunca
@@ -140,7 +145,7 @@ simulan como éxito.
 
 La implementación incremental continúa en el
 [Epic Web #1](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/1).
-Core v6 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
+Core v7 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
 siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
 migrations Laravel.
 
@@ -218,7 +223,7 @@ entrypoint productivo y solo consume golden fixtures versionados.
 
 El endpoint Edge `POST /api/v1/sites/{site_key}/sync/events` exige Sanctum,
 scope `sync:write`, sitio/dispositivo coincidentes e `Idempotency-Key` igual al
-`batch_uuid`. Core v6 conserva batch, eventos aceptados y receipts terminales;
+`batch_uuid`. Core v7 conserva batch, eventos aceptados y receipts terminales;
 un retry idéntico devuelve `duplicate` sin reproyectar. Validación o conflicto
 permanente produce un receipt `rejected` por evento, mientras un fallo de
 infraestructura revierte el batch completo.
