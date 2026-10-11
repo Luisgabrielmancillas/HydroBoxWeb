@@ -62,7 +62,8 @@ Mobile publicó `7edf927`, conserva CSP y su CI `38107521544` verifica 12 Node,
 JVM/lint/APK. El bloqueo audit Web histórico en `38107523680` se resolvió con
 Tailwind 4 aceptado/publicado en `c5c7b8d`: CI `38115890458` backend/frontend
 SUCCESS, audit 0, 223 Laravel y 20 Node. Ver FRONTEND_TAILWIND4_IMPLEMENTATION.md.
-La repetición transversal de ambos commits sigue pendiente de publicar el nuevo
-workflow Desktop con autorización; su verde histórico no prueba estos cambios.
+Pins publicados con autorización en Desktop `1fa25e6`: nueva transversal
+`38116391101` SUCCESS. Artifact confirma Web `c5c7b8d` y Mobile `7edf927`,
+seis fronteras y Android Node/JVM/lint/APK verdes; no es vídeo ni deployment real.
 No se verificaron WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
 #27/Web #10/Mobile #10 permanecen abiertos hasta el resto de criterios.

@@ -74,9 +74,12 @@ avisos, 223 Laravel/2440 assertions, npm audit 0, Vite build, 13 Node cámara y
 7 Node estilos, sobre PHP 8.3 y Node 22/Linux. Los runs rojos anteriores son
 históricos y no se borran ni se presentan como runs verdes.
 SEC-WEB-01 y CAM-03 quedan verificados por sus CI propietarias a nivel software.
-Mobile `7edf927` tiene CI `38107521544` verde. Desktop prepara pins inmutables
-de ambos commits; publicar ese nuevo workflow requiere su propia autorización
-y luego repetir la transversal. No atribuirle aún el SUCCESS del spine anterior.
+Mobile `7edf927` tiene CI `38107521544` verde. Pins inmutables publicados en
+Desktop `1fa25e6` con autorización; spine `38116391101` SUCCESS. Su artifact
+confirma esas tres refs, outcome=passed y seis fronteras: contratos, Sync, MQTT,
+simulación Core/Edge/Firmware, Web focal y Android. No es hardware/deployment
+ni verificación de cambios Desktop ERR-02 posteriores. El checkpoint Web
+`248985d` también tiene CI `38116395335` backend/frontend SUCCESS.
 La CI frontend no instala Composer: genera app-Bg1cRZQg.css en lugar del
 app-BYa5qUuI.css versionado/revisado con vendor instalado. Reproducción aislada
 Linux/Node 22 confirma la causa: sin vistas vendor faltan solo seis utilities
