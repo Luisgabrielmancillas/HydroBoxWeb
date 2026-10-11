@@ -497,6 +497,17 @@
             let   cameraSessionUuid = null;
             let   cameraWhepResourceUrl = null;
             let   cameraPlaybackToken = null;
+            let   cameraGeneration = 0;
+            let   cameraExpiryTimer = null;
+            const cameraRelayOrigin = @json($cameraRelayOrigin);
+
+            async function closeCameraApi(sessionUuid) {
+                if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionUuid || '')) return;
+                await fetch(`/scada/camera-sessions/${encodeURIComponent(sessionUuid)}`, {
+                    method: 'DELETE', redirect: 'error', cache: 'no-store',
+                    headers: { 'X-CSRF-TOKEN': csrfTokenMeta?.content || '' }, keepalive: true,
+                }).catch(() => {});
+            }
 
             function setCameraState(isOn) {
                 cameraIsOn = isOn;
@@ -533,18 +544,24 @@
             async function waitForIceGathering(peer) {
                 if (peer.iceGatheringState === 'complete') return;
                 await new Promise((resolve) => {
-                    const timeout = window.setTimeout(resolve, 5000);
-                    const changed = () => {
-                        if (peer.iceGatheringState !== 'complete') return;
+                    const done = () => {
                         window.clearTimeout(timeout);
                         peer.removeEventListener('icegatheringstatechange', changed);
                         resolve();
+                    };
+                    const timeout = window.setTimeout(done, 5000);
+                    const changed = () => {
+                        if (peer.iceGatheringState !== 'complete') return;
+                        done();
                     };
                     peer.addEventListener('icegatheringstatechange', changed);
                 });
             }
 
             async function closeCameraSession() {
+                cameraGeneration++;
+                window.clearTimeout(cameraExpiryTimer);
+                cameraExpiryTimer = null;
                 const sessionUuid = cameraSessionUuid;
                 const whepResourceUrl = cameraWhepResourceUrl;
                 const playbackToken = cameraPlaybackToken;
@@ -555,77 +572,106 @@
                 cameraPeer = null;
                 if (cameraStream) {
                     cameraStream.srcObject = null;
+                    cameraStream.onplaying = null;
                     cameraStream.hidden = true;
                 }
                 setCameraState(false);
                 if (whepResourceUrl && playbackToken) {
-                    await fetch(whepResourceUrl, {
+                    await window.HydroBoxCameraMedia.mediaFetch(whepResourceUrl, playbackToken, cameraRelayOrigin, {
                         method: 'DELETE',
-                        headers: { 'Authorization': `Bearer ${playbackToken}` },
                         keepalive: true,
                     }).catch(() => {});
                 }
                 if (sessionUuid) {
-                    await fetch(`/scada/camera-sessions/${encodeURIComponent(sessionUuid)}`, {
-                        method: 'DELETE',
-                        headers: { 'X-CSRF-TOKEN': csrfTokenMeta?.content || '' },
-                        keepalive: true,
-                    }).catch(() => {});
+                    await closeCameraApi(sessionUuid);
                 }
             }
 
             async function connectCamera() {
                 if (!cameraConnect || !cameraStream || cameraPeer) return;
                 cameraConnect.disabled = true;
+                const generation = ++cameraGeneration;
                 cameraEmptyText.textContent = 'Autorizando sesión…';
                 try {
+                    const boundary = window.HydroBoxCameraMedia;
+                    if (!boundary || !cameraRelayOrigin) throw new Error('camera_boundary_unavailable');
                     const sessionResponse = await fetch('/scada/camera-sessions', {
                         method: 'POST',
+                        redirect: 'error', cache: 'no-store',
                         headers: {
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': csrfTokenMeta?.content || '',
                             'Idempotency-Key': crypto.randomUUID(),
                         },
                     });
-                    if (!sessionResponse.ok) throw new Error('camera_session_rejected');
+                    if (sessionResponse.status !== 201) throw new Error('camera_session_rejected');
                     const session = (await sessionResponse.json()).data;
+                    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session?.session_uuid || '')) throw new Error('camera_session_invalid');
+                    if (generation !== cameraGeneration) {
+                        await closeCameraApi(session.session_uuid);
+                        return;
+                    }
                     cameraSessionUuid = session.session_uuid;
+                    const playbackUrl = boundary.mediaUrl(session.playback_url, cameraRelayOrigin);
+                    const expiresAt = Date.parse(session.expires_at);
+                    if (session.transport !== 'webrtc-whep' || session.status !== 'requested'
+                        || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error('camera_session_invalid');
                     cameraPlaybackToken = session.access_token;
+                    cameraExpiryTimer = window.setTimeout(() => {
+                        void closeCameraSession();
+                        cameraEmptyState.hidden = false;
+                        cameraEmptyText.textContent = 'Sesión de cámara expirada';
+                        cameraConnect.disabled = false;
+                    }, Math.min(expiresAt - Date.now(), 2147483647));
                     const peer = new RTCPeerConnection();
                     cameraPeer = peer;
                     peer.addTransceiver('video', { direction: 'recvonly' });
                     peer.addEventListener('track', (event) => {
-                        cameraStream.srcObject = event.streams[0];
+                        if (generation !== cameraGeneration) return;
+                        cameraStream.srcObject = event.streams[0] || new MediaStream([event.track]);
                         cameraStream.hidden = false;
+                    });
+                    cameraStream.onplaying = () => {
+                        if (generation !== cameraGeneration || !cameraStream.srcObject) return;
                         cameraEmptyState.hidden = true;
                         setCameraState(true);
-                    });
+                    };
                     peer.addEventListener('connectionstatechange', () => {
+                        if (generation !== cameraGeneration) return;
                         if (['failed', 'closed', 'disconnected'].includes(peer.connectionState)) {
-                            setCameraState(false);
+                            void closeCameraSession();
                             cameraEmptyState.hidden = false;
                             cameraEmptyText.textContent = 'Cámara desconectada';
+                            cameraConnect.disabled = false;
                         }
                     });
                     await peer.setLocalDescription(await peer.createOffer());
                     await waitForIceGathering(peer);
-                    const whep = await fetch(session.playback_url, {
+                    if (generation !== cameraGeneration) return;
+                    const whep = await boundary.mediaFetch(playbackUrl, session.access_token, cameraRelayOrigin, {
                         method: 'POST',
                         headers: {
-                            'Authorization': `Bearer ${session.access_token}`,
                             'Content-Type': 'application/sdp',
                         },
                         body: peer.localDescription.sdp,
                         cache: 'no-store',
                     });
-                    if (!whep.ok) throw new Error('camera_media_rejected');
+                    if (whep.status !== 201) throw new Error('camera_media_rejected');
                     const resourceLocation = whep.headers.get('Location');
-                    cameraWhepResourceUrl = resourceLocation
-                        ? new URL(resourceLocation, session.playback_url).toString()
-                        : null;
-                    await peer.setRemoteDescription({ type: 'answer', sdp: await whep.text() });
+                    const resource = boundary.mediaUrl(resourceLocation, cameraRelayOrigin, playbackUrl);
+                    if (generation !== cameraGeneration) {
+                        await boundary.mediaFetch(resource, session.access_token, cameraRelayOrigin,
+                            { method: 'DELETE', keepalive: true }).catch(() => {});
+                        return;
+                    }
+                    cameraWhepResourceUrl = resource;
+                    const sdp = await boundary.readSdp(whep);
+                    if (generation !== cameraGeneration) return;
+                    await peer.setRemoteDescription({ type: 'answer', sdp });
+                    if (generation !== cameraGeneration) return;
                     cameraEmptyText.textContent = 'Conectando vídeo…';
                 } catch (_) {
+                    if (generation !== cameraGeneration) return;
                     await closeCameraSession();
                     cameraEmptyState.hidden = false;
                     cameraEmptyText.textContent = 'No fue posible conectar la cámara';

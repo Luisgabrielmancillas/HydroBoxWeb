@@ -95,6 +95,7 @@ if (-not $SkipInstall) {
 }
 
 Invoke-Checked -Label 'Build Vite' -Executable $npm -Arguments @('run', 'build')
+Invoke-Checked -Label 'Camera media boundary' -Executable $npm -Arguments @('run', 'test:camera')
 Invoke-Checked -Label 'Confirmar locks sin cambios' -Executable 'git' -Arguments @(
     'diff', '--exit-code', '--', 'composer.lock', 'package-lock.json'
 )

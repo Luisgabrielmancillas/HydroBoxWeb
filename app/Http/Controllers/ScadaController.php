@@ -6,6 +6,7 @@ use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
 use App\Models\User;
 use App\Services\Camera\CameraSessionService;
+use App\Services\Camera\CameraRelayOrigin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class ScadaController extends Controller
                 && auth()->user()->role === 'admin',
             'canViewCamera' => auth()->user() instanceof User
                 && $this->canUseCamera(auth()->user()),
+            'cameraRelayOrigin' => CameraRelayOrigin::configured(),
         ]);
     }
 

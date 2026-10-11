@@ -36,6 +36,19 @@ function cameraUser(array $abilities = ['camera:read'], string $role = 'usuario'
     return $user;
 }
 
+it('rejects unsafe relay URLs before minting any grant', function (string $url) {
+    cameraUser();
+    config()->set('hydrobox.camera.relay_base_url', $url);
+    $this->postJson('/api/v1/sites/university-lab/camera-sessions', [], [
+        'Idempotency-Key' => 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    ])->assertStatus(503)->assertJsonPath('code', 'camera.unavailable');
+    expect(DB::table('api_camera_sessions')->count())->toBe(0);
+})->with([
+    'http://media.example.test', 'https://user:pass@media.example.test',
+    'https://media.example.test?secret=x', 'https://media.example.test#fragment',
+    "https://media.example.test\n", 'https://media.example.test:0',
+]);
+
 it('creates an idempotent ephemeral WHEP session without storing its token', function () {
     cameraUser();
     $key = '11111111-1111-4111-8111-111111111111';

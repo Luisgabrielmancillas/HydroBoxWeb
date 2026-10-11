@@ -194,7 +194,7 @@ final class CameraSessionService
         }
         $url = (string) config('hydrobox.camera.relay_base_url');
         $key = (string) config('hydrobox.camera.signing_key');
-        if (! str_starts_with(strtolower($url), 'https://') || strlen($key) < 32) {
+        if (CameraRelayOrigin::fromUrl($url) === null || strlen($key) < 32) {
             throw new ApiV1Exception(503, 'camera.unavailable', 'Camera unavailable', 'Camera streaming is not configured safely.');
         }
     }

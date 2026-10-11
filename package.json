@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:camera": "node --test tests/js/*.test.js",
     "build": "vite build",
     "dev": "vite"
   },

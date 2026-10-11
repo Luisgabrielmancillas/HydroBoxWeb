@@ -1,6 +1,9 @@
 import './bootstrap';
 
 import Alpine from 'alpinejs';
+import * as cameraMediaSecurity from './camera-media-security';
+
+window.HydroBoxCameraMedia = Object.freeze(cameraMediaSecurity);
 
 window.Alpine = Alpine;
 
@@ -58,4 +61,3 @@ links.forEach(link => {
     });
 });
 })();
-
