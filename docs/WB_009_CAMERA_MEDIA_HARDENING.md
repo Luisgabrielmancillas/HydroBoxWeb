@@ -58,7 +58,8 @@ cámara, Jetson, broker, credenciales reales o migración de DB persistente.
 
 ## Siguiente frontera
 
-Mobile ya tiene una guarda propia local con 12 pruebas Node, conservando CSP;
-JVM/lint/APK aún necesitan CI propietaria. Este corte no afirma haber
-verificado Android, WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
+Mobile publicó `7edf927`, conserva CSP y su CI `38107521544` verifica 12 Node,
+JVM/lint/APK. Web `20f6f97` publicado mantiene backend verde, frontend audit
+bloqueado en `38107523680`; el diseño Tailwind 4 aún es propuesto, no aceptado.
+No se verificaron WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
 #27/Web #10/Mobile #10 permanecen abiertos hasta el resto de criterios.

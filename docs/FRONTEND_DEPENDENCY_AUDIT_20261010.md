@@ -8,9 +8,11 @@ JavaScript remotas quedaron skipped por el gate. No llamar a este run verde
 ni actualizar aún el pin Web de la CI transversal.
 
 El lock publicado contenía concurrently 9.2.4 → shell-quote 1.9.0 y source-map-js
-1.2.1. Se actualizaron localmente solo concurrently 9.2.5 → shell-quote 1.12.0 y
+1.2.1. Se actualizaron en `20f6f97` solo concurrently 9.2.5 → shell-quote 1.12.0 y
 source-map-js 1.2.2, dentro de los rangos existentes. No package.json/Composer,
 API, DB, CSS fuente ni upgrade mayor. Assets recompilados idénticos.
+Commit publicado con autorización; repetición `38107523680`: backend SUCCESS,
+frontend audit FAILURE con las 7 entradas restantes; no error nuevo de cámara.
 
 Los avisos corregidos son [shell-quote](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
 (parche >=1.11.0) y [source-map-js](https://github.com/advisories/GHSA-68fv-2mgg-jv7q)
@@ -48,3 +50,5 @@ slice propietario independiente: revisar PostCSS/plugins/forms/config,
 equivalencia visual de las páginas y criterio de rollback. La implementación
 mayor requiere confirmar ese alcance; no usar overrides mayores ciegos ni
 presentar un árbol omitido de npm audit como remediación. Piloto sigue gated.
+`FRONTEND_TAILWIND4_MIGRATION_DESIGN.md` contiene la propuesta y el probe
+lock-only aislado con 0 avisos; **no implementación ni aceptación visual**.
