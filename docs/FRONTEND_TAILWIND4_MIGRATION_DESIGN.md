@@ -1,6 +1,6 @@
 # SEC-WEB-01 — migración frontend propuesta
 
-2026-10-10. **ACCEPTED (DEC-081) / IMPLEMENTED LOCALLY / PUSH Y CI PENDIENTES**.
+2026-10-10. **ACCEPTED (DEC-081) / PUBLICADO `c5c7b8d` / CI `38115890458` SUCCESS**.
 El usuario aceptó la propuesta y los mínimos Web. Ver
 `FRONTEND_TAILWIND4_IMPLEMENTATION.md` para cambio/evidencia. El diseño inicial
 y el probe de abajo conservan trazabilidad; no deployment, API, DB o hardware.
@@ -88,7 +88,8 @@ no declararlo una solución de seguridad ni desplegar el rollback como piloto.
 
 ## Decisión requerida
 
-Aceptación del corte mayor y mínimos Web confirmada por el usuario. El push de
-los checkpoints previos fue autorizado y realizado; el nuevo código todavía
-requiere su propia autorización de publicación. No se ejecutó audit fix --force.
-#27/Web #10/Mobile #10 no se cierran por el diseño ni las pruebas locales.
+Aceptación del corte mayor y mínimos Web confirmada por el usuario. El push del
+módulo `c5c7b8d` fue autorizado y realizado; backend/frontend de `38115890458`
+pasaron audits, tests y build. No se ejecutó audit fix --force.
+La siguiente unidad es repetir el spine con pins verificados, no cerrar
+#27/Web #10/Mobile #10 ni asumir infraestructura o acceptance física.

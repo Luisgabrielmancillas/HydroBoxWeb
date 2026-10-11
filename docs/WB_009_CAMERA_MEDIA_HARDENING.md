@@ -1,7 +1,7 @@
 # CAM-03 — frontera media Web, primer corte de WB-009
 
-2026-10-10. **Publicado en `4f24b43`, backend CI verde / frontend bloqueado
-por auditoría de dependencias, sin media física.** Forma parte del hardening
+2026-10-10. **Publicado en `4f24b43`; baseline posterior `c5c7b8d` verificado en
+CI `38115890458` backend/frontend SUCCESS, sin media física.** Forma parte del hardening
 previo al piloto, no reabre WB-008 ni cambia
 contratos API v1, roles/scopes, tablas, principal UUID o TTL del servidor.
 
@@ -59,8 +59,10 @@ cámara, Jetson, broker, credenciales reales o migración de DB persistente.
 ## Siguiente frontera
 
 Mobile publicó `7edf927`, conserva CSP y su CI `38107521544` verifica 12 Node,
-JVM/lint/APK. Web `20f6f97` publicado mantiene backend verde, frontend audit
-bloqueado en `38107523680`; Tailwind 4 ya fue aceptado e implementado localmente
-con audit 0, nuevo push/CI aún pendientes. Ver FRONTEND_TAILWIND4_IMPLEMENTATION.md.
+JVM/lint/APK. El bloqueo audit Web histórico en `38107523680` se resolvió con
+Tailwind 4 aceptado/publicado en `c5c7b8d`: CI `38115890458` backend/frontend
+SUCCESS, audit 0, 223 Laravel y 20 Node. Ver FRONTEND_TAILWIND4_IMPLEMENTATION.md.
+La repetición transversal de ambos commits sigue pendiente de publicar el nuevo
+workflow Desktop con autorización; su verde histórico no prueba estos cambios.
 No se verificaron WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
 #27/Web #10/Mobile #10 permanecen abiertos hasta el resto de criterios.

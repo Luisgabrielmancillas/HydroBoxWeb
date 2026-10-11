@@ -1,6 +1,6 @@
 # Auditoría frontend — SEC-WEB-01
 
-## Resultado confirmado
+## Resultado histórico confirmado
 
 Push autorizado `4f24b43`; CI `38106924831`: **backend SUCCESS / frontend
 FAILURE en npm audit**. Laravel 223/2440 assertions pasa; build y pruebas
@@ -19,7 +19,7 @@ Los avisos corregidos son [shell-quote](https://github.com/advisories/GHSA-pqg4-
 (parche 1.2.2). No se demostró explotación en HydroBox; son hallazgos del árbol
 de herramientas de desarrollo/build, no prueba de inyección o DoS reales.
 
-## Bloqueo que sigue abierto
+## Bloqueo histórico de Tailwind 3
 
 Tras el ajuste, `npm audit --audit-level=high --omit=optional` todavía falla:
 **7 entradas (5 high, 2 moderate)**. Son entradas propagadas por dependencias,
@@ -50,7 +50,10 @@ slice propietario independiente: revisar PostCSS/plugins/forms/config,
 equivalencia visual de las páginas y criterio de rollback. La implementación
 mayor requiere confirmar ese alcance; no usar overrides mayores ciegos ni
 presentar un árbol omitido de npm audit como remediación. Piloto sigue gated.
-El usuario aceptó DEC-081. `FRONTEND_TAILWIND4_IMPLEMENTATION.md` registra
-el módulo local con audit 0 y regresiones/build/UI sintética; la CI publicada
-anterior sigue roja hasta un nuevo push autorizado y verificado. No borrar
-esa evidencia histórica ni confundir el probe con acceptance física.
+El usuario aceptó DEC-081. `c5c7b8d` fue publicado con autorización y el run
+`38115890458` terminó SUCCESS: backend Composer audit sin avisos y 223 Laravel
+(2440 assertions); frontend npm audit 0, build, 13 Node cámara y 7 Node estilos.
+`FRONTEND_TAILWIND4_IMPLEMENTATION.md` registra el módulo y QA sintética.
+SEC-WEB-01 queda resuelto a nivel build/CI para este commit; no es garantía de
+seguridad futura/integral, acceptance física ni spine nuevo ya verificado.
+No borrar la evidencia histórica ni confundir el probe con acceptance física.

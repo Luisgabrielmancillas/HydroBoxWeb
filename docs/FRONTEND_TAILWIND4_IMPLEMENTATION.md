@@ -1,8 +1,9 @@
-# SEC-WEB-01 — Tailwind 4, corte implementado localmente
+# SEC-WEB-01 — Tailwind 4, corte publicado y verificado
 
 2026-10-10. DEC-081 fue aceptada por el usuario: migración **solo Web**, UI y
-funciones preservadas, navegadores modernos. Implementación local; **push y
-CI propietaria nuevos todavía pendientes**. No cerrar #27/Web #10 por este corte.
+funciones preservadas, navegadores modernos. `c5c7b8d` publicado con autorización;
+**CI propietaria `38115890458` SUCCESS en backend y frontend**.
+No cerrar #27/Web #10 por este corte.
 
 ## Cambio real
 
@@ -68,8 +69,21 @@ credentials, API, DB, broker, publisher/Jetson o deployment reales.
 
 ## Continuidad
 
-El último run publicado Web todavía falla audit sobre el código anterior.
-Publicar este módulo requiere nueva autorización y verificar backend/frontend
-CI antes de dar SEC-WEB-01/CAM-03 por cerrados a nivel software o actualizar
-pins de la transversal. Mobile `7edf927` ya tiene CI `38107521544` verde.
+El run `38115890458` verifica el SHA completo de `c5c7b8d`: Composer audit sin
+avisos, 223 Laravel/2440 assertions, npm audit 0, Vite build, 13 Node cámara y
+7 Node estilos, sobre PHP 8.3 y Node 22/Linux. Los runs rojos anteriores son
+históricos y no se borran ni se presentan como runs verdes.
+SEC-WEB-01 y CAM-03 quedan verificados por sus CI propietarias a nivel software.
+Mobile `7edf927` tiene CI `38107521544` verde. Desktop prepara pins inmutables
+de ambos commits; publicar ese nuevo workflow requiere su propia autorización
+y luego repetir la transversal. No atribuirle aún el SUCCESS del spine anterior.
+La CI frontend no instala Composer: genera app-Bg1cRZQg.css en lugar del
+app-BYa5qUuI.css versionado/revisado con vendor instalado. Reproducción aislada
+Linux/Node 22 confirma la causa: sin vistas vendor faltan solo seis utilities
+no usadas por Blade/JS de HydroBox, sin cambios en declaraciones compartidas.
+Con las mismas vistas de paginación instaladas, Linux y Windows generan CSS
+byte-idéntico (SHA256 8d76cce5b3eb76a967586f4135f9aea960f69866b78d7620a47760c398371327).
+No afirmar igualdad byte a byte entre jobs con inputs distintos ni introducir
+un rediseño para eliminar utilities inactivas. Contenedores temporales cerrados;
+comparación fuera de Git en el directorio de evidencia local.
 Los gates operativos/de cámara real, CTRL-01, PERF-01 y ERR-02 siguen vigentes.
