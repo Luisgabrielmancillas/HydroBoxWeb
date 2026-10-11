@@ -53,10 +53,10 @@
              dark:bg-slate-950 dark:text-slate-100">
 
   <!-- Navbar -->
-  <header class="sticky top-0 z-40 backdrop-blur supports-[backdrop-filter]:bg-white/70 dark:supports-[backdrop-filter]:bg-slate-950/60 border-b border-slate-200 dark:border-white/5 transition">
+  <header class="sticky top-0 z-40 backdrop-blur-sm supports-[backdrop-filter]:bg-white/70 dark:supports-[backdrop-filter]:bg-slate-950/60 border-b border-slate-200 dark:border-white/5 transition">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
       <a href="/" class="flex items-center gap-3">
-        <img src="{{ asset('images/logo.png') }}" alt="Logo" class="h-10 w-10 rounded-xl shadow-sm">
+        <img src="{{ asset('images/logo.png') }}" alt="Logo" class="h-10 w-10 rounded-xl shadow-xs">
         <span class="text-sm sm:text-base font-semibold tracking-wide">HydroBox | Sistema Hidropónico</span>
       </a>
 
@@ -85,7 +85,7 @@
         x-init="setTimeout(() => show = false, 5000)"
         x-show="show"
         x-transition.opacity.duration.300ms
-        class="border-b border-gray-200 dark:border-white/5 bg-white/70 dark:bg-gray-900/60 backdrop-blur">
+        class="border-b border-gray-200 dark:border-white/5 bg-white/70 dark:bg-gray-900/60 backdrop-blur-sm">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
         @if (session('error'))
           <div class="relative rounded-lg px-4 py-2 text-sm font-medium
@@ -119,7 +119,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-14 pb-12">
       <div class="grid lg:grid-cols-2 items-center gap-10">
         <div class="space-y-6">
-          <h1 class="text-4xl sm:text-5xl font-black leading-tight">
+          <h1 class="text-4xl sm:text-5xl font-black leading-tight sm:leading-none">
             Hidroponía con <span class="bg-gradient-to-tr from-emerald-400 to-sky-400 bg-clip-text text-transparent">HydroBox</span>, control total y cosechas constantes.
           </h1>
           <p class="muted leading-relaxed">

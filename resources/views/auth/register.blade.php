@@ -94,7 +94,7 @@
             <!-- Aceptar todo -->
             <label class="flex items-start gap-2 select-none">
                 <input type="checkbox"
-                       class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm
+                       class="mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 text-indigo-600 shadow-xs
                               focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                        data-accept-all>
                 <span class="leading-snug">
@@ -109,7 +109,7 @@
                     <input type="checkbox"
                         name="accept_terms"
                         required
-                        class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm
+                        class="mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 text-indigo-600 shadow-xs
                                 focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                         data-accept-terms>
                     <button type="button"
@@ -125,7 +125,7 @@
                     <input type="checkbox"
                         name="accept_privacy"
                         required
-                        class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm
+                        class="mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 text-indigo-600 shadow-xs
                                 focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                         data-accept-privacy>
                     <button type="button"

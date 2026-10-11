@@ -1,6 +1,4 @@
 export default {
-    plugins: {
-        tailwindcss: {},
-        autoprefixer: {},
-    },
+    // Tailwind and prefixing belong to @tailwindcss/vite, not a second compiler.
+    plugins: {},
 };

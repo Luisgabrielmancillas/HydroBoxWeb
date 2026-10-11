@@ -10,7 +10,7 @@
                 </h2>
             </div>
 
-            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                 Hortaliza seleccionada:
                 @if(!empty($selectedCrop))
@@ -24,7 +24,7 @@
 
     {{-- Móvil --}}
     <div class="block md:hidden min-h-screen bg-slate-50 px-4 py-8 dark:bg-slate-950">
-        <div class="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-100 text-3xl dark:bg-cyan-500/15">
                 🖥️
             </div>
@@ -45,7 +45,7 @@
 
         {{-- Card superior con ancho igual al resto de vistas --}}
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="relative p-6 lg:p-8">
                     <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/10 via-transparent to-emerald-500/10"></div>
 
@@ -66,24 +66,24 @@
                         </div>
 
                         <div class="grid grid-cols-3 gap-3">
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <p class="text-2xl font-black text-cyan-600 dark:text-cyan-300">6</p>
                                 <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Sensores</p>
                             </div>
 
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <p class="text-2xl font-black text-emerald-600 dark:text-emerald-300">{{ count($actuatorStates) }}</p>
                                 <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Actuadores</p>
                             </div>
 
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <p class="text-2xl font-black {{ $canControlActuators ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}">
                                     {{ $canControlActuators ? 'Admin' : 'Vista' }}
                                 </p>
                                 <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Control</p>
                             </div>
 
-                            <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
                                     Estado de la interfaz
                                 </p>
@@ -97,7 +97,7 @@
                 </div>
             </section>
 
-            <section class="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
@@ -169,7 +169,7 @@
                             {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
 
                     <button id="lampToggle"
-                            class="border-none bg-transparent p-0 transition duration-300 hover:scale-105 focus:outline-none">
+                            class="border-none bg-transparent p-0 transition duration-300 hover:scale-105 focus:outline-hidden">
                         <img id="lampImage"
                              src="{{ asset('images/lampara.png') }}"
                              alt="Lámpara"
@@ -319,7 +319,7 @@
                     <img id="terminologiaImage"
                          src="{{ asset('images/terminologia.jpeg') }}"
                          alt="Terminología"
-                         class="w-96 h-auto border border-black shadow-sm">
+                         class="w-96 h-auto border border-black shadow-xs">
                 </div>
             </div>
         </div>
@@ -327,7 +327,7 @@
 
     {{-- MODAL DOSIFICACIÓN --}}
     <div id="doseModalOverlay"
-         class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+         class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
         <div class="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
 
             <div class="border-b border-slate-200 p-6 dark:border-slate-800">
@@ -395,7 +395,7 @@
                             type="number"
                             min="0"
                             max="10"
-                            class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm focus:border-cyan-400 focus:ring-cyan-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                            class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-cyan-400 focus:ring-cyan-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
                     </label>
 

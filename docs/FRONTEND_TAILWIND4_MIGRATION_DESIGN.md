@@ -1,8 +1,9 @@
 # SEC-WEB-01 — migración frontend propuesta
 
-2026-10-10. **PROPOSED / IMPLEMENTACIÓN MAYOR PENDIENTE DE ACEPTACIÓN**.
-No se han cambiado package.json, lock, Vite/PostCSS, CSS, templates o assets
-del repo como parte de esta propuesta. No deployment, API, DB o hardware.
+2026-10-10. **ACCEPTED (DEC-081) / IMPLEMENTED LOCALLY / PUSH Y CI PENDIENTES**.
+El usuario aceptó la propuesta y los mínimos Web. Ver
+`FRONTEND_TAILWIND4_IMPLEMENTATION.md` para cambio/evidencia. El diseño inicial
+y el probe de abajo conservan trazabilidad; no deployment, API, DB o hardware.
 
 ## Por qué un corte propio
 
@@ -41,7 +42,7 @@ También se comprobó ausencia de braces, micromatch, fast-glob, postcss-nested
 y postcss-selector-parser en ese árbol. No garantiza audit futuro, build,
 compatibilidad visual, browser ni seguridad integral. El lock de Web no cambió.
 
-## Alcance recomendado, aún no aceptado
+## Alcance aceptado
 
 1. Fijar versiones del candidato y registrar @tailwindcss/vite en Vite.
    Retirar solamente configuración/deps PostCSS ya reemplazadas; no actualizar
@@ -87,7 +88,7 @@ no declararlo una solución de seguridad ni desplegar el rollback como piloto.
 
 ## Decisión requerida
 
-Aceptar el corte mayor Tailwind 4 y navegadores mínimos de Web, preservando
-diseño/funciones/API. No ejecutar upgrade automático/force antes de esa
-aceptación. El checkpoint documental puede publicarse con autorización distinta
-de implementación. #27/Web #10/Mobile #10 no se cierran por este diseño.
+Aceptación del corte mayor y mínimos Web confirmada por el usuario. El push de
+los checkpoints previos fue autorizado y realizado; el nuevo código todavía
+requiere su propia autorización de publicación. No se ejecutó audit fix --force.
+#27/Web #10/Mobile #10 no se cierran por el diseño ni las pruebas locales.

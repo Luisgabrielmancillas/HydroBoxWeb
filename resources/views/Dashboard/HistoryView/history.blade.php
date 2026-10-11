@@ -24,7 +24,7 @@
                     Exportar PDF
                 </button>
 
-                <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                     Hortaliza seleccionada:
                     @if(!empty($selectedCrop))
@@ -41,7 +41,7 @@
         <div class="mx-auto max-w-7xl space-y-6">
 
             {{-- Hero --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="relative p-6 lg:p-8">
                     <div class="absolute inset-0 bg-gradient-to-br from-sky-500/10 via-transparent to-emerald-500/10"></div>
 
@@ -64,7 +64,7 @@
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
-                            {{-- <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            {{-- <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
                                     Vista
                                 </p>
@@ -73,7 +73,7 @@
                                 </p>
                             </div>
 
-                            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
                                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
                                     Cultivo
                                 </p>
@@ -82,7 +82,7 @@
                                 </p>
                             </div> --}}
 
-                            <div class="col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            <div class="col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <div class="flex items-center justify-between gap-4">
                                     <div>
                                         <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
@@ -104,7 +104,7 @@
             </section>
 
             {{-- Gráficas --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
                     <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                         <div>
@@ -125,7 +125,7 @@
                                     Sensor
                                 </span>
                                 <select id="sensorSelect"
-                                        class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition focus:border-sky-400 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                        class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition focus:border-sky-400 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                                     <option value="all" {{ $initialSensor==='all'?'selected':'' }}>Todos los sensores</option>
                                     <option value="humedad">Humedad</option>
                                     <option value="temp_ambiente">Temperatura ambiente</option>
@@ -141,7 +141,7 @@
                                     Rango de gráficas
                                 </span>
                                 <select id="rangeSelect"
-                                        class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition focus:border-sky-400 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                        class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition focus:border-sky-400 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                                     <option value="all">Todos</option>
                                     <option value="week" {{ $initialRange==='week'?'selected':'' }}>Última semana</option>
                                     <option value="month">Último mes</option>
@@ -161,7 +161,7 @@
             </section>
 
             {{-- Registros --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
                     <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                         <div>
@@ -181,7 +181,7 @@
                                 Rango de tabla
                             </span>
                             <select id="tableRangeSelect"
-                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition focus:border-sky-400 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition focus:border-sky-400 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                                 <option value="week" {{ $tableRange==='week'?'selected':'' }}>Última semana</option>
                                 <option value="month" {{ $tableRange==='month'?'selected':'' }}>Último mes</option>
                                 <option value="semester" {{ $tableRange==='semester'?'selected':'' }}>Último semestre</option>
@@ -226,7 +226,7 @@
 
     {{-- Modal Exportar PDF --}}
     <div id="hb-export-modal" class="fixed inset-0 z-50 hidden">
-        <div class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"></div>
+        <div class="absolute inset-0 bg-slate-950/70 backdrop-blur-xs"></div>
 
         <div class="relative flex h-full w-full items-center justify-center p-4">
             <div class="w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
@@ -266,7 +266,7 @@
                             </span>
                             <select name="crop"
                                     id="hb-export-crop"
-                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     required>
                                 <option value="">Selecciona una opción</option>
                                 <option value="all">Todas</option>
@@ -284,7 +284,7 @@
                             </span>
                             <select name="sensor"
                                     id="hb-export-sensor"
-                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     required>
                                 <option value="">Selecciona una opción</option>
                                 <option value="all">Todos los sensores</option>
@@ -303,7 +303,7 @@
                             </span>
                             <select name="range"
                                     id="hb-export-range"
-                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     required>
                                 <option value="">Selecciona una opción</option>
                                 <option value="week">Última semana</option>
@@ -320,7 +320,7 @@
                             </span>
                             <select name="tableRange"
                                     id="hb-export-table-range"
-                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                    class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-rose-400 focus:ring-rose-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     required>
                                 <option value="">Selecciona una opción</option>
                                 <option value="week">Última semana</option>

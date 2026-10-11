@@ -50,5 +50,7 @@ slice propietario independiente: revisar PostCSS/plugins/forms/config,
 equivalencia visual de las páginas y criterio de rollback. La implementación
 mayor requiere confirmar ese alcance; no usar overrides mayores ciegos ni
 presentar un árbol omitido de npm audit como remediación. Piloto sigue gated.
-`FRONTEND_TAILWIND4_MIGRATION_DESIGN.md` contiene la propuesta y el probe
-lock-only aislado con 0 avisos; **no implementación ni aceptación visual**.
+El usuario aceptó DEC-081. `FRONTEND_TAILWIND4_IMPLEMENTATION.md` registra
+el módulo local con audit 0 y regresiones/build/UI sintética; la CI publicada
+anterior sigue roja hasta un nuevo push autorizado y verificado. No borrar
+esa evidencia histórica ni confundir el probe con acceptance física.

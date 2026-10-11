@@ -10,7 +10,7 @@
                 </h2>
             </div>
 
-            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                 Hortaliza seleccionada:
                 @if(!empty($selectedCrop))
@@ -35,7 +35,7 @@
         <div class="mx-auto max-w-7xl space-y-6">
 
             {{-- Hero --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="relative p-6 lg:p-8">
                     <div class="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-500/10"></div>
 
@@ -57,7 +57,7 @@
                         </div>
 
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {{-- <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            {{-- <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
                                     Usuarios
                                 </p>
@@ -66,7 +66,7 @@
                                 </p>
                             </div> --}}
 
-                            {{-- <div class="rounded-2xl border border-violet-200 bg-violet-50 p-4 shadow-sm dark:border-violet-500/30 dark:bg-violet-500/10">
+                            {{-- <div class="rounded-2xl border border-violet-200 bg-violet-50 p-4 shadow-xs dark:border-violet-500/30 dark:bg-violet-500/10">
                                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">
                                     Filtro
                                 </p>
@@ -75,7 +75,7 @@
                                 </p>
                             </div> --}}
 
-                            <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                            <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                                 <div class="flex items-center justify-between gap-4">
                                     <div>
                                         <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
@@ -97,7 +97,7 @@
             </section>
 
             {{-- Tabla usuarios --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
                     <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                         <div>
@@ -118,7 +118,7 @@
                                     Estado
                                 </span>
                                 <select id="estadoSelect"
-                                        class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition focus:border-violet-400 focus:ring-violet-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                        class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition focus:border-violet-400 focus:ring-violet-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                                     <option value="all" {{ $estadoActual === 'all' ? 'selected' : '' }}>Todos</option>
                                     <option value="Activo" {{ $estadoActual === 'Activo' ? 'selected' : '' }}>Activo</option>
                                     <option value="Inactivo" {{ $estadoActual === 'Inactivo' ? 'selected' : '' }}>Inactivo</option>
@@ -135,7 +135,7 @@
                                            type="search"
                                            placeholder="Buscar por nombre"
                                            value="{{ $busquedaActual }}"
-                                           class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 pr-11 text-sm font-semibold text-slate-700 shadow-sm transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-violet-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+                                           class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 pr-11 text-sm font-semibold text-slate-700 shadow-xs transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-violet-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
 
                                     <div class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-slate-400">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">

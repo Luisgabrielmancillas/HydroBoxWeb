@@ -10,7 +10,7 @@
                 </h2>
             </div>
 
-            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                 Hortaliza seleccionada:
                 @if(!empty($selectedCrop))
@@ -26,7 +26,7 @@
         <div class="mx-auto max-w-7xl space-y-6">
 
             {{-- Hero / Estado general --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div class="relative grid gap-6 p-6 lg:grid-cols-[1.2fr_0.8fr] lg:p-8">
                     <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/10 via-transparent to-emerald-500/10"></div>
 
@@ -47,22 +47,22 @@
                     </div>
 
                     <div class="relative grid grid-cols-3 gap-3">
-                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                             <p id="summaryNormal" class="text-2xl font-black text-emerald-600 dark:text-emerald-400">0</p>
                             <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Óptimos</p>
                         </div>
 
-                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                             <p id="summaryAlerts" class="text-2xl font-black text-rose-600 dark:text-rose-400">0</p>
                             <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Alertas</p>
                         </div>
 
-                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                             <p class="text-2xl font-black text-cyan-600 dark:text-cyan-400">10s</p>
                             <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Lectura</p>
                         </div>
 
-                        <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
                             <div class="flex items-center justify-between gap-4">
                                 <div>
                                     <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
@@ -96,7 +96,7 @@
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {{-- Temperatura aire --}}
-                    <article id="sensorCardTempAire" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                    <article id="sensorCardTempAire" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-sm font-black text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">
@@ -122,7 +122,7 @@
                     </article>
 
                     {{-- Humedad aire --}}
-                    <article id="sensorCardHumedad" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                    <article id="sensorCardHumedad" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-sm font-black text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
@@ -148,7 +148,7 @@
                     </article>
 
                     {{-- Temperatura agua --}}
-                    <article id="sensorCardTempAgua" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                    <article id="sensorCardTempAgua" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-sm font-black text-amber-600 dark:bg-amber-500/10 dark:text-amber-300">
@@ -174,7 +174,7 @@
                     </article>
 
                     {{-- pH --}}
-                    <article id="sensorCardPH" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                    <article id="sensorCardPH" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-sm font-black text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
@@ -200,7 +200,7 @@
                     </article>
 
                     {{-- Nivel agua --}}
-                    <article id="sensorCardNivel" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                    <article id="sensorCardNivel" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-sm font-black text-cyan-600 dark:bg-cyan-500/10 dark:text-cyan-300">
@@ -226,7 +226,7 @@
                     </article>
 
                     {{-- ORP --}}
-                    <article id="sensorCardORP" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+                    <article id="sensorCardORP" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                         <div class="flex items-start justify-between gap-4">
                             <div class="flex items-center gap-3">
                                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-fuchsia-50 text-sm font-black text-fuchsia-600 dark:bg-fuchsia-500/10 dark:text-fuchsia-300">
@@ -255,7 +255,7 @@
 
             {{-- Gráficas --}}
             <section class="grid grid-cols-1 gap-6 xl:grid-cols-12">
-                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-5">
+                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 xl:col-span-5">
                     <div class="mb-5 flex items-start justify-between gap-4">
                         <div>
                             <h3 class="text-lg font-black text-slate-900 dark:text-white">
@@ -275,7 +275,7 @@
                     </div>
                 </article>
 
-                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-7">
+                <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 xl:col-span-7">
                     <div class="mb-5 flex items-start justify-between gap-4">
                         <div>
                             <h3 class="text-lg font-black text-slate-900 dark:text-white">

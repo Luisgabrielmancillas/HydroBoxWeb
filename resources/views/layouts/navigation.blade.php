@@ -1,5 +1,5 @@
 <nav x-data="{ open: false }"
-     class="bg-white/80 dark:bg-gray-800/80 backdrop-blur border-b border-gray-200 dark:border-gray-700 transition-colors duration-200 relative z-50">
+     class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-200 relative z-50">
 
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -23,7 +23,7 @@
                 @endphp
                 <!-- Logo -->
                 <a href="{{ $homeRoute }}" class="shrink-0">
-                    <img src="{{ asset('images/logo.png') }}" alt="Logo" class="h-10 w-10 rounded-xl shadow-sm">
+                    <img src="{{ asset('images/logo.png') }}" alt="Logo" class="h-10 w-10 rounded-xl shadow-xs">
                 </a>
 
                 <!-- Tabs (Desktop) -->
@@ -33,7 +33,7 @@
                         <a href="{{ route('scada.index') }}"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
                                 {{ $isScad
-                                    ? 'bg-white text-slate-700 shadow-sm dark:bg-gray-700 dark:text-slate-200'
+                                    ? 'bg-white text-slate-700 shadow-xs dark:bg-gray-700 dark:text-slate-200'
                                     : 'text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white' }}">
                             <svg class="h-5 w-5 {{ $isScad ? 'text-slate-600 dark:text-slate-300' : 'text-gray-400 dark:text-gray-400' }}"
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -49,7 +49,7 @@
                         </a>
 
                         <a href="{{ route('dashboard') }}"
-                           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition {{ $isDash ? 'bg-white text-indigo-700 shadow-sm dark:bg-gray-700 dark:text-indigo-200' : 'text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white' }}">
+                           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition {{ $isDash ? 'bg-white text-indigo-700 shadow-xs dark:bg-gray-700 dark:text-indigo-200' : 'text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white' }}">
                             <svg class="h-5 w-5 {{ $isDash ? 'text-indigo-600 dark:text-indigo-300' : 'text-gray-400' }}"
                                  fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-width="2" d="M3 12l9-9 9 9M4 10v10h6V14h4v6h6V10"/>
@@ -61,7 +61,7 @@
                         <a href="{{ route('comparacion') }}"
                            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
                                 {{ $isComp
-                                    ? 'bg-white text-purple-700 shadow-sm dark:bg-gray-700 dark:text-purple-200'
+                                    ? 'bg-white text-purple-700 shadow-xs dark:bg-gray-700 dark:text-purple-200'
                                     : 'text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white' }}">
                             <svg class="h-5 w-5 {{ $isComp ? 'text-purple-600 dark:text-purple-300' : 'text-gray-400 dark:text-gray-400' }}" 
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" 
@@ -80,7 +80,7 @@
                         <a href="{{ route('hortalizas') }}"
                            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
                                 {{ $isHort
-                                    ? 'bg-white text-green-700 shadow-sm dark:bg-gray-700 dark:text-green-200'
+                                    ? 'bg-white text-green-700 shadow-xs dark:bg-gray-700 dark:text-green-200'
                                     : 'text-gray-700 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white' }}">
                             <svg class="h-5 w-5 {{ $isHort ? 'text-green-600 dark:text-green-300' : 'text-gray-400 dark:text-gray-400' }}" 
                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" 
@@ -97,7 +97,7 @@
                         <a href="{{ route('history') }}"
                            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
                                   {{ $isHist
-                                      ? 'bg-white text-pink-700 shadow-sm dark:bg-gray-700 dark:text-pink-200'
+                                      ? 'bg-white text-pink-700 shadow-xs dark:bg-gray-700 dark:text-pink-200'
                                       : 'text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white' }}">
                             <svg class="h-5 w-5 {{ $isHist ? 'text-pink-600 dark:text-pink-300' : 'text-gray-400 dark:text-gray-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                                 <path stroke-width="2" d="M12 8v5l3 3M12 22a10 10 0 110-20 10 10 0 010 20z"/>
@@ -110,7 +110,7 @@
                             <a href="{{ route('gestion.index') }}"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
                                     {{ $isGest
-                                        ? 'bg-white text-amber-700 shadow-sm dark:bg-gray-700 dark:text-amber-200'
+                                        ? 'bg-white text-amber-700 shadow-xs dark:bg-gray-700 dark:text-amber-200'
                                         : 'text-gray-600 hover:text-gray-800 dark:text-gray-300 dark:hover:text-white' }}">
                                 <svg class="h-5 w-5 {{ $isGest ? 'text-amber-600 dark:text-amber-300' : 'text-gray-400 dark:text-gray-400' }}" 
                                     viewBox="0 0 24 24" fill="none" stroke="currentColor" 
@@ -187,7 +187,7 @@
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button
-                            class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-600 dark:text-gray-300 bg-white/60 dark:bg-gray-800/60 hover:text-gray-900 dark:hover:text-white focus:outline-none transition">
+                            class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-600 dark:text-gray-300 bg-white/60 dark:bg-gray-800/60 hover:text-gray-900 dark:hover:text-white focus:outline-hidden transition">
                             <div>{{ Auth::user()->name }}</div>
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
@@ -215,7 +215,7 @@
             <!-- Botón menú móvil -->
             <div class="-me-2 flex items-center sm:hidden">
                 <button @click="open = !open"
-                        class="inline-flex items-center justify-center p-2 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-none transition">
+                        class="inline-flex items-center justify-center p-2 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-hidden transition">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{ 'hidden': open, 'inline-flex': !open }"
                               class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

@@ -98,7 +98,7 @@
             <button type="button"
                     class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold
                            bg-teal-500 text-slate-900 hover:bg-teal-400
-                           focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2
+                           focus:outline-hidden focus:ring-2 focus:ring-teal-500 focus:ring-offset-2
                            focus:ring-offset-slate-900/0"
                     data-modal-close="modal-terms">
                 Cerrar
@@ -224,7 +224,7 @@
             <button type="button"
                     class="inline-flex items-center rounded-lg px-4 py-2 text-sm font-semibold
                            bg-teal-500 text-slate-900 hover:bg-teal-400
-                           focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2
+                           focus:outline-hidden focus:ring-2 focus:ring-teal-500 focus:ring-offset-2
                            focus:ring-offset-slate-900/0"
                     data-modal-close="modal-privacy">
                 Cerrar

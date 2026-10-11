@@ -51,7 +51,7 @@
 
             <!-- Page Heading -->
             @isset($header)
-                <header class="bg-white dark:bg-gray-800 shadow transition-colors duration-200">
+                <header class="bg-white dark:bg-gray-800 shadow-sm transition-colors duration-200">
                     <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
                         {{ $header }}
                     </div>
@@ -178,7 +178,7 @@
                       bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800
                       text-white shadow-lg shadow-indigo-600/30
                       transition transform hover:-translate-y-0.5 active:scale-95
-                      focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500
+                      focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500
                       dark:bg-indigo-500 dark:hover:bg-indigo-600 dark:active:bg-indigo-700
                       dark:focus:ring-indigo-400"
               style="right:1rem; bottom:1rem; left:auto;">
@@ -743,7 +743,7 @@
                             const html = cantidadNotis > 0
                                 ? notis.map(n => `
                                     <div class="flex items-start gap-3 p-3 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                                        <i class="ri-error-warning-line text-lg ${n.tipo === 'alto' ? 'text-red-500' : 'text-blue-500'} mt-0.5 flex-shrink-0"></i>
+                                        <i class="ri-error-warning-line text-lg ${n.tipo === 'alto' ? 'text-red-500' : 'text-blue-500'} mt-0.5 shrink-0"></i>
                                         <div class="flex-1 min-w-0">
                                             <p class="text-sm font-medium ${n.tipo === 'alto' ? 'text-red-700 dark:text-red-400' : 'text-blue-700 dark:text-blue-400'}">
                                                 ${n.mensaje}

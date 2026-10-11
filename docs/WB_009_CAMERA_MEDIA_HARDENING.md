@@ -60,6 +60,7 @@ cámara, Jetson, broker, credenciales reales o migración de DB persistente.
 
 Mobile publicó `7edf927`, conserva CSP y su CI `38107521544` verifica 12 Node,
 JVM/lint/APK. Web `20f6f97` publicado mantiene backend verde, frontend audit
-bloqueado en `38107523680`; el diseño Tailwind 4 aún es propuesto, no aceptado.
+bloqueado en `38107523680`; Tailwind 4 ya fue aceptado e implementado localmente
+con audit 0, nuevo push/CI aún pendientes. Ver FRONTEND_TAILWIND4_IMPLEMENTATION.md.
 No se verificaron WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
 #27/Web #10/Mobile #10 permanecen abiertos hasta el resto de criterios.
