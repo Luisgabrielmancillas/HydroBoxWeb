@@ -1,7 +1,8 @@
 # CAM-03 — frontera media Web, primer corte de WB-009
 
-2026-10-10. **Implementado y verificado localmente, sin publicación ni media
-física.** Forma parte del hardening previo al piloto, no reabre WB-008 ni cambia
+2026-10-10. **Publicado en `4f24b43`, backend CI verde / frontend bloqueado
+por auditoría de dependencias, sin media física.** Forma parte del hardening
+previo al piloto, no reabre WB-008 ni cambia
 contratos API v1, roles/scopes, tablas, principal UUID o TTL del servidor.
 
 ## Corrección
@@ -51,11 +52,13 @@ cámara, Jetson, broker, credenciales reales o migración de DB persistente.
   public/build ya estaban versionados; el nuevo manifest/bundle se mantienen
   coherentes con el source, sin un manifest que apunte a un archivo ausente.
 - Las pruebas de Node están añadidas al verificador local y al job frontend
-  de CI. La CI remota de este corte todavía necesita push autorizado.
+  de CI. Run `38106924831`: backend SUCCESS, frontend FAILURE en audit antes
+  del build/tests. No declarar run completo verde; ver
+  `FRONTEND_DEPENDENCY_AUDIT_20261010.md` para el parche compatible y deuda restante.
 
 ## Siguiente frontera
 
-Mobile mantiene su CSP relay-only previa, pero aún necesita su guarda propia de
-Location/redirect/cleanup y pruebas adversariales. Este corte no afirma haber
-corregido Android, WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
+Mobile ya tiene una guarda propia local con 12 pruebas Node, conservando CSP;
+JVM/lint/APK aún necesitan CI propietaria. Este corte no afirma haber
+verificado Android, WebView físico, NAT/TURN, PKI o cámara real. El piloto y Desktop
 #27/Web #10/Mobile #10 permanecen abiertos hasta el resto de criterios.
