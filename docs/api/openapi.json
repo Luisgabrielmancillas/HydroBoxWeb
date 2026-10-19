@@ -306,6 +306,41 @@
         }
       }
     },
+    "/api/v1/sites/{site_key}/crop-selection": {
+      "post": {
+        "tags": ["Cycles"],
+        "operationId": "selectActiveCrop",
+        "description": "Administrator only. Atomically close the previous cycle and start the selected enabled crop; selecting the current crop is a no-op. Reuses the Web transaction. Replaying an Idempotency-Key returns the original response, not necessarily the current active cycle; reconcile with GET cycles?active=true. No physical command is issued.",
+        "x-required-scopes": ["cycle:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CropSelection" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Selected cycle, or the original idempotent response; not a physical acknowledgement",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
     "/api/v1/sites/{site_key}/cycles/{cycle_uuid}": {
       "get": {
         "tags": ["Cycles"],
@@ -1327,6 +1362,14 @@
           "notes": { "type": ["string", "null"], "maxLength": 500 },
           "created_at": { "$ref": "#/components/schemas/UtcTimestamp" },
           "updated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+        }
+      },
+      "CropSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["crop_key"],
+        "properties": {
+          "crop_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,49}$" }
         }
       },
       "CycleCreate": {

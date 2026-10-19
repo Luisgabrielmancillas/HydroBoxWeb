@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(30);
+        ->and($document['paths'])->toHaveCount(31);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -262,4 +262,22 @@ test('legacy current crop has a key based v1 transition without numeric ids', fu
         ->and($active['schema']['type'])->toBe('boolean')
         ->and($operation['responses']['200']['description'])
         ->toContain('zero or one item');
+});
+
+test('crop selection adds one atomic administrative operation without replacing cycle CRUD', function () {
+    $document = openApiV1Document();
+    $operation = $document['paths']['/api/v1/sites/{site_key}/crop-selection']['post'];
+    $schema = $document['components']['schemas']['CropSelection'];
+
+    expect($operation['operationId'])->toBe('selectActiveCrop')
+        ->and($operation['x-required-scopes'])->toBe(['cycle:write'])
+        ->and($operation['parameters'][1]['$ref'])->toBe('#/components/parameters/IdempotencyKey')
+        ->and($operation['description'])->toContain('Administrator only', 'Atomically', 'original response')
+        ->and($operation['responses']['200']['content']['application/json']['schema']['$ref'])
+        ->toBe('#/components/schemas/CycleEnvelope')
+        ->and($schema['required'])->toBe(['crop_key'])
+        ->and($schema['additionalProperties'])->toBeFalse()
+        ->and($schema['properties'])->toHaveCount(1)
+        ->and($document['paths']['/api/v1/sites/{site_key}/cycles'])->toHaveKeys(['get', 'post'])
+        ->and($document['paths']['/api/v1/sites/{site_key}/cycles/{cycle_uuid}'])->toHaveKeys(['get', 'patch']);
 });

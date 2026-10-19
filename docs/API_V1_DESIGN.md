@@ -48,7 +48,7 @@ cursor; no se añaden filtros por IDs numéricos legacy.
 | Health | `GET /api/v1/health` | liveness mínimo, sin configuración interna |
 | Auth | token, refresh, logout, `me` | bearer opaco, expiración y rotación |
 | Catálogos | sensors, actuators, nutrients, crops, ranges | keys/units canónicas |
-| Cycles | list/create/get/patch | UUID y un solo ciclo activo global |
+| Cycles | list/create/get/patch + crop-selection | UUID y un solo ciclo activo global |
 | Telemetry | query + ingest batch | missing ≠ zero, UUID/UTC/device |
 | Commands | list/create/get | `202 pending` no equivale a envío ni ACK |
 | Dosing | manual request + applications | solicitud ≠ aplicación confirmada |
@@ -106,6 +106,26 @@ versión obsoleta recibe 412; no hay last-write-wins silencioso. Los registros
 de idempotencia y sus respuestas se conservan al menos **90 días**. La ventana
 offline soportada inicialmente es de **30 días**; una intención más antigua
 requiere reconciliación explícita y no se reejecuta automáticamente.
+
+## Selección atómica de cultivo (extensión aditiva, 2026-10-19)
+
+`POST /api/v1/sites/{site_key}/crop-selection` recibe únicamente `crop_key` y
+exige administrador humano activo, membresía de sitio y `cycle:write`, además
+de `Idempotency-Key` UUID. Reutiliza `CycleRepository.selectCrop`, la misma
+transacción Web que bloquea catálogo/ciclo: cierra el anterior y abre el nuevo
+en el mismo instante UTC; elegir el cultivo actual no crea otro ciclo.
+La respuesta 200 usa `CycleEnvelope`, sin IDs Core ni comandos físicos. El
+servidor determina UUID/fechas/duración predeterminada/source; no acepta esos
+campos del cliente. Cultivo desconocido/inactivo responde 422 sin cerrar el actual.
+
+La selección y el registro de idempotencia usan la misma conexión/transacción
+Core. Misma key/body reproduce la respuesta original incluso si otro cliente
+cambió el cultivo después: no revierte esa selección posterior. Reconciliar
+estado actual con `GET cycles?active=true`; no interpretar el replay como una
+foto actual ni reintentar automáticamente una escritura incierta. Una intención
+nueva posterior conserva la semántica Web existente (última selección aceptada),
+sin nueva condición ETag ni cambio de los POST/PATCH de ciclos anteriores.
+No requiere migración ni cambio del manifest Mobile; Desktop aún no la llama.
 
 ## Telemetría
 
