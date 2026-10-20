@@ -769,10 +769,21 @@
         "tags": ["Automation"],
         "operationId": "listAutomationExecutions",
         "x-required-scopes": ["automation:read"],
+        "description": "Default lean projection is unchanged. Opt into projection=history for the action stored in each occurrence, not the current rule definition. No historical rule name/version is available. Dispatched is not physical ACK. Restart pagination when changing rule_uuid or projection; filtered/history cursors are bound to that query and configured Core site. Existing unfiltered lean cursors are unchanged.",
         "parameters": [
           { "$ref": "#/components/parameters/SiteKey" },
           { "$ref": "#/components/parameters/Cursor" },
-          { "$ref": "#/components/parameters/Limit" }
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "rule_uuid", "in": "query", "required": false,
+            "description": "Filter before pagination, including soft-deleted rules. A known rule with no executions returns an empty page; an unknown rule returns 404.",
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          },
+          {
+            "name": "projection", "in": "query", "required": false,
+            "description": "Explicitly request stored occurrence actions. Omit for the original lean response without action.",
+            "schema": { "type": "string", "enum": ["history"] }
+          }
         ],
         "responses": {
           "200": {
@@ -783,7 +794,9 @@
               }
             }
           },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
         }
       }
     },
@@ -1867,6 +1880,21 @@
           "error_message": { "type": ["string", "null"], "maxLength": 500 }
         }
       },
+      "AutomationExecutionHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Only returned with projection=history. Action values come from the immutable execution snapshot, even if its rule was edited/deleted or its catalog entries were deactivated. No rule name/version or physical ACK is inferred.",
+        "required": ["execution_uuid", "rule_uuid", "scheduled_for", "status_key", "command_uuid", "action"],
+        "properties": {
+          "execution_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "scheduled_for": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "status_key": { "type": "string", "enum": ["running", "dispatched", "skipped", "failed"] },
+          "command_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 },
+          "action": { "$ref": "#/components/schemas/AutomationAction" }
+        }
+      },
       "Alert": {
         "type": "object",
         "additionalProperties": false,
@@ -2330,7 +2358,7 @@
       "AutomationExecutionListEnvelope": {
         "type": "object",
         "required": ["data", "meta"],
-        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/AutomationExecution" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+        "properties": { "data": { "type": "array", "items": { "oneOf": [{ "$ref": "#/components/schemas/AutomationExecution" }, { "$ref": "#/components/schemas/AutomationExecutionHistory" }] } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
       },
       "AlertEnvelope": {
         "type": "object",

@@ -87,24 +87,35 @@ class AutomationController extends Controller
 
     public function executions(Request $request): JsonResponse
     {
-        $query = $this->pageQuery($request);
-        $page = $this->automations->executionPage($query['limit'], $query['cursor']);
+        $query = $this->pageQuery($request, executions: true);
+        $page = $this->automations->executionPage(
+            $query['limit'], $query['cursor'], $query['rule_uuid'], $query['projection'] === 'history',
+        );
 
         return ApiV1Response::success($request, $page['items'], 200, $page);
     }
 
-    private function pageQuery(Request $request): array
+    private function pageQuery(Request $request, bool $executions = false): array
     {
-        $validator = Validator::make($request->query(), [
+        $rules = [
             'cursor' => ['sometimes', 'string', 'max:512'],
             'limit' => ['sometimes', 'integer', 'between:1,100'],
-        ]);
+        ];
+        if ($executions) {
+            $rules['rule_uuid'] = ['sometimes', 'required', 'uuid'];
+            $rules['projection'] = ['sometimes', 'required', 'string', 'in:history'];
+        }
+        $validator = Validator::make($request->query(), $rules);
         if ($validator->fails()) {
             throw new \App\Exceptions\ApiV1Exception(422, 'request.validation_failed', 'Validation failed', 'One or more query fields are invalid.', $validator->errors()->toArray());
         }
         $validated = $validator->validated();
 
-        return ['cursor' => $validated['cursor'] ?? null, 'limit' => (int) ($validated['limit'] ?? 50)];
+        return ['cursor' => $validated['cursor'] ?? null, 'limit' => (int) ($validated['limit'] ?? 50)]
+            + ($executions ? [
+                'rule_uuid' => isset($validated['rule_uuid']) ? strtolower($validated['rule_uuid']) : null,
+                'projection' => $validated['projection'] ?? null,
+            ] : []);
     }
 
     private function idempotencyKey(Request $request): string|JsonResponse

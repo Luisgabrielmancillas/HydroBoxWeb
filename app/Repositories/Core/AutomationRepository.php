@@ -28,8 +28,13 @@ class AutomationRepository
         );
     }
 
-    public function executionPage(int $limit, ?string $cursor): array
+    public function executionPage(int $limit, ?string $cursor, ?string $ruleUuid = null, bool $history = false): array
     {
+        // Keep the default lean projection byte-shape compatible. Only an
+        // explicit history projection reads the existing occurrence snapshot.
+        if ($ruleUuid !== null && ! $this->connection()->table('automation_rules')->where('rule_uuid', $ruleUuid)->exists()) {
+            throw new ApiV1Exception(404, 'resource.not_found', 'Resource not found', 'The requested automation was not found.');
+        }
         $query = $this->connection()->table('automation_executions as e')
             ->join('automation_rules as r', 'r.automation_rule_id', '=', 'e.automation_rule_id')
             ->leftJoin('actuator_commands as ac', 'ac.actuator_command_id', '=', 'e.actuator_command_id')
@@ -37,6 +42,21 @@ class AutomationRepository
                 'e.execution_uuid', 'r.rule_uuid', 'e.scheduled_for',
                 'e.status_key', 'ac.command_uuid', 'e.error_message',
             ]);
+        if ($ruleUuid !== null) {
+            $query->where('r.rule_uuid', $ruleUuid);
+        }
+        if ($history) {
+            // Action and targets belong to e, NOT the mutable rule r. Catalog
+            // joins recover stable logical keys only, never present-day names.
+            $query->join('actuators as ea', 'ea.actuator_id', '=', 'e.actuator_id')
+                ->leftJoin('nutrients as en', 'en.nutrient_id', '=', 'e.nutrient_id')
+                ->addSelect('ea.actuator_key', 'en.nutrient_key', 'e.action_key',
+                    'e.target_state', 'e.duration_seconds', 'e.amount_ml');
+        }
+        $scope = $ruleUuid !== null || $history ? [
+            'resource' => 'automation-executions', 'site' => (string) config('hydrobox.core_site_key'),
+            'rule' => $ruleUuid, 'projection' => $history ? 'history' : null,
+        ] : null;
 
         return $this->cursorPage(
             $query, $limit, $cursor, 'e.scheduled_for', 'e.execution_uuid',
@@ -47,8 +67,19 @@ class AutomationRepository
                 'status_key' => $row->status_key,
                 'command_uuid' => $row->command_uuid,
                 'error_message' => $row->error_message,
-            ],
+            ] + ($history ? ['action' => $this->executionAction($row)] : []),
+            $scope,
         );
+    }
+
+    private function executionAction(object $row): array
+    {
+        $action = ['actuator_key' => $row->actuator_key, 'action_key' => $row->action_key];
+        return $action + match ($row->action_key) {
+            'set_state' => ['target_state' => (int) $row->target_state],
+            'run_for' => ['duration_seconds' => (int) $row->duration_seconds],
+            'nutrient_dose' => ['nutrient_key' => $row->nutrient_key, 'amount_ml' => (float) $row->amount_ml],
+        };
     }
 
     public function find(string $uuid, bool $includeDeleted = false): ?array
@@ -349,10 +380,10 @@ class AutomationRepository
         }
     }
 
-    private function cursorPage($query, int $limit, ?string $cursor, string $timeColumn, string $uuidColumn, callable $mapper): array
+    private function cursorPage($query, int $limit, ?string $cursor, string $timeColumn, string $uuidColumn, callable $mapper, ?array $scope = null): array
     {
         $decoded = CursorCodec::decode($cursor);
-        if ($decoded !== null && (! isset($decoded['at'], $decoded['uuid']))) {
+        if ($decoded !== null && (! isset($decoded['at'], $decoded['uuid']) || ($decoded['scope'] ?? null) !== $scope)) {
             throw $this->validation('cursor', 'The cursor is invalid or no longer usable.');
         }
         if ($decoded !== null) {
@@ -372,7 +403,10 @@ class AutomationRepository
         return [
             'items' => $visible->map($mapper)->all(),
             'has_more' => $hasMore,
-            'next_cursor' => $hasMore && $last !== null ? CursorCodec::encode(['at' => (string) $last->{$timeField}, 'uuid' => (string) $last->{$uuidField}]) : null,
+            'next_cursor' => $hasMore && $last !== null ? CursorCodec::encode(
+                ['at' => (string) $last->{$timeField}, 'uuid' => (string) $last->{$uuidField}]
+                + ($scope !== null ? ['scope' => $scope] : []),
+            ) : null,
         ];
     }
 

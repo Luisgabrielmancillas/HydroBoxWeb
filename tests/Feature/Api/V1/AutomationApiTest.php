@@ -65,6 +65,14 @@ beforeEach(function () {
         $table->string('status_key');
         $table->unsignedInteger('actuator_command_id')->nullable();
         $table->string('error_message', 500)->nullable();
+        // Core already stores these occurrence snapshots; legacy lean fixtures
+        // below deliberately omit them to prove the default response is intact.
+        $table->unsignedInteger('actuator_id')->nullable();
+        $table->unsignedInteger('nutrient_id')->nullable();
+        $table->string('action_key')->nullable();
+        $table->boolean('target_state')->nullable();
+        $table->unsignedInteger('duration_seconds')->nullable();
+        $table->decimal('amount_ml', 10, 3)->nullable();
     });
     DB::table('actuators')->insert([
         ['actuator_id' => 1, 'actuator_key' => 'fan', 'actuator_type' => 'fan', 'is_active' => true],
@@ -168,4 +176,127 @@ it('rejects ambiguous action payloads and missing strong preconditions', functio
     $this->patchJson('/api/v1/sites/university-lab/automations/'.$payload['rule_uuid'], [
         'name' => 'Sin precondición',
     ])->assertUnprocessable()->assertJsonPath('errors.If-Match.0', 'If-Match must match "<version>".');
+});
+
+function seedAutomationHistory(): array
+{
+    $rules = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'];
+    foreach ($rules as $offset => $uuid) {
+        DB::table('automation_rules')->insert([
+            'automation_rule_id' => $offset + 1, 'rule_uuid' => $uuid, 'version' => 9,
+            'name' => 'Current edited name', 'actuator_id' => 2, 'nutrient_id' => 1,
+            'action_key' => 'nutrient_dose', 'amount_ml' => 50,
+            'is_enabled' => false, 'created_at' => '2026-09-06 10:00:00',
+        ]);
+    }
+    // A different rule sorts first; filtering must happen before LIMIT.
+    foreach ([2, 1, 1, 1] as $offset => $ruleId) {
+        DB::table('automation_executions')->insert([
+            'execution_uuid' => sprintf('99999999-9999-4999-8999-%012d', $offset + 1),
+            'automation_rule_id' => $ruleId, 'scheduled_for' => $offset === 0 ? '2026-09-06 12:00:00' : '2026-09-06 11:00:00',
+            'status_key' => ['running', 'dispatched', 'skipped', 'failed'][$offset],
+            'actuator_id' => $offset === 3 ? 2 : 1,
+            'nutrient_id' => $offset === 3 ? 1 : null,
+            'action_key' => ['set_state', 'set_state', 'run_for', 'nutrient_dose'][$offset],
+            'target_state' => $offset < 2 ? 0 : null,
+            'duration_seconds' => $offset === 2 ? 123 : null,
+            'amount_ml' => $offset === 3 ? 1.125 : null,
+        ]);
+    }
+
+    return $rules;
+}
+
+it('projects stored actions rather than edited rules and preserves soft deleted history', function () {
+    authorizeAutomationApi(['automation:read']);
+    [$uuid] = seedAutomationHistory();
+    DB::table('automation_rules')->where('rule_uuid', $uuid)->update(['deleted_at' => '2026-09-07 10:00:00']);
+    DB::table('actuators')->update(['is_active' => false]);
+    DB::table('nutrients')->update(['is_active' => false]);
+
+    $rows = $this->getJson('/api/v1/sites/university-lab/automation-executions?projection=history&rule_uuid='.$uuid)
+        ->assertOk()->assertJsonPath('meta.has_more', false)->json('data');
+    expect(array_column($rows, 'action'))->toBe([
+        ['actuator_key' => 'flora_grow_pump', 'action_key' => 'nutrient_dose', 'nutrient_key' => 'flora_grow', 'amount_ml' => 1.125],
+        ['actuator_key' => 'fan', 'action_key' => 'run_for', 'duration_seconds' => 123],
+        ['actuator_key' => 'fan', 'action_key' => 'set_state', 'target_state' => 0],
+    ])->and(array_column($rows, 'status_key'))->toBe(['failed', 'skipped', 'dispatched']);
+    foreach ($rows as $row) {
+        expect(array_keys($row))->toBe(['execution_uuid', 'rule_uuid', 'scheduled_for', 'status_key', 'command_uuid', 'error_message', 'action']);
+        expect($row['command_uuid'])->toBeNull(); // dispatched is not physical ACK.
+    }
+    expect(DB::table('automation_executions')->count())->toBe(4)
+        ->and(DB::table('automation_rules')->where('rule_uuid', $uuid)->value('version'))->toBe(9);
+});
+
+it('filters before keyset paging and binds history cursors to the same query', function () {
+    $user = authorizeAutomationApi(['automation:read']);
+    [$uuid, $other] = seedAutomationHistory();
+    $base = '/api/v1/sites/university-lab/automation-executions';
+    $query = ['projection' => 'history', 'rule_uuid' => $uuid, 'limit' => 1];
+    $seen = [];
+    do {
+        $response = $this->getJson($base.'?'.http_build_query($query))->assertOk();
+        $seen[] = $response->json('data.0.execution_uuid');
+        $query['cursor'] = $response->json('meta.next_cursor');
+    } while ($response->json('meta.has_more'));
+    expect($seen)->toBe([
+        '99999999-9999-4999-8999-000000000004',
+        '99999999-9999-4999-8999-000000000003',
+        '99999999-9999-4999-8999-000000000002',
+    ]);
+
+    $cursor = $this->getJson($base.'?'.http_build_query(array_diff_key($query, ['cursor' => true])))
+        ->assertOk()->json('meta.next_cursor');
+    foreach ([[], ['projection' => 'history'], ['rule_uuid' => $uuid],
+        ['projection' => 'history', 'rule_uuid' => $other]] as $changed) {
+        $this->getJson($base.'?'.http_build_query($changed + ['cursor' => $cursor]))
+            ->assertUnprocessable()->assertJsonPath('code', 'request.validation_failed');
+    }
+    config()->set('hydrobox.core_site_key', 'other-core');
+    DB::table('api_site_memberships')->insert(['user_id' => $user->id, 'site_key' => 'other-core', 'is_active' => true]);
+    $this->getJson('/api/v1/sites/other-core/automation-executions?'.http_build_query(['projection' => 'history', 'rule_uuid' => $uuid, 'cursor' => $cursor]))
+        ->assertUnprocessable();
+});
+
+it('keeps legacy lean projection and unfiltered cursors while offering global snapshots', function () {
+    authorizeAutomationApi(['automation:read']);
+    seedAutomationHistory();
+    $base = '/api/v1/sites/university-lab/automation-executions';
+    $first = $this->getJson($base.'?limit=1')->assertOk();
+    expect(array_keys($first->json('data.0')))->toBe([
+        'execution_uuid', 'rule_uuid', 'scheduled_for', 'status_key', 'command_uuid', 'error_message',
+    ]);
+    $cursor = $first->json('meta.next_cursor');
+    $this->getJson($base.'?'.http_build_query(['limit' => 1, 'cursor' => $cursor]))
+        ->assertOk()->assertJsonPath('data.0.execution_uuid', '99999999-9999-4999-8999-000000000004');
+    $this->getJson($base.'?'.http_build_query(['projection' => 'history', 'cursor' => $cursor]))->assertUnprocessable();
+    $this->getJson($base.'?projection=history')->assertOk()->assertJsonCount(4, 'data');
+});
+
+it('distinguishes known empty history from an unknown rule', function () {
+    authorizeAutomationApi(['automation:read']);
+    [$uuid] = seedAutomationHistory();
+    DB::table('automation_executions')->delete(); // Ephemeral in-memory fixture only.
+    $base = '/api/v1/sites/university-lab/automation-executions?projection=history&rule_uuid=';
+    $this->getJson($base.$uuid)->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.has_more', false);
+    $this->getJson($base.'cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+        ->assertNotFound()->assertJsonPath('code', 'resource.not_found');
+});
+
+it('validates explicit history options without relaxing read scope or site access', function () {
+    $user = authorizeAutomationApi(['automation:read']);
+    $user->update(['role' => 'usuario']); // Existing human API maps this role to operator.
+    [$uuid] = seedAutomationHistory();
+    $base = '/api/v1/sites/university-lab/automation-executions';
+    foreach (['rule_uuid=bad', 'rule_uuid=', 'rule_uuid[]=x', 'projection=', 'projection=full', 'projection[]=history'] as $query) {
+        $this->getJson($base.'?'.$query)->assertUnprocessable()->assertJsonPath('code', 'request.validation_failed');
+    }
+    $this->getJson($base.'?projection=history&rule_uuid='.$uuid)->assertOk();
+    $this->getJson('/api/v1/sites/other-lab/automation-executions?projection=history')->assertNotFound();
+    Sanctum::actingAs($user, ['automation:write']);
+    $this->getJson($base.'?projection=history')->assertForbidden();
+    Sanctum::actingAs($user, ['automation:read']);
+    DB::table('api_site_memberships')->where('user_id', $user->id)->update(['is_active' => false]);
+    $this->getJson($base.'?projection=history')->assertNotFound();
 });

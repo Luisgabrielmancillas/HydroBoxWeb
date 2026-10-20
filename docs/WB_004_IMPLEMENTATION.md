@@ -1,5 +1,29 @@
 # WB-004 — commands, dosing y Automation
 
+## Seguimiento aditivo2026-10-20 — historial humano Automation
+
+El GET existente `automation-executions` admite `rule_uuid` opcional, aplicado
+antes de paginar, y `projection=history` explícito. Sin proyección conserva
+exactamente los campos lean anteriores; no cambia el manifest Mobile ni sus
+fixtures. No endpoint/backend ni migración DB nuevos: la acción procede del
+snapshot ya almacenado en `automation_executions`, nunca de la regla editable.
+Incluye set_state (OFF=0), run_for en segundos y nutrient_dose en ml originales;
+las keys se obtienen de los IDs de la ejecución, incluso con catálogo inactivo.
+No hay nombre/versión históricos almacenados: no inventarlos desde el presente.
+
+Conserva scopes/sitio/rol de lectura. Regla conocida sin ejecuciones devuelve
+200 vacío; desconocida404; soft-deleted conserva historial. Los cursores nuevos
+filtrados/history ligan recurso, sitio Core, regla y proyección; cambiar consulta
+requiere empezar sin cursor. Cursores lean globales anteriores intactos.
+`dispatched`/command_uuid no son ACK físico, ni este GET ejecuta calendarios.
+
+Verificación local:11 AutomationApiTest/87 aserciones; suite backend completa
+262/2736 aserciones PASS, SQLite solo en memoria. OpenAPI actualizado;
+publicación/CI propia de esta ampliación pendientes. El estado/fechas siguientes
+describen el corte histórico original WB-004, no este seguimiento.
+
+## Corte original WB-004
+
 Actualizado: **2026-09-06**
 
 Estado: **IMPLEMENTADO LOCALMENTE / PENDIENTE DE PUBLICACIÓN Y CIERRE DE ISSUE**
