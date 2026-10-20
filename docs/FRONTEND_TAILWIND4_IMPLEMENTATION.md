@@ -1,5 +1,24 @@
 # SEC-WEB-01 — Tailwind 4, corte publicado y verificado
 
+## Seguimiento2026-10-20 — parches compatibles de CI
+
+Run39512254928 sobre2256351: backend SUCCESS (262 Laravel/2736 aserciones,
+Composer audit sin avisos); frontend FAILURE por npm audit, no por el historial
+API. Dos paquetes high: follow-redirects1.16.0 (GHSA-q3jh-wrc6-jgq8 y
+GHSA-8r9p-f939-6h3c) y Vite7.3.6 (GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw,
+GHSA-587h-7wmj-h5pm). El verificador no omite ni rebaja ese gate.
+
+Corrección local: únicamente lock follow-redirects1.16.1 y Vite7.3.7 con
+metadatos/integridades consultados al registro npm; mismos rangos package.json,
+versión mayor y demás dependencias. Baseline de test explícito actualizado a
+esos parches, sin relajar comparaciones. npm ci --ignore-scripts --no-audit,
+audit con el umbral CI:0 vulnerabilidades, build y20 Node (13 cámara/7 estilos)
+PASS en Node26.5.0 local. Assets versionados sin cambios. Primera pasada de
+estilos falló por pin antiguo esperado7.3.6; ajustado y siete finales PASS.
+Push/CI nueva pendientes; no declarar este fix ya verificado en CI/Node22.
+
+## Corte original Tailwind 4
+
 2026-10-10. DEC-081 fue aceptada por el usuario: migración **solo Web**, UI y
 funciones preservadas, navegadores modernos. `c5c7b8d` publicado con autorización;
 **CI propietaria `38115890458` SUCCESS en backend y frontend**.

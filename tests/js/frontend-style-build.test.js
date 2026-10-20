@@ -26,10 +26,10 @@ test('the vulnerable v3 compiler chain is absent, not hidden from audit', () => 
     assert.equal(lock.packages['node_modules/@tailwindcss/vite'].version, '4.3.3');
 });
 
-test('non-style direct libraries keep their validated versions', () => {
+test('frontend libraries keep their validated baseline and security patch versions', () => {
     const lock = JSON.parse(read('package-lock.json'));
     for (const [name, version] of Object.entries({ alpinejs:'3.15.0', axios:'1.20.0',
-        concurrently:'9.2.5', 'laravel-vite-plugin':'2.0.1', postcss:'8.5.28', vite:'7.3.6' })) {
+        concurrently:'9.2.5', 'laravel-vite-plugin':'2.0.1', postcss:'8.5.28', vite:'7.3.7', 'follow-redirects':'1.16.1' })) {
         assert.equal(lock.packages['node_modules/' + name].version, version, name);
     }
 });
