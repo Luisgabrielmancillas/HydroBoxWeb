@@ -266,3 +266,103 @@ it('paginates telemetry with an opaque signed cursor', function () {
         ->assertUnprocessable()
         ->assertJsonPath('code', 'request.validation_failed');
 });
+
+function summarySnapshot(int $id, string $time, array $readings = []): string
+{
+    $uuid = sprintf('%08x-0000-4000-8000-000000000000', $id);
+    DB::table('measurement_batches')->insert([
+        'measurement_batch_id' => $id, 'event_uuid' => $uuid,
+        'source_key' => 'edge_primary', 'captured_at' => $time, 'ingested_at' => $time,
+    ]);
+    foreach ($readings as $sensorId => $value) {
+        DB::table('measurement_values')->insert([
+            'measurement_batch_id' => $id, 'sensor_id' => $sensorId, 'value' => $value,
+        ]);
+    }
+
+    return $uuid;
+}
+
+it('returns an empty summary without inventing zeroes or capture times', function () {
+    authorizeTelemetryReader();
+    $data = $this->getJson('/api/v1/sites/university-lab/telemetry/summary')
+        ->assertOk()->assertJsonPath('data.latest', [])->assertJsonPath('data.recent', [])
+        ->assertJsonPath('meta.api_version', '1')->json('data');
+    expect($data['averages'])->toHaveCount(6);
+    foreach ($data['averages'] as $average) {
+        expect($average['value'])->toBeNull()->and($average['sample_count'])->toBe(0);
+    }
+    expect(DB::table('measurement_batches')->count())->toBe(0)
+        ->and(DB::table('api_idempotency_records')->count())->toBe(0);
+});
+
+it('finds old per sensor readings and full history averages beyond the recent ten', function () {
+    authorizeTelemetryReader();
+    $old = summarySnapshot(1, '2026-09-01 12:00:00', [1 => 0]);
+    summarySnapshot(2, '2026-09-02 12:00:00', [2 => 10]);
+    for ($id = 3; $id <= 13; $id++) {
+        summarySnapshot($id, '2026-09-06 12:00:00', [2 => 30]);
+    }
+    $response = $this->getJson('/api/v1/sites/university-lab/telemetry/summary')->assertOk();
+    $latest = collect($response->json('data.latest'))->keyBy('sensor_key');
+    $averages = collect($response->json('data.averages'))->keyBy('sensor_key');
+    expect($latest['ph']['event_uuid'])->toBe($old)
+        ->and($latest['ph']['value'])->toBe(0)
+        ->and($latest['ph']['captured_at'])->toBe('2026-09-01T12:00:00.000000Z')
+        ->and($averages['ph']['value'])->toBe(0)
+        ->and($averages['ph']['sample_count'])->toBe(1)
+        ->and($averages['water_level']['sample_count'])->toBe(12)
+        ->and((float) $averages['water_level']['value'])->toEqualWithDelta(340 / 12, 0.00001)
+        ->and($response->json('data.recent'))->toHaveCount(10)
+        ->and($response->json('data.recent.0.event_uuid'))->toBe(sprintf('%08x-0000-4000-8000-000000000000', 13))
+        ->and($response->json('data.recent.9.event_uuid'))->toBe(sprintf('%08x-0000-4000-8000-000000000000', 4));
+    foreach ($response->json('data.recent') as $row) {
+        expect($row)->not->toHaveKeys(['measurement_batch_id', 'crop_id', 'crop_cycle_id', 'sensor_id']);
+    }
+    expect(DB::table('measurement_batches')->count())->toBe(13)
+        ->and(DB::table('api_idempotency_records')->count())->toBe(0);
+});
+
+it('uses portable event UUID ordering for equal captures and preserves empty Core snapshots', function () {
+    authorizeTelemetryReader();
+    // Internal IDs deliberately disagree with UUID order.
+    summarySnapshot(20, '2026-09-06 12:00:00', [1 => 6]);
+    summarySnapshot(21, '2026-09-06 12:00:00', [1 => 0]);
+    DB::table('measurement_batches')->where('measurement_batch_id', 20)
+        ->update(['event_uuid' => 'ffffffff-0000-4000-8000-000000000000']);
+    summarySnapshot(22, '2026-09-07 12:00:00');
+    $response = $this->getJson('/api/v1/sites/university-lab/telemetry/summary')->assertOk();
+    expect($response->json('data.latest.0.event_uuid'))->toBe('ffffffff-0000-4000-8000-000000000000')
+        ->and($response->json('data.latest.0.value'))->toBe(6)
+        ->and($response->json('data.averages.0.value'))->toBe(3)
+        ->and($response->json('data.averages.0.sample_count'))->toBe(2)
+        ->and(json_decode($response->getContent())->data->recent[0]->readings)->toBeObject();
+    $document = openApiV1ExamplesDocument();
+    expect(openApiV1SchemaErrors($response->json(), $document['components']['schemas']['TelemetrySummaryEnvelope'], $document))->toBe([]);
+});
+
+it('rejects unsupported summary query fields rather than silently changing scope', function (string $query) {
+    authorizeTelemetryReader();
+    $this->getJson('/api/v1/sites/university-lab/telemetry/summary?'.$query)
+        ->assertUnprocessable()->assertJsonPath('code', 'request.validation_failed');
+})->with(['limit=100', 'crop_key=lettuce', 'captured_from=2026-09-01T00:00:00Z']);
+
+it('protects summary reads with existing human scope and site membership', function (string $mode, int $status) {
+    $user = authorizeTelemetryReader();
+    if ($mode === 'scope') {
+        Sanctum::actingAs($user, ['catalog:read']);
+    } elseif ($mode === 'membership') {
+        DB::table('api_site_memberships')->update(['is_active' => false]);
+    } elseif ($mode === 'inactive') {
+        $user->estado = 'Inactivo';
+        $user->save();
+    } elseif ($mode === 'edge') {
+        authorizeTelemetryEdge(abilities: ['telemetry:read']);
+    }
+    $site = $mode === 'site' ? 'other-lab' : 'university-lab';
+    $this->getJson('/api/v1/sites/'.$site.'/telemetry/summary')->assertStatus($status);
+})->with([['scope', 403], ['membership', 404], ['inactive', 404], ['edge', 403], ['site', 404]]);
+
+it('requires authentication for telemetry summary', function () {
+    $this->getJson('/api/v1/sites/university-lab/telemetry/summary')->assertUnauthorized();
+});

@@ -429,6 +429,23 @@
         }
       }
     },
+    "/api/v1/sites/{site_key}/telemetry/summary": {
+      "get": {
+        "tags": ["Telemetry"],
+        "operationId": "telemetrySummary",
+        "x-required-scopes": ["telemetry:read"],
+        "description": "Site-wide read projection: latest non-missing value per canonical sensor, all-history SQL averages, and ten recent snapshots. No query fields, crop filter, pagination, writes or freshness inferred from response time. Queries are not a cross-client atomic snapshot. Equal capture times use event_uuid descending, as the measurement feed does.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }],
+        "responses": {
+          "200": {
+            "description": "Bounded monitoring projection (not a full history export)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelemetrySummaryEnvelope" } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
     "/api/v1/sites/{site_key}/telemetry/batches": {
       "post": {
         "tags": ["Telemetry"],
@@ -1411,6 +1428,65 @@
           "readings": { "$ref": "#/components/schemas/Readings" }
         }
       },
+      "SummaryMeasurement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "device_key", "source_record_key", "captured_at", "ingested_at", "crop_key", "cycle_uuid", "readings"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_record_key": { "type": ["string", "null"], "maxLength": 100 },
+          "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "ingested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
+          "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "readings": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "An empty object is an all-missing Core snapshot. Missing is not zero. The ingestion contract is unchanged.",
+            "properties": {
+              "ph": { "type": "number" }, "water_temperature": { "type": "number" },
+              "orp": { "type": "number" }, "water_level": { "type": "number" },
+              "air_temperature": { "type": "number" }, "air_humidity": { "type": "number" }
+            }
+          }
+        }
+      },
+      "TelemetrySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["latest", "averages", "recent"],
+        "properties": {
+          "latest": {
+            "type": "array", "maxItems": 6,
+            "description": "One entry per available canonical sensor; omitted means no non-missing reading in site history.",
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["sensor_key", "event_uuid", "captured_at", "value"],
+              "properties": {
+                "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+                "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+                "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+                "value": { "type": "number" }
+              }
+            }
+          },
+          "averages": {
+            "type": "array", "minItems": 6, "maxItems": 6,
+            "description": "All six canonical sensors, once each; value null iff sample_count is zero. Numeric zero participates in AVG and COUNT.",
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["sensor_key", "value", "sample_count"],
+              "properties": {
+                "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+                "value": { "type": ["number", "null"] },
+                "sample_count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "recent": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/SummaryMeasurement" } }
+        }
+      },
       "MeasurementCreate": {
         "type": "object",
         "additionalProperties": false,
@@ -2190,6 +2266,11 @@
         "type": "object",
         "required": ["data", "meta"],
         "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Measurement" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "TelemetrySummaryEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/TelemetrySummary" }, "meta": { "$ref": "#/components/schemas/Meta" } }
       },
       "CommandEnvelope": {
         "type": "object",

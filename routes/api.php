@@ -52,6 +52,8 @@ Route::prefix('v1/sites/{site_key}')
 
         Route::get('/telemetry/measurements', [TelemetryController::class, 'index'])
             ->middleware(['throttle:api-read', 'api.v1.access:telemetry:read']);
+        Route::get('/telemetry/summary', [TelemetryController::class, 'summary'])
+            ->middleware(['throttle:api-read', 'api.v1.access:telemetry:read']);
         Route::post('/telemetry/batches', [TelemetryController::class, 'store'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:telemetry:write']);
 

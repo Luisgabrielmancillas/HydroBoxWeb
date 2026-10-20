@@ -10,9 +10,65 @@ use Illuminate\Support\Facades\DB;
 
 class TelemetryRepository
 {
+    private const SUMMARY_SENSORS = [
+        'ph', 'water_temperature', 'orp', 'water_level', 'air_temperature', 'air_humidity',
+    ];
+
     private function connection(): ConnectionInterface
     {
         return DB::connection(config('hydrobox.core_connection'));
+    }
+
+    /** Site-wide Desktop projection: do not approximate it from one feed page. */
+    public function summary(): array
+    {
+        $latest = [];
+        foreach (self::SUMMARY_SENSORS as $sensorKey) {
+            $row = $this->baseQuery()
+                ->join('measurement_values as mv', 'mv.measurement_batch_id', '=', 'mb.measurement_batch_id')
+                ->join('sensors as s', 's.sensor_id', '=', 'mv.sensor_id')
+                ->where('s.sensor_key', $sensorKey)
+                ->whereNotNull('mv.value')
+                ->addSelect('mv.value')
+                ->orderByDesc('mb.captured_at')->orderByDesc('mb.event_uuid')
+                ->first();
+            if ($row !== null) {
+                $latest[] = [
+                    'sensor_key' => $sensorKey,
+                    'event_uuid' => $row->event_uuid,
+                    'captured_at' => CoreValue::utc($row->captured_at),
+                    'value' => (float) $row->value,
+                ];
+            }
+        }
+
+        // Aggregate in SQL over the complete site history, not a client-side page.
+        $aggregates = $this->connection()->table('measurement_values as mv')
+            ->join('measurement_batches as mb', 'mb.measurement_batch_id', '=', 'mv.measurement_batch_id')
+            ->join('sensors as s', 's.sensor_id', '=', 'mv.sensor_id')
+            ->whereIn('s.sensor_key', self::SUMMARY_SENSORS)
+            ->groupBy('s.sensor_key')
+            ->selectRaw('s.sensor_key, AVG(mv.value) as average_value, COUNT(mv.value) as sample_count')
+            ->get()->keyBy('sensor_key');
+        $averages = [];
+        foreach (self::SUMMARY_SENSORS as $sensorKey) {
+            $row = $aggregates->get($sensorKey);
+            $averages[] = [
+                'sensor_key' => $sensorKey,
+                'value' => $row?->average_value === null ? null : (float) $row->average_value,
+                'sample_count' => (int) ($row?->sample_count ?? 0),
+            ];
+        }
+
+        $recent = $this->page(10, null, null, null)['items'];
+        foreach ($recent as &$measurement) {
+            // Core can contain all-missing snapshots. This new read contract
+            // represents them as {}, never [] or a set of invented zeroes.
+            $measurement['readings'] = (object) $measurement['readings'];
+        }
+        unset($measurement);
+
+        return ['latest' => $latest, 'averages' => $averages, 'recent' => $recent];
     }
 
     public function page(int $limit, ?string $cursor, ?string $from, ?string $before): array

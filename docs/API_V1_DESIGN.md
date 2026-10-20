@@ -1,6 +1,6 @@
 # HydroBox API central v1 — diseño funcional
 
-Actualizado: **2026-09-06**
+Actualizado: **2026-10-20**
 
 Estado: **ACCEPTED / IMPLEMENTACIÓN INCREMENTAL WB-003–WB-004**. La base
 contractual fue aprobada el **2026-09-06**.
@@ -42,6 +42,27 @@ ciclo global actual. Cada colección conserva orden estable antes de aplicar su
 cursor; no se añaden filtros por IDs numéricos legacy.
 
 ## Recursos incluidos
+
+### Resumen de telemetría (migración Desktop B)
+
+`GET /api/v1/sites/{site_key}/telemetry/summary` reutiliza autenticación humana,
+membresía/sitio configurado, `telemetry:read` y throttle de lectura. No admite
+query fields. Es una proyección global del sitio (no del cultivo seleccionado):
+último valor no ausente por cada sensor, promedios de TODO el historial mediante
+AVG/COUNT SQL y diez snapshots recientes. Coincide con el alcance de las
+consultas actuales Desktop; no cambia el Dashboard Web filtrado por cultivo.
+No descargar páginas hasta encontrar seis sensores ni promediar solo una página.
+
+La respuesta contiene como máximo seis últimas lecturas, seis promedios y diez
+snapshots, sin IDs Core. Cero participa en AVG/COUNT; promedio ausente es null
+con count=0 y última lectura ausente no tiene entrada. Cada última lectura
+conserva su captured_at; una respuesta reciente no rejuvenece una lectura vieja.
+Empates usan event_uuid DESC, como el feed (no el ID local de Desktop).
+Recent conserva snapshots Core sin valores como readings={} bajo el nuevo
+SummaryMeasurement. No relaja Readings de ingestión ni cambia el feed existente,
+que aún tiene deuda de contrato para snapshots vacíos. No promete snapshot
+atómico entre consultas concurrentes, ni tiempo SQL constante por tener una
+respuesta acotada. Sin mutaciones, caché, nuevo scheduler o fallback legacy.
 
 | Dominio | Superficie propuesta | Semántica clave |
 |---|---|---|

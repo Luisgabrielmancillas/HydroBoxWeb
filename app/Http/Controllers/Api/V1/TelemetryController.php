@@ -20,6 +20,15 @@ class TelemetryController extends Controller
         private readonly ApiV1Idempotency $idempotency,
     ) {}
 
+    public function summary(Request $request): JsonResponse
+    {
+        if ($request->query() !== []) {
+            return ApiV1Response::problem($request, 422, 'request.validation_failed', 'Validation failed', 'This summary does not accept query fields.');
+        }
+
+        return ApiV1Response::success($request, $this->telemetry->summary());
+    }
+
     public function index(Request $request): JsonResponse
     {
         $utc = ['string', 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/', 'date'];
