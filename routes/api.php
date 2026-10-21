@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\CameraSessionController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
+use App\Http\Controllers\Api\V1\SmartRuleController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\TelemetryController;
 use Illuminate\Support\Facades\Route;
@@ -90,6 +91,17 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
         Route::get('/automation-executions', [AutomationController::class, 'executions'])
             ->middleware(['throttle:api-read', 'api.v1.access:automation:read']);
+
+        Route::get('/smart-rules', [SmartRuleController::class, 'index'])
+            ->middleware(['throttle:api-read', 'api.v1.access:automation:read']);
+        Route::post('/smart-rules', [SmartRuleController::class, 'store'])
+            ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
+        Route::get('/smart-rules/{rule_uuid}', [SmartRuleController::class, 'show'])
+            ->middleware(['throttle:api-read', 'api.v1.access:automation:read']);
+        Route::patch('/smart-rules/{rule_uuid}', [SmartRuleController::class, 'update'])
+            ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
+        Route::delete('/smart-rules/{rule_uuid}', [SmartRuleController::class, 'destroy'])
+            ->middleware(['throttle:api-write', 'api.v1.access:automation:write']);
 
         Route::get('/alerts', [AlertController::class, 'index'])
             ->middleware(['throttle:api-read', 'api.v1.access:alert:read']);

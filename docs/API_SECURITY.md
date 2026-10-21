@@ -69,7 +69,7 @@ el servidor universitario lo soporta.
 | `telemetry:read`, `telemetry:write` | consultar o ingerir mediciones |
 | `command:read`, `command:write` | consultar o crear órdenes |
 | `dosing:read`, `dosing:write` | historial o dosis manual |
-| `automation:read`, `automation:write` | reglas/ejecuciones |
+| `automation:read`, `automation:write` | calendarios/ejecuciones y definiciones humanas Smart Rules; WRITE solo admin, Smart Rules solo pausadas |
 | `alert:read`, `alert:acknowledge` | alertas y acuse humano |
 | `sync:read`, `sync:write` | feed/outbox exclusivo Edge |
 

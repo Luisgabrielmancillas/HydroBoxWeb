@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(32);
+        ->and($document['paths'])->toHaveCount(34);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -34,6 +34,22 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
 
     expect($document['paths'])->not->toHaveKey('/api/login')
         ->and($document['paths'])->not->toHaveKey('/api/sensores');
+});
+
+test('human Smart Rule management is additive paused-only and separate from the Edge schema', function () {
+    $document = openApiV1Document();
+    $paths = $document['paths'];
+    $base = '/api/v1/sites/{site_key}/smart-rules';
+    expect($paths[$base]['get']['x-required-scopes'])->toBe(['automation:read'])
+        ->and($paths[$base]['post']['x-required-scopes'])->toBe(['automation:write'])
+        ->and($paths[$base.'/{rule_uuid}']['patch']['responses'])->toHaveKeys(['409', '412', '422'])
+        ->and($paths[$base.'/{rule_uuid}']['delete']['responses'])->toHaveKeys(['204', '409', '412'])
+        ->and($paths[$base.'/{rule_uuid}']['patch']['description'])->toContain('paused definitions only')
+        ->and($document['components']['schemas']['HumanSmartRuleFields']['properties'])->not->toHaveKeys(['is_enabled', 'rule_uuid', 'actuator_type'])
+        ->and($document['components']['schemas']['HumanSmartRuleFields']['properties']['threshold']['type'])->toBe('string')
+        ->and($document['components']['schemas']['HumanSmartRulePatch']['unevaluatedProperties'])->toBeFalse()
+        ->and($document['components']['schemas']['SmartRuleDefinition']['properties']['is_enabled']['const'])->toBeTrue()
+        ->and($paths['/api/v1/sites/{site_key}/sync/smart-rules']['get']['security'])->toBe([['edgeBearer' => []]]);
 });
 
 test('every local OpenAPI reference resolves', function () {

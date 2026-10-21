@@ -210,6 +210,45 @@ PATCH versionado. DELETE es lógico y deshabilita la regla.
 adaptador. No significa ACK físico. El Edge headless ejecutará una copia
 versionada cuando HD-012 diseñe publicación/sync y dedupe de ocurrencias.
 
+## Smart Rules humanas — extensión aceptada 2026-10-21
+
+La misma API añade GET/POST `sites/{site_key}/smart-rules` y GET/PATCH/DELETE
+`smart-rules/{rule_uuid}` sobre la tabla Core v7 existente, sin migración ni
+segundo backend. Reutiliza `automation:read/write`, rol admin para WRITE y
+membresía/sitio; no admite principal Edge. Listado UUID ascendente en páginas
+1..100 con cursor firmado ligado al recurso/sitio, sin snapshot/total global.
+
+POST exige UUID canónico e Idempotency-Key y crea siempre pausada/version1.
+PATCH parcial y DELETE lógico exigen If-Match fuerte:404 si no existe la regla,
+412 si la versión es obsoleta y409 `smart_rule.active_mutation_blocked` si está activa.
+If-Match ausente/malformado devuelve422, igual que Automation.
+No se acepta is_enabled ni existe enable/pause humano en este tramo. Una baja
+no es OFF/cancelación física. El UUID no se reutiliza tras borrado lógico;
+replay de la misma key/intención devuelve la respuesta original, no el estado
+actual. Versión UINT32 agotada devuelve409 sin mutar.
+
+Payload plano y schemas `HumanSmartRule*` separados del feed: nombre, claves
+sensor/actuador, direction above/below, threshold/hysteresis como strings
+DECIMAL(12,4) exactos (hasta4 decimales, sin notación exponencial/redondeo),
+debounce0..3600, cooldown0..86400, freshness1..3600, priority0..100 y estados
+enteros0/1 distintos. Campos explícitos al crear; null no reinicia un PATCH.
+Solo water_pump/light/fan activos; GET conserva visibilidad de catálogos
+inactivos. Respuesta devuelve4 decimales, UUID/version/timestamps sin IDs Core.
+created_by_user_id permanece null: cuenta API no es usuario numérico Core.
+
+Ni feed/schema/ETag Edge ni manifest Mobile cambian. CRUD pausado conserva
+exactamente la revisión activa y no escribe commands/outbox/estado físico.
+El feed sigue siendo exclusivamente de dispositivo; leer is_enabled no prueba
+ejecución. No se inventa historial de umbrales usando automation_executions.
+
+HTTP/contrato se prueba en la suite Laravel normal con SQLite memoria. Locks,
+precisión y CHECK reales tienen tres pruebas adicionales reproducibles con
+`scripts/verify-smart-rule-core.ps1`, que exige checkout Desktop canónico y
+Docker; usa MariaDB10.6.23 temporal en RAM/loopback aleatorio, guard UUID antes
+de mutaciones y limpieza del contenedor propio. No usa la DB DEV ni secretos.
+Estas tres no forman parte del job Web standalone sin checkout Core; no
+atribuirles una CI remota hasta ejecutarlas allí explícitamente.
+
 ## Sync/offline
 
 El OpenAPI fija la frontera exterior mínima que HD-012 necesita:

@@ -988,6 +988,71 @@
         }
       }
     },
+    "/api/v1/sites/{site_key}/smart-rules": {
+      "get": {
+        "tags": ["Smart Rules"], "operationId": "listHumanSmartRules",
+        "x-required-scopes": ["automation:read"],
+        "description": "Human list of active and paused non-deleted Core v7 definitions. UUID-ascending keyset pages, not an atomic snapshot or Edge feed. No physical side effects.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/Cursor" }, { "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": { "description": "Human definitions page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleListEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["Smart Rules"], "operationId": "createHumanSmartRule",
+        "x-required-scopes": ["automation:write"],
+        "description": "Administrator only. Always paused, version 1. Exact decimal strings, no dosing or enable. Replay returns original response, not necessarily current state; UUID collisions including deleted rules conflict. Does not send commands.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleCreate" } } } },
+        "responses": {
+          "201": { "description": "Paused definition created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/smart-rules/{rule_uuid}": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/RuleUuid" }],
+      "get": {
+        "tags": ["Smart Rules"], "operationId": "getHumanSmartRule", "x-required-scopes": ["automation:read"],
+        "responses": {
+          "200": { "description": "Current human definition, including inactive catalog targets", "headers": { "ETag": { "schema": { "type": "string" }, "description": "Strong integer resource version" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "patch": {
+        "tags": ["Smart Rules"], "operationId": "updateHumanSmartRule", "x-required-scopes": ["automation:write"],
+        "description": "Administrator only; paused definitions only. Merge and validate under lock, increment version. Active mutation returns 409 smart_rule.active_mutation_blocked, stale version 412 first. No implicit pause/enable or physical command.",
+        "parameters": [{ "$ref": "#/components/parameters/IfMatch" }],
+        "requestBody": { "required": true, "content": { "application/merge-patch+json": { "schema": { "$ref": "#/components/schemas/HumanSmartRulePatch" } } } },
+        "responses": {
+          "200": { "description": "Updated definition", "headers": { "ETag": { "schema": { "type": "string" }, "description": "Incremented integer resource version" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }, "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "delete": {
+        "tags": ["Smart Rules"], "operationId": "deleteHumanSmartRule", "x-required-scopes": ["automation:write"],
+        "description": "Administrator only; paused definitions only. Versioned logical deletion, not physical OFF/cancellation. Active mutation 409, stale version 412 first. No request body.",
+        "parameters": [{ "$ref": "#/components/parameters/IfMatch" }],
+        "responses": {
+          "204": { "description": "Paused definition logically deleted; empty body" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }, "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
     "/api/v1/sites/{site_key}/sync/smart-rules": {
       "get": {
         "tags": ["Sync", "Smart Rules"],
@@ -1827,6 +1892,57 @@
             }
           }
         ]
+      },
+      "HumanSmartRuleFields": {
+        "type": "object",
+        "description": "Human API only. Decimal strings preserve DECIMAL(12,4) exactly; no rounding or exponent notation. Active/inactive states must differ. Catalog targets must be active for create/edit; only reversible set_state, no dosing.",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "direction": { "type": "string", "enum": ["above", "below"] },
+          "threshold": { "type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,4})?$" },
+          "hysteresis": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,4})?$" },
+          "debounce_seconds": { "type": "integer", "minimum": 0, "maximum": 3600 },
+          "cooldown_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+          "freshness_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+          "priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "active_state": { "type": "integer", "enum": [0, 1] },
+          "inactive_state": { "type": "integer", "enum": [0, 1] }
+        }
+      },
+      "HumanSmartRuleCreate": {
+        "allOf": [
+          { "$ref": "#/components/schemas/HumanSmartRuleFields" },
+          { "type": "object", "required": ["rule_uuid", "name", "sensor_key", "direction", "threshold", "hysteresis", "debounce_seconds", "cooldown_seconds", "freshness_seconds", "priority", "actuator_key", "active_state", "inactive_state"], "properties": { "rule_uuid": { "$ref": "#/components/schemas/Uuid" } } }
+        ],
+        "unevaluatedProperties": false
+      },
+      "HumanSmartRulePatch": {
+        "allOf": [{ "$ref": "#/components/schemas/HumanSmartRuleFields" }],
+        "minProperties": 1, "unevaluatedProperties": false,
+        "description": "Partial definition only; no UUID, is_enabled, IDs or actor. Null is not a reset. Only paused resources are mutable."
+      },
+      "HumanSmartRule": {
+        "allOf": [
+          { "$ref": "#/components/schemas/HumanSmartRuleFields" },
+          { "type": "object", "required": ["rule_uuid", "version", "name", "sensor_key", "direction", "threshold", "hysteresis", "debounce_seconds", "cooldown_seconds", "freshness_seconds", "priority", "actuator_key", "actuator_type", "active_state", "inactive_state", "is_enabled", "deleted_at", "created_at", "updated_at"], "properties": {
+            "rule_uuid": { "$ref": "#/components/schemas/Uuid" }, "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            "actuator_type": { "type": "string", "enum": ["water_pump", "light", "fan"] }, "is_enabled": { "type": "boolean" },
+            "deleted_at": { "type": "null" }, "created_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+            "updated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+          } }
+        ],
+        "unevaluatedProperties": false,
+        "description": "Human definition; decimal strings returned with four fractional digits. Active state is configuration, not evidence of execution. No historical rule/command status is inferred."
+      },
+      "HumanSmartRuleEnvelope": {
+        "type": "object", "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/HumanSmartRule" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "HumanSmartRuleListEnvelope": {
+        "type": "object", "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/HumanSmartRule" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
       },
       "AutomationCreate": {
         "type": "object",

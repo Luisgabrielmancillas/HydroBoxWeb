@@ -92,6 +92,18 @@ El script valida manifests/plataforma, instala exactamente los locks, revisa
 sintaxis PHP, ejecuta Pest sobre SQLite en memoria y compila los assets. Para
 una repetición rápida con dependencias presentes, usar `-SkipInstall`.
 
+Para la verificación adicional de Smart Rules sobre MariaDB10.6/Core v7 real,
+con Docker y el checkout hermano Desktop disponible:
+
+```powershell
+.\scripts\verify-smart-rule-core.ps1 -PhpPath 'C:\ruta\a\php.exe'
+```
+
+El helper monta la DB efímera en RAM, verifica su guard de aislamiento antes de
+mutar y retira solo su contenedor. No migra ni prueba contra la DB persistente.
+La suite normal cubre los endpoints HTTP; esta comprobación adicional cubre
+precisión, CHECK y concurrencia real. Ver [contrato humano](docs/API_V1_DESIGN.md#smart-rules-humanas--extensión-aceptada-2026-10-21).
+
 Consulta [docs/WEB_BASELINE.md](docs/WEB_BASELINE.md) para el inventario,
 límites conocidos y la transición planificada. La continuidad global del
 proyecto está en `../Desktop/docs/project/`.
