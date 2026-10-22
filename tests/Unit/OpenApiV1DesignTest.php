@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(36);
+        ->and($document['paths'])->toHaveCount(38);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -62,6 +62,19 @@ test('own profile is additive scoped and versioned without privilege or secret f
         ->and($document['components']['schemas']['OwnProfile']['properties'])->not->toHaveKeys(['id', 'password', 'remember_token', 'access_token'])
         ->and($document['components']['schemas']['OwnProfilePatch']['properties'])->not->toHaveKeys(['role', 'estado', 'user_uuid'])
         ->and($document['components']['parameters']['ProfileIfMatch']['required'])->toBeTrue();
+});
+
+test('site account administration is additive and creation never journals password fingerprints', function () {
+    $document = openApiV1Document();
+    $path = $document['paths']['/api/v1/sites/{site_key}/users'];
+    expect($path['get']['x-required-scopes'])->toBe(['user:read'])
+        ->and($path['post']['x-required-scopes'])->toBe(['user:write'])
+        ->and($path['post']['responses'])->toHaveKeys(['201', '409', '422'])
+        ->and($path['post']['description'])->toContain('ANY resubmission', 'authentication DB', 'never validates/applies a replacement password')
+        ->and($document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}'])->toHaveKeys(['get'])
+        ->not->toHaveKeys(['patch', 'delete', 'put'])
+        ->and($document['components']['schemas']['ManagedAccount']['properties'])->not->toHaveKeys(['id', 'password', 'remember_token'])
+        ->and($document['components']['schemas']['ManagedAccountCreate']['properties'])->not->toHaveKeys(['user_uuid', 'status_key', 'version']);
 });
 
 test('every local OpenAPI reference resolves', function () {

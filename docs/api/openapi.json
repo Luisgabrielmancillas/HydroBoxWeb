@@ -22,6 +22,7 @@
     { "name": "Health" },
     { "name": "Auth" },
     { "name": "Profile" },
+    { "name": "Users" },
     { "name": "Catalogs" },
     { "name": "Cycles" },
     { "name": "Telemetry" },
@@ -133,6 +134,48 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/users": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }],
+      "get": {
+        "tags": ["Users"], "operationId": "listSiteAccounts", "x-required-scopes": ["user:read"],
+        "description": "Administrator only. Excludes the actor and all accounts with any foreign-site membership, including inactive membership. Includes local accounts and unprovisioned requested accounts. Ordered by UUID, keyset pages are not a frozen snapshot. Signed cursors are bound to actor, site and filters; responses are no-store.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/Cursor" },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 100 }, "description": "Name or email substring search; SQL LIKE wildcards are supported." },
+          { "name": "role_key", "in": "query", "schema": { "type": "string", "enum": ["administrator", "operator"] } },
+          { "name": "status_key", "in": "query", "schema": { "type": "string", "enum": ["active", "inactive", "requested"] } }
+        ],
+        "responses": {
+          "200": { "description": "Bounded account page", "content": { "application/json": { "schema": { "type": "object", "required": ["data", "meta"], "properties": { "data": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/ManagedAccount" } }, "meta": { "$ref": "#/components/schemas/Meta" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["Users"], "operationId": "createSiteAccount", "x-required-scopes": ["user:write"],
+        "description": "Administrator creates an active operator or administrator plus explicit site membership atomically on the authentication DB. Existing emails are never linked, activated or adopted. Supply legacy name OR explicit first_name/surnames. Password uses the same server-side rules as own profile; no credential in receipts/logs. Operation key is scoped to actor+site. ANY resubmission of an already completed key returns 409 account.creation_already_completed and Location (subject to current visibility), never validates/applies a replacement password, replays a success body or creates another account. Read Location to reconcile; it cannot prove which password is current. No automatic write retry. This deliberately does not use the Core request-body fingerprint journal.",
+        "parameters": [{ "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" }, "description": "One creation operation UUID. A completed key always returns 409 and Location; not a success-body replay." }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountCreate" } } } },
+        "responses": {
+          "201": { "description": "Account and grant created", "headers": { "Location": { "schema": { "type": "string" } }, "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
+          "409": { "description": "Creation already completed. Location identifies the currently visible account; no credential replay.", "headers": { "Location": { "schema": { "type": "string" } } }, "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/users/{user_uuid}": {
+      "get": {
+        "tags": ["Users"], "operationId": "getSiteAccount", "x-required-scopes": ["user:read"],
+        "description": "Administrator reads another visible account. Same site boundary as list, no-store. ETag is resource-bound; it does not yet enable administrative edit/reset endpoints.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "name": "user_uuid", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": {
+          "200": { "description": "Visible account", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
     },
@@ -1266,6 +1309,34 @@
       }
     },
     "schemas": {
+      "ManagedAccountEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/ManagedAccount" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "ManagedAccount": {
+        "type": "object", "additionalProperties": false,
+        "required": ["user_uuid", "name", "first_name", "paternal_last_name", "maternal_last_name", "phone", "email", "email_verified_at", "role_key", "status_key", "version"],
+        "properties": {
+          "user_uuid": { "$ref": "#/components/schemas/Uuid" }, "name": { "type": "string", "maxLength": 255 },
+          "first_name": { "type": ["string", "null"], "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "email_verified_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "role_key": { "type": "string", "enum": ["administrator", "operator"] }, "status_key": { "type": "string", "enum": ["active", "inactive", "requested"] },
+          "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+        }
+      },
+      "ManagedAccountCreate": {
+        "type": "object", "additionalProperties": false, "required": ["email", "role_key", "password", "password_confirmation"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 }, "first_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "role_key": { "type": "string", "enum": ["administrator", "operator"] },
+          "password": { "type": "string", "minLength": 8, "writeOnly": true }, "password_confirmation": { "type": "string", "minLength": 1, "writeOnly": true }
+        },
+        "oneOf": [{ "required": ["name"], "not": { "anyOf": [{ "required": ["first_name"] }, { "required": ["paternal_last_name"] }, { "required": ["maternal_last_name"] }] } }, { "required": ["first_name"], "not": { "required": ["name"] } }]
+      },
       "OwnProfileEnvelope": {
         "type": "object", "additionalProperties": false, "required": ["data", "meta"],
         "properties": { "data": { "$ref": "#/components/schemas/OwnProfile" }, "meta": { "$ref": "#/components/schemas/Meta" } }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminAccountController;
 use App\Http\Controllers\Api\V1\AlertController;
 use App\Http\Controllers\Api\V1\AuthTokenController;
 use App\Http\Controllers\Api\V1\AutomationController;
@@ -31,6 +32,12 @@ Route::get('/v1/me', [AuthTokenController::class, 'me'])
 Route::prefix('v1/sites/{site_key}')
     ->middleware(['api.v1.request-id', 'auth:sanctum', 'api.v1.core-site'])
     ->group(function (): void {
+        Route::get('/users', [AdminAccountController::class, 'index'])
+            ->middleware(['throttle:api-read', 'api.v1.access:user:read']);
+        Route::get('/users/{user_uuid}', [AdminAccountController::class, 'show'])
+            ->middleware(['throttle:api-read', 'api.v1.access:user:read']);
+        Route::post('/users', [AdminAccountController::class, 'store'])
+            ->middleware(['throttle:api-write', 'api.v1.access:user:write']);
         Route::get('/profile', [OwnProfileController::class, 'show'])
             ->middleware(['throttle:api-read', 'api.v1.access:profile:read']);
         Route::patch('/profile', [OwnProfileController::class, 'update'])

@@ -2,11 +2,14 @@
 
 use App\Models\User;
 use App\Services\Auth\AccountLifecycleService;
+use App\Services\Auth\AdminAccountService;
 use App\Services\Auth\HumanTokenService;
 use App\Services\Auth\OwnProfileService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -57,6 +60,7 @@ beforeEach(function () {
             '2026_09_15_000000_create_api_refresh_tokens_table.php',
             '2026_09_26_000000_create_api_camera_sessions_table.php',
             '2026_10_21_000000_add_personal_profile_to_users_table.php',
+            '2026_10_22_000000_create_api_account_creations_table.php',
         ] as $migration) {
             (require database_path('migrations/'.$migration))->up();
         }
@@ -236,3 +240,78 @@ PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT
         $worker->stop(1);
     }
 })->with(['profile', 'password-refresh']);
+
+it('serializes administrative creation against duplicate admission and actor deactivation', function (string $mode) {
+    config(['hydrobox.core_site_key' => 'test-site']);
+    $actor = User::factory()->create(['role' => 'admin']);
+    $other = User::factory()->create(['role' => 'admin']);
+    foreach ([$actor, $other] as $admin) {
+        DB::table('api_site_memberships')->insert(['user_id' => $admin->id, 'site_key' => 'test-site', 'is_active' => true]);
+    }
+    $pair = app(HumanTokenService::class)->issue($actor, 'synthetic-creation');
+    $token = PersonalAccessToken::findToken($pair['access_token']);
+    $actor->withAccessToken($token);
+    $key = (string) Str::uuid();
+    $input = ['name' => 'Synthetic created account', 'email' => 'created@example.test', 'role_key' => 'operator',
+        'password' => 'synthetic-new-password', 'password_confirmation' => 'synthetic-new-password'];
+    config(['database.connections.account_observer' => config('database.connections.account_test')]);
+    $observer = DB::connection('account_observer');
+    $db = DB::connection();
+    $db->beginTransaction();
+    if ($mode === 'duplicate') {
+        $first = app(AdminAccountService::class)->create($actor, 'test-site', $key, $input);
+        expect($first['already_completed'])->toBeFalse();
+    } else {
+        app(AccountLifecycleService::class)->deactivateOwn($actor, 'password');
+    }
+    $worker = new Process([PHP_BINARY, '-r', <<<'PHP'
+require $argv[1].'/vendor/autoload.php';
+$app = require $argv[1].'/bootstrap/app.php';
+$app->loadEnvironmentFrom('.env.testing.example');
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['hydrobox.core_site_key'=>'test-site','database.default'=>'account_test','database.connections.account_test'=>[
+    'driver'=>'mysql','host'=>$argv[4],'port'=>(int)$argv[2],
+    'database'=>'account_test','username'=>'root','password'=>'','strict'=>true,
+]]);
+if (Illuminate\Support\Facades\DB::table('fixture_guard')->value('marker') !== $argv[3]) { exit(2); }
+$input = json_decode(file_get_contents('php://stdin'), true, flags: JSON_THROW_ON_ERROR);
+$actor = App\Models\User::findOrFail($input['actor']);
+$actor->withAccessToken(Laravel\Sanctum\PersonalAccessToken::findOrFail($input['token']));
+echo 'READY:'.Illuminate\Support\Facades\DB::selectOne('SELECT CONNECTION_ID() AS id')->id."\n"; flush();
+try {
+    $result = app(App\Services\Auth\AdminAccountService::class)->create($actor, 'test-site', $input['key'], $input['fields']);
+    if ($input['mode'] === 'duplicate' && $result['already_completed']) { echo "DEDUPLICATED\n"; exit(0); }
+    echo "UNEXPECTED\n"; exit(3);
+} catch (App\Exceptions\ApiV1Exception $error) {
+    if ($input['mode'] === 'deactivate' && $error->status === 401) { echo "REVOKED\n"; exit(0); }
+    exit(4);
+}
+PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT_TEST_MARKER'), getenv('HYDROBOX_ACCOUNT_TEST_HOST') ?: '127.0.0.1']);
+    $worker->setInput(json_encode(['actor' => $actor->id, 'token' => $token->id, 'key' => $key, 'fields' => $input, 'mode' => $mode], JSON_THROW_ON_ERROR));
+    $worker->setTimeout(15);
+    try {
+        $worker->start();
+        expect($worker->waitUntil(fn ($type, $output) => str_contains($output, 'READY')))->toBeTrue();
+        $this->assertSame(1, preg_match('/READY:([0-9]+)/', $worker->getOutput(), $ready));
+        $deadline = microtime(true) + 5;
+        do {
+            $waiting = accountWorkerIsWaiting($observer, (int) $ready[1]);
+            if ($waiting) {
+                break;
+            }
+            usleep(20000);
+        } while (microtime(true) < $deadline);
+        $this->assertTrue($waiting, 'Creation must wait for the administrative fence.');
+        $db->commit();
+        $worker->wait();
+        expect($worker->getExitCode())->toBe(0)->and($worker->getOutput())->toContain($mode === 'duplicate' ? 'DEDUPLICATED' : 'REVOKED');
+        expect(DB::table('api_account_creations')->count())->toBe($mode === 'duplicate' ? 1 : 0)
+            ->and(User::where('email', 'created@example.test')->count())->toBe($mode === 'duplicate' ? 1 : 0)
+            ->and(DB::table('api_site_memberships')->count())->toBe($mode === 'duplicate' ? 3 : 2);
+    } finally {
+        if ($db->transactionLevel() > 0) {
+            $db->rollBack();
+        }
+        $worker->stop(1);
+    }
+})->with(['duplicate', 'deactivate']);

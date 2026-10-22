@@ -214,7 +214,7 @@ final class HumanTokenService
             return $read;
         }
 
-        return [...$read, 'cycle:write', 'command:write', 'dosing:write', 'automation:write'];
+        return [...$read, 'cycle:write', 'command:write', 'dosing:write', 'automation:write', 'user:read', 'user:write'];
     }
 
     private function randomToken(): string

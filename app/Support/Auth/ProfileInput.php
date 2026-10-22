@@ -45,6 +45,9 @@ final class ProfileInput
     public static function newPasswordRules(): array
     {
         return ['required', 'string', 'confirmed', Password::defaults(), function ($attribute, $value, $fail): void {
+            if (is_string($value) && config('hashing.driver', 'bcrypt') === 'bcrypt' && str_contains($value, "\0")) {
+                $fail('La contraseña no admite caracteres nulos con el hasher configurado.');
+            }
             // bcrypt hashes only 72 bytes. Reject, never silently truncate Unicode.
             if (is_string($value) && config('hashing.driver', 'bcrypt') === 'bcrypt' && strlen($value) > 72) {
                 $fail('La contraseña no puede superar 72 bytes con el hasher configurado.');

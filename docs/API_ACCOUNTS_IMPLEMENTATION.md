@@ -1,11 +1,76 @@
 # Human accounts — shared lifecycle and own profile
 
 2026-10-21. Shared policy accepted in Desktop DEC-089. Lifecycle abf4922 is
-published. The additive own-profile unit is prepared locally; administrative
-account API, Desktop consumers and Main migration are still pending. The
+published. The additive own-profile unit df73bfc is published and its own CI
+39722815597 passed both jobs on the first attempt (350 Laravel/3313 assertions,
+6 MariaDB/50 assertions, 20 frontend contracts, audits and build). The first
+administrative unit (list/read/create) is prepared locally; administrative
+edits/status/password reset, Desktop consumers and Main migration remain pending. The
 existing Laravel backend/authentication remains authoritative.
 
-## Own profile/password API (new local unit)
+## Site account list/read/create (new local unit)
+
+- `GET /api/v1/sites/{site_key}/users` and `GET .../users/{user_uuid}` require
+  administrator plus `user:read`; `POST .../users` requires `user:write`.
+  Only administrator token issue/rotation emits those scopes. Existing access
+  tokens gain no scopes. User state, persisted token and site membership are
+  rechecked in the service; writes take the same ordered administrator fence as
+  lifecycle changes. No new authentication system or direct client DB access.
+- List/show exclude the actor, unsupported roles/states, and any account with
+  a foreign membership (even inactive). Local inactive memberships remain
+  visible for management. Unprovisioned requested accounts remain visible for
+  later explicit approval; unrelated unprovisioned active accounts do not.
+  This is the current single-Core/site boundary, not general multitenancy.
+- List supports limit 1..100 (default50), q (name/email LIKE search, max100),
+  role_key and status_key. Keyset UUID ordering and existing signed CursorCodec
+  are reused. Cursors are scoped to actor/site/filters. Pages are bounded, not
+  a frozen global snapshot. DTO is explicit personal fields/role/status/version,
+  never numeric IDs or credential hashes. Responses are no-store; show has ETag.
+- Create accepts legacy full name OR explicit first name/surnames, contact,
+  administrator/operator role and confirmed password using shared ProfileInput.
+  It creates an active identity and explicit membership in ONE authentication
+  transaction. It never adopts an existing email, changes an existing account,
+  backfills grants or guesses Core identity. No notification/SMTP is implied.
+- Mandatory UUID Idempotency-Key identifies one creation for actor+site. The
+  small `api_account_creations` table holds only actor ID, site, operation UUID,
+  created user UUID and timestamp (plus row ID). No payload, cached response,
+  password/plain hash/fingerprint, second password hash or expiration task.
+  The password hash exists only in users via the existing Laravel hasher.
+- ANY repeat of a completed key returns 409 `account.creation_already_completed`
+  and Location for the currently visible account. It does not validate/apply
+  a replacement password or silently replay a success. GET Location can
+  reconcile identity/contact/state, not prove the current credential. If the
+  target is no longer visible, return404 without Location. No automatic WRITE
+  retry. This is intentionally different from the Core payload-fingerprint
+  journal; it avoids persisting a fast digest of a password-bearing request.
+- Serialization plus a unique actor/site/operation constraint prevent two
+  admitted repeats from creating duplicates. Grant/receipt failure rolls back
+  synthetic tests; SQL diagnostics contain only exception type, not bindings.
+  A real lost commit response remains uncertain: no fictitious rollback claim.
+  Receipt rows have no automatic TTL and remain metadata per successful create;
+  normal logical deactivation retains identities/receipts. No cleanup service.
+- bcrypt null bytes are rejected by shared validation (like >72 bytes), rather
+  than reaching a hasher ValueError; own profile/register/reset share that rule.
+
+Administrative PATCH/DELETE/password-reset routes are NOT registered in this
+unit. The next unit will reuse AccountLifecycleService and strong resource
+versions for other-account writes; it must not open self-reset bypasses, change
+existing roles unnecessarily or weaken the last-admin/site boundary. Main and
+Desktop consumers are unchanged. No real migration/deployment/hardware.
+
+Local verification of this unit: canonical verify-web PASS, 374 Laravel tests
+/3538 assertions (25.49s), 20 frontend contracts, Vite and audit0. Pint PASS;
+syntax for 322 tracked PHP plus the four new files checked separately. MariaDB
+10.6.23 temporary tests pass 8/69 assertions in Windows (7.00s) and PHP8.3
+Linux (77.50s), including the two new real-lock races. Desktop identity/login/
+camera compatibility passes96 tests (1.242s); no Desktop runtime changes.
+The initial cross-actor cursor test exposed a cached guard in the test fixture,
+not a runtime bypass; switching synthetic identities now clears that guard.
+Upgrade leaves pre-existing users/grants intact; receipt-failure fixture proves
+atomic rollback. Locks and Mobile manifest unchanged. No pending owned test
+containers or external credentials; this unit's own remote CI awaits push.
+
+## Own profile/password API (published df73bfc)
 
 - New nullable `first_name`, `paternal_last_name`, `maternal_last_name`, `phone`
   and integer `account_version=1` on authentication `users`. Migration preserves
@@ -84,7 +149,8 @@ Node 22/npm 10.9.9 reproduced quick-audit failure (503); the same canonical lock
 audited with npm 11.17.0 on Node 22 returned zero vulnerabilities. CI now pins
 that compatible npm client and audits the canonical lock explicitly. Project
 dependency locks are unchanged, audit remains mandatory, and runtime/framework
-dependencies are not upgraded. New remote verification requires the next push.
+dependencies are not upgraded. Verification subsequently passed on df73bfc in
+run39722815597 (both jobs, first attempt); no need to rerun the failed old SHA.
 
 ## Implemented
 
@@ -157,11 +223,11 @@ not the permission guard relaxed. Remote CI for this code is pending push.
 
 ## Still pending, in order
 
-1. Publish/verify the prepared profile unit and CI fixes. No real migration or
-   deployment has been run; do not activate Main on this checkpoint.
-2. Site-scoped administrative API, explicit account provisioning, idempotent
-   creation on the authentication DB without persisting password digests as
-   request fingerprints, and other-account password reset.
+1. Publish/verify the prepared administrative list/read/create unit. The profile
+   unit/CI fixes are already green remotely. No real migration or deployment
+   has been run; do not activate Main on this checkpoint.
+2. Administrative edit/status/logical deactivation and other-account password
+   reset using accepted lifecycle/site/version boundaries.
 3. Optional Desktop consumers/UI, then Main migration and accepted offline
    DEC-088 requirements. No implicit Core fallback or second daily login.
 

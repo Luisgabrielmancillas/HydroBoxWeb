@@ -161,6 +161,7 @@ test('password failures keep old credentials and do not echo supplied secrets', 
     [['current_password' => 'wrong-current-password'], 422],
     [['password_confirmation' => 'different-confirmation'], 422],
     [['password' => str_repeat('á', 37), 'password_confirmation' => str_repeat('á', 37)], 422],
+    [['password' => "synthetic\0password", 'password_confirmation' => "synthetic\0password"], 422],
     [['user_uuid' => 'unexpected-target'], 422],
 ]);
 
