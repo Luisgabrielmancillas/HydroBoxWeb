@@ -110,6 +110,10 @@ test('landing and crop management render Core catalog ranges and logical identit
         ->assertSee('5.5–6.5');
 
     $admin = User::factory()->create(['role' => 'admin']);
+    DB::table('api_site_memberships')->insert([
+        'user_id' => $admin->id, 'site_key' => config('hydrobox.core_site_key'),
+        'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]);
 
     $this->actingAs($admin)
         ->get('/hortalizas')

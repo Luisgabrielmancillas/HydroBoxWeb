@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Contracts\CropManagementDataSource;
 use App\Mail\UserStatusChangedMail;
 use App\Models\User;
+use App\Services\Auth\AccountLifecycleService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -13,6 +15,7 @@ class GestionController extends Controller
 {
     public function __construct(
         private readonly CropManagementDataSource $cropDataSource,
+        private readonly AccountLifecycleService $accounts,
     ) {}
 
     /** Estados válidos en la DB */
@@ -43,8 +46,7 @@ class GestionController extends Controller
     public function accept(Request $request, User $user)
     {
         $this->authorizeUser($user);
-        $user->estado = 'Activo';
-        $user->save();
+        $user = $this->accounts->setOtherStatus($request->user(), $user, 'Activo');
 
         $this->sendStatusMail($user, 'accepted');
 
@@ -56,8 +58,7 @@ class GestionController extends Controller
     public function activate(Request $request, User $user)
     {
         $this->authorizeUser($user);
-        $user->estado = 'Activo';
-        $user->save();
+        $user = $this->accounts->setOtherStatus($request->user(), $user, 'Activo');
 
         $this->sendStatusMail($user, 'activated');
 
@@ -69,8 +70,7 @@ class GestionController extends Controller
     public function suspend(Request $request, User $user)
     {
         $this->authorizeUser($user);
-        $user->estado = 'Inactivo';
-        $user->save();
+        $user = $this->accounts->setOtherStatus($request->user(), $user, 'Inactivo');
 
         $this->sendStatusMail($user, 'suspended');
 
@@ -83,9 +83,8 @@ class GestionController extends Controller
     {
         $this->authorizeUser($user);
 
-        // Enviar correo y luego borrar
+        $user = $this->accounts->setOtherStatus($request->user(), $user, 'Inactivo');
         $this->sendStatusMail($user, 'rejected');
-        $user->delete();
 
         return $request->expectsJson()
             ? response()->json(['ok' => true])
@@ -102,6 +101,16 @@ class GestionController extends Controller
         $q = trim((string) $request->input('q', ''));
 
         $query = User::query()->where('role', 'usuario');
+        $site = (string) config('hydrobox.core_site_key');
+        abort_if($site === '', 503, 'Configura el sitio antes de gestionar accesos.');
+        abort_unless(DB::table('api_site_memberships')->where('user_id', $request->user()->getKey())
+            ->where('site_key', $site)->where('is_active', true)->exists(), 403, 'La cuenta necesita acceso explícito al sitio.');
+        // Include unprovisioned requests, but never expose another site's accounts.
+        $query->whereNotExists(function ($memberships) use ($site): void {
+            $memberships->selectRaw('1')->from('api_site_memberships')
+                ->whereColumn('api_site_memberships.user_id', 'users.id')
+                ->where('site_key', '<>', $site);
+        });
 
         if ($estado !== 'all' && in_array($estado, $this->validStates, true)) {
             $query->where('estado', $estado);

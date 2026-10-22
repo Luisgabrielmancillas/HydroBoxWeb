@@ -88,7 +88,7 @@
                     <x-button-trash :action="route('gestion.reject', $u)"
                                     :itemId="$u->id"
                                     tituloModal="Rechazar solicitud"
-                                    :messageAlert="'¿Rechazar y eliminar a <b>'.e($u->name).'</b>?'" />
+                                    :messageAlert="'¿Rechazar la solicitud y desactivar el acceso de <b>'.e($u->name).'</b>, conservando su identidad e historial?'" />
                 @elseif ($u->estado === 'Activo')
                     <x-button-cancel :action="route('gestion.suspend', $u)"
                                      :itemId="$u->id"
