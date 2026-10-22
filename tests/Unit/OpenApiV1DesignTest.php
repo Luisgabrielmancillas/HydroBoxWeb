@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(38);
+        ->and($document['paths'])->toHaveCount(39);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -71,10 +71,20 @@ test('site account administration is additive and creation never journals passwo
         ->and($path['post']['x-required-scopes'])->toBe(['user:write'])
         ->and($path['post']['responses'])->toHaveKeys(['201', '409', '422'])
         ->and($path['post']['description'])->toContain('ANY resubmission', 'authentication DB', 'never validates/applies a replacement password')
-        ->and($document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}'])->toHaveKeys(['get'])
-        ->not->toHaveKeys(['patch', 'delete', 'put'])
+        ->and($document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}'])->toHaveKeys(['get', 'patch', 'delete'])
         ->and($document['components']['schemas']['ManagedAccount']['properties'])->not->toHaveKeys(['id', 'password', 'remember_token'])
         ->and($document['components']['schemas']['ManagedAccountCreate']['properties'])->not->toHaveKeys(['user_uuid', 'status_key', 'version']);
+});
+
+test('administrative account writes are versioned other-account operations without role or self-reset bypass', function () {
+    $document = openApiV1Document();
+    $path = $document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}'];
+    expect($path['patch']['x-required-scopes'])->toBe(['user:write'])
+        ->and($path['patch']['responses'])->toHaveKeys(['200', '412', '422'])
+        ->and($path['delete']['responses'])->toHaveKey('204')
+        ->and($path['delete']['description'])->toContain('NEVER physical deletion')
+        ->and($document['components']['schemas']['ManagedAccountPatch']['properties'])->not->toHaveKeys(['user_uuid', 'role_key', 'password', 'version'])
+        ->and($document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}/password']['put']['description'])->toContain('Self is404', 'cannot prove');
 });
 
 test('every local OpenAPI reference resolves', function () {

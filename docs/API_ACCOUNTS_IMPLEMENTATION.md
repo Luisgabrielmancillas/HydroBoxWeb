@@ -4,11 +4,14 @@
 published. The additive own-profile unit df73bfc is published and its own CI
 39722815597 passed both jobs on the first attempt (350 Laravel/3313 assertions,
 6 MariaDB/50 assertions, 20 frontend contracts, audits and build). The first
-administrative unit (list/read/create) is prepared locally; administrative
-edits/status/password reset, Desktop consumers and Main migration remain pending. The
+administrative list/read/create unit fc619d7 is now published by explicit
+authorization (own CI39726180266 SUCCESS both jobs, first attempt: 374 Laravel/
+3538 assertions, 8 MariaDB/69, 20 frontend contracts, audits and build). The subsequent versioned
+edit/status/deactivation/password-reset unit is prepared locally. Desktop
+consumers and Main migration remain pending. The
 existing Laravel backend/authentication remains authoritative.
 
-## Site account list/read/create (new local unit)
+## Site account administration (published list/create; local mutation unit)
 
 - `GET /api/v1/sites/{site_key}/users` and `GET .../users/{user_uuid}` require
   administrator plus `user:read`; `POST .../users` requires `user:write`.
@@ -52,11 +55,66 @@ existing Laravel backend/authentication remains authoritative.
 - bcrypt null bytes are rejected by shared validation (like >72 bytes), rather
   than reaching a hasher ValueError; own profile/register/reset share that rule.
 
-Administrative PATCH/DELETE/password-reset routes are NOT registered in this
-unit. The next unit will reuse AccountLifecycleService and strong resource
-versions for other-account writes; it must not open self-reset bypasses, change
-existing roles unnecessarily or weaken the last-admin/site boundary. Main and
-Desktop consumers are unchanged. No real migration/deployment/hardware.
+### Versioned edits, status, logical deactivation and reset (subsequent unit)
+
+- `PATCH/DELETE .../users/{user_uuid}` and `PUT .../users/{user_uuid}/password`
+  use the same `user:write` scope, administrator/site checks, configured-site
+  binding and explicit other-account visibility. The actor's own UUID returns
+  404, including reset: own password still requires the current password via
+  the existing profile flow. Operators cannot use administrative routes even
+  with an overbroad token. No changes to existing role assignments.
+- Every write requires the strong account ETag from GET. Missing/malformed is
+  422; another identity/stale version is412 after actor/target checks under
+  locks, before validating editable values. No automatic replay or merge.
+  The existing ordered administrator fence is reused, then current actor/token/
+  membership and target are rechecked. A revoked in-flight administrator cannot
+  complete a queued write or leave the site without an active administrator.
+- PATCH permits only personal fields and optional active/inactive status;
+  omitted fields are retained. ProfileInput::changes shares validation/name
+  composition with own API/Blade profile, not a second profile implementation.
+  AccountLifecycleService performs the combined personal/status save in the
+  same authentication transaction, reusing last-admin and explicit-grant rules.
+  Approval grants the site atomically; editing a pending profile alone does not.
+  Access-only reactivation also increments account_version, preserving previous
+  membership creation time. Status requested cannot be newly assigned.
+- DELETE means logical deactivation, never user/history deletion. It revokes
+  target API families/camera grants through the existing observer. Stale repeat
+  gives412; a deliberate request with the current inactive ETag is a no-op204.
+  DELETE accepts no body/query fields. Inactive identity remains readable by
+  its authorized site administrator.
+- Reset accepts confirmed new password only, hashes using Laravel, rotates
+  remember_token and revokes every target API family/camera grant inside the
+  same transaction. It changes neither role/status nor site grants and does not
+  end the administrator's session. It cannot substitute for own current-password
+  verification. No credentials/fast password fingerprints in receipts/logs and
+  no automatic retry. A lost response remains uncertain; GET cannot prove the
+  password, and immediate logout of every Blade cookie is not claimed.
+- SQL failures return a generic503 with type-only diagnostics, not query/hash
+  bindings. Synthetic approval/reset failure tests prove rollback of profile,
+  status, grant and version. No new schema or general write journal in this unit.
+
+Main and Desktop consumers remain unchanged. No real migration, server, SMTP,
+hardware or offline activation is implied by these backend-only units.
+
+### Versioned mutation unit verification (local, not yet published)
+
+Canonical verify-web PASS: 402 Laravel tests /3764 assertions (29.56s), 20
+frontend contracts, Vite build, audit0, unchanged dependency locks. Pint PASS;
+syntax covers 326 tracked PHP files plus the new mutation test separately.
+Focused API/profile/OpenAPI tests pass100 /1754 assertions (4.28s), not added
+again to the full-suite count. Temporary MariaDB10.6.23 passes10 tests /90
+assertions in Windows9.15s and Linux PHP8.3 120.81s. New races observe a real
+worker-specific InnoDB wait: stale password reset loses with412; a suspended
+administrator cannot deactivate the remaining administrator (401). Existing
+creation/profile/last-admin races remain covered. Containers owned by these
+tests have been removed. Synthetic fixtures only, no real account/migration,
+server, SMTP or hardware. Desktop compatibility96 identity/login/camera tests
+PASS (0.995s), runtime unchanged. No schema, dependency-lock or Mobile manifest change.
+An initial membership-history assertion reused a query builder whose selected
+column had changed; the fixture now reads a fresh row. No runtime guard was
+relaxed to pass that assertion.
+
+### Previous list/read/create verification (fc619d7)
 
 Local verification of this unit: canonical verify-web PASS, 374 Laravel tests
 /3538 assertions (25.49s), 20 frontend contracts, Vite and audit0. Pint PASS;
@@ -68,7 +126,9 @@ The initial cross-actor cursor test exposed a cached guard in the test fixture,
 not a runtime bypass; switching synthetic identities now clears that guard.
 Upgrade leaves pre-existing users/grants intact; receipt-failure fixture proves
 atomic rollback. Locks and Mobile manifest unchanged. No pending owned test
-containers or external credentials; this unit's own remote CI awaits push.
+containers or external credentials; published fc619d7 now has its own remote
+CI39726180266 SUCCESS backend/frontend first attempt (374 Laravel5.73s,
+8 MariaDB1.17s), not a green claim for the subsequent local unit.
 
 ## Own profile/password API (published df73bfc)
 
@@ -223,12 +283,13 @@ not the permission guard relaxed. Remote CI for this code is pending push.
 
 ## Still pending, in order
 
-1. Publish/verify the prepared administrative list/read/create unit. The profile
-   unit/CI fixes are already green remotely. No real migration or deployment
+1. Obtain authorization before publishing the new administrative mutation unit.
+   Published fc619d7 and profile/CI fixes are green remotely. No real migration or deployment
    has been run; do not activate Main on this checkpoint.
-2. Administrative edit/status/logical deactivation and other-account password
-   reset using accepted lifecycle/site/version boundaries.
-3. Optional Desktop consumers/UI, then Main migration and accepted offline
+2. Optional Desktop account/profile consumers/UI on the shared API session.
+   Recovery must explicitly link to the existing Web broker flow, not another
+   account authority or local reset of a central account.
+3. Main migration and accepted offline
    DEC-088 requirements. No implicit Core fallback or second daily login.
 
 No dependency-lock changes, real DB mutation, server deployment, SMTP delivery

@@ -3,6 +3,7 @@
 namespace App\Services\Auth;
 
 use App\Models\User;
+use App\Support\Auth\ProfileInput;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -29,13 +30,18 @@ final class AccountLifecycleService
 
     public function setOtherStatus(User $actor, User $target, string $status): User
     {
-        if (! in_array($status, ['Activo', 'Inactivo'], true)) {
+        return $this->changeOther($actor, $target, [], $status);
+    }
+
+    public function changeOther(User $actor, User $target, array $profile, ?string $status = null): User
+    {
+        if ($status !== null && ! in_array($status, ['Activo', 'Inactivo'], true)) {
             throw new \InvalidArgumentException('Unsupported account status.');
         }
         $site = (string) config('hydrobox.core_site_key');
         abort_if($site === '', 503, 'Configura el sitio antes de gestionar accesos.');
 
-        return DB::transaction(function () use ($actor, $target, $status, $site): User {
+        return DB::transaction(function () use ($actor, $target, $profile, $status, $site): User {
             $admins = $this->lockAdministrators();
             // Lock principals in the same order after the administrator fence.
             $users = User::query()->whereKey([$actor->getKey(), $target->getKey()])
@@ -49,17 +55,32 @@ final class AccountLifecycleService
             abort_if($user === null || DB::table('api_site_memberships')->where('user_id', $target->getKey())
                 ->where('site_key', '<>', $site)->exists(), 404);
 
+            if ($profile !== []) {
+                $user->fill(ProfileInput::changes($user, $profile));
+                if ($user->isDirty('email')) {
+                    $user->email_verified_at = null;
+                }
+            }
             if ($status === 'Inactivo') {
                 $this->protectAdministrator($user, $admins);
-            } else {
+            } elseif ($status === 'Activo') {
+                $hadAccess = DB::table('api_site_memberships')->where('user_id', $user->getKey())
+                    ->where('site_key', $site)->where('is_active', true)->exists();
                 // Approval/activation is an explicit grant, not an automatic backfill.
                 DB::table('api_site_memberships')->upsert(
                     [['user_id' => $user->getKey(), 'site_key' => $site,
                         'is_active' => true, 'created_at' => now(), 'updated_at' => now()]],
                     ['user_id', 'site_key'], ['is_active', 'updated_at'],
                 );
+                if (! $hadAccess) {
+                    // Access-only activation must invalidate earlier account ETags,
+                    // even when the global status was already active.
+                    $user->account_version = DB::raw('account_version + 1');
+                }
             }
-            $user->estado = $status;
+            if ($status !== null) {
+                $user->estado = $status;
+            }
             $user->save();
 
             return $user;

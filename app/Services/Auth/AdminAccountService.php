@@ -6,6 +6,7 @@ use App\Exceptions\ApiV1Exception;
 use App\Models\User;
 use App\Support\ApiV1\CursorCodec;
 use App\Support\Auth\ProfileInput;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -124,6 +125,60 @@ final class AdminAccountService
         return array_replace(OwnProfileService::present($user), ['status_key' => match ($user->estado) {
             'Activo' => 'active', 'Inactivo' => 'inactive', default => 'requested',
         }]);
+    }
+
+    public function update(User $actor, string $site, string $uuid, string $etag, array $input): User
+    {
+        return $this->write($actor, $site, $uuid, $etag, function (User $user) use ($actor, $input): User {
+            if ($input === [] || array_diff(array_keys($input), [...ProfileInput::FIELDS, 'status_key']) !== []) {
+                throw ValidationException::withMessages(['account' => 'Envía datos personales o estado; no rol, identidad o contraseña.']);
+            }
+            $status = Validator::make($input, ['status_key' => ['sometimes', 'required', Rule::in(['active', 'inactive'])]])->validate();
+            $profile = array_intersect_key($input, array_flip(ProfileInput::FIELDS));
+
+            return app(AccountLifecycleService::class)->changeOther($actor, $user, $profile,
+                isset($status['status_key']) ? ($status['status_key'] === 'active' ? 'Activo' : 'Inactivo') : null);
+        });
+    }
+
+    public function deactivate(User $actor, string $site, string $uuid, string $etag): User
+    {
+        return $this->write($actor, $site, $uuid, $etag,
+            fn (User $user) => app(AccountLifecycleService::class)->setOtherStatus($actor, $user, 'Inactivo'));
+    }
+
+    public function resetPassword(User $actor, string $site, string $uuid, string $etag, array $input): void
+    {
+        $this->write($actor, $site, $uuid, $etag, function (User $user) use ($input): User {
+            if (array_diff(array_keys($input), ['password', 'password_confirmation']) !== []) {
+                throw ValidationException::withMessages(['account' => 'Envía únicamente la nueva contraseña y su confirmación.']);
+            }
+            $data = Validator::make($input, ['password' => ProfileInput::newPasswordRules(),
+                'password_confirmation' => ['required', 'string']])->validate();
+            $user->forceFill(['password' => Hash::make($data['password']), 'remember_token' => Str::random(60)])->save();
+
+            return $user;
+        });
+    }
+
+    private function write(User $actor, string $site, string $uuid, string $etag, Closure $operation): User
+    {
+        try {
+            return DB::transaction(function () use ($actor, $site, $uuid, $etag, $operation): User {
+                User::query()->where('role', 'admin')->orderBy('id')->lockForUpdate()->get();
+                $this->administrator($actor, $site, 'user:write', true);
+                $user = $this->visible($actor, $site)->where('api_uuid', $uuid)->lockForUpdate()->first() ?? throw $this->notFound();
+                if (OwnProfileService::etag($user) !== $etag) {
+                    throw new ApiV1Exception(412, 'resource.version_conflict', 'Account changed', 'Read the current account before editing again.');
+                }
+
+                return $operation($user)->refresh();
+            });
+        } catch (QueryException $error) {
+            // Password reset SQL can include the hash. No bindings or chain.
+            Log::warning('account.administration_write.failed', ['exception_type' => $error::class]);
+            throw new ApiV1Exception(503, 'account.write_unavailable', 'Account change unavailable', 'The account operation could not be completed. Do not retry automatically.');
+        }
     }
 
     private function administrator(User $actor, string $site, string $scope, bool $lock = false): void

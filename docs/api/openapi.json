@@ -168,13 +168,51 @@
       }
     },
     "/api/v1/sites/{site_key}/users/{user_uuid}": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "name": "user_uuid", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
       "get": {
         "tags": ["Users"], "operationId": "getSiteAccount", "x-required-scopes": ["user:read"],
-        "description": "Administrator reads another visible account. Same site boundary as list, no-store. ETag is resource-bound; it does not yet enable administrative edit/reset endpoints.",
-        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "name": "user_uuid", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "description": "Administrator reads another visible account. Same site boundary as list, no-store. ETag is resource-bound and required by administrative writes.",
         "responses": {
           "200": { "description": "Visible account", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
           "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "patch": {
+        "tags": ["Users"], "operationId": "updateSiteAccount", "x-required-scopes": ["user:write"],
+        "description": "Administrator edits another visible account's personal data and/or active/inactive status. Strong UUID/version precondition checked under lock before payload validation. No role, UUID, password or membership selector edits. Partial data retain omitted fields; shared own-profile rules preserve structured names and clear email verification when changed. Activation/approval explicitly grants the configured site in the same auth transaction; requested cannot be assigned as a new status. Logical deactivation preserves identity/history and revokes target API families/camera grants. One save, including composed profile/status changes; access-only activation also advances version. Self/foreign accounts are not found. No automatic write retry.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountPatch" } } } },
+        "responses": {
+          "200": { "description": "Account changes committed", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "delete": {
+        "tags": ["Users"], "operationId": "deactivateSiteAccount", "x-required-scopes": ["user:write"],
+        "description": "Logical deactivation, NEVER physical deletion. Same configured-site, administrator, other-account and ordered last-admin guards as PATCH/Blade lifecycle. Requires current resource-bound ETag, accepts no body/query fields, revokes target API families and camera grants without removing identity/history. Stale repeated writes return412; a new request with the current inactive account ETag is a no-op204. No automatic write retry.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "responses": {
+          "204": { "description": "Account deactivated or already inactive at the supplied current version" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/users/{user_uuid}/password": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "name": "user_uuid", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+      "put": {
+        "tags": ["Users"], "operationId": "resetSiteAccountPassword", "x-required-scopes": ["user:write"],
+        "description": "Administrator resets ONLY another visible account, with current UUID/version ETag and confirmed new password. Self is404: use own profile/current password instead. Same Laravel hasher and validation, no password fingerprints/logs or automatic retry. Rechecks actor/token/site and target under ordered locks; revokes every target API family/camera grant and rotates remember token in the auth transaction. Does not activate or provision an inactive/requested target. Administrator session remains unchanged. Lost response is uncertain: GET version cannot prove the credential. No guarantee of immediate logout of every Blade browser cookie.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedPasswordReset" } } } },
+        "responses": {
+          "204": { "description": "Other account password reset and API access revoked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
           "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
@@ -1260,7 +1298,7 @@
       },
       "ProfileIfMatch": {
         "name": "If-Match", "in": "header", "required": true,
-        "description": "Strong ETag from GET profile: quoted user UUID, colon and integer version (maximum 4294967295). It is a precondition, never an editable actor selector. Missing or malformed gives 422; stale version or different identity gives 412.",
+        "description": "Strong ETag from GET profile or managed account: quoted user UUID, colon and integer version (maximum 4294967295). It is a precondition, never an editable actor selector. Missing or malformed gives 422; stale version or different identity gives 412.",
         "schema": { "type": "string", "pattern": "^\"[0-9a-f-]{36}:[1-9][0-9]{0,9}\"$" }
       },
       "IfMatch": {
@@ -1325,6 +1363,20 @@
           "role_key": { "type": "string", "enum": ["administrator", "operator"] }, "status_key": { "type": "string", "enum": ["active", "inactive", "requested"] },
           "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
         }
+      },
+      "ManagedAccountPatch": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 }, "first_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "status_key": { "type": "string", "enum": ["active", "inactive"] }
+        },
+        "not": { "allOf": [{ "required": ["name"] }, { "anyOf": [{ "required": ["first_name"] }, { "required": ["paternal_last_name"] }, { "required": ["maternal_last_name"] }] }] }
+      },
+      "ManagedPasswordReset": {
+        "type": "object", "additionalProperties": false, "required": ["password", "password_confirmation"],
+        "properties": { "password": { "type": "string", "minLength": 8, "writeOnly": true }, "password_confirmation": { "type": "string", "minLength": 1, "writeOnly": true } }
       },
       "ManagedAccountCreate": {
         "type": "object", "additionalProperties": false, "required": ["email", "role_key", "password", "password_confirmation"],

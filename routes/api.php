@@ -38,6 +38,12 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware(['throttle:api-read', 'api.v1.access:user:read']);
         Route::post('/users', [AdminAccountController::class, 'store'])
             ->middleware(['throttle:api-write', 'api.v1.access:user:write']);
+        Route::patch('/users/{user_uuid}', [AdminAccountController::class, 'update'])
+            ->middleware(['throttle:api-write', 'api.v1.access:user:write']);
+        Route::delete('/users/{user_uuid}', [AdminAccountController::class, 'destroy'])
+            ->middleware(['throttle:api-write', 'api.v1.access:user:write']);
+        Route::put('/users/{user_uuid}/password', [AdminAccountController::class, 'password'])
+            ->middleware(['throttle:api-auth', 'api.v1.access:user:write']);
         Route::get('/profile', [OwnProfileController::class, 'show'])
             ->middleware(['throttle:api-read', 'api.v1.access:profile:read']);
         Route::patch('/profile', [OwnProfileController::class, 'update'])

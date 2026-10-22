@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 final class AdminAccountController extends Controller
 {
@@ -58,5 +59,65 @@ final class AdminAccountController extends Controller
 
         return ApiV1Response::success($request, $this->accounts->present($user), 201)
             ->withHeaders(['Location' => $location, 'ETag' => OwnProfileService::etag($user), 'Cache-Control' => 'no-store']);
+    }
+
+    public function update(Request $request, string $site_key, string $user_uuid): Response
+    {
+        $etag = $this->precondition($request);
+        try {
+            $user = $this->accounts->update($request->user(), $site_key, $user_uuid, $etag, $request->all());
+        } catch (ValidationException $error) {
+            return $this->invalid($request, $error);
+        }
+
+        return ApiV1Response::success($request, $this->accounts->present($user))
+            ->withHeaders(['ETag' => OwnProfileService::etag($user), 'Cache-Control' => 'no-store']);
+    }
+
+    public function destroy(Request $request, string $site_key, string $user_uuid): Response
+    {
+        $etag = $this->precondition($request);
+        if ($request->all() !== []) {
+            throw new ApiV1Exception(422, 'request.validation_failed', 'Validation failed', 'Account deactivation accepts no body or query fields.');
+        }
+        try {
+            $this->accounts->deactivate($request->user(), $site_key, $user_uuid, $etag);
+        } catch (ValidationException $error) {
+            return $this->invalid($request, $error);
+        }
+
+        return $this->noContent($request);
+    }
+
+    public function password(Request $request, string $site_key, string $user_uuid): Response
+    {
+        $etag = $this->precondition($request);
+        try {
+            $this->accounts->resetPassword($request->user(), $site_key, $user_uuid, $etag, $request->all());
+        } catch (ValidationException $error) {
+            return $this->invalid($request, $error);
+        }
+
+        return $this->noContent($request);
+    }
+
+    private function precondition(Request $request): string
+    {
+        $etag = (string) $request->header('If-Match');
+        if (preg_match('/^"([0-9a-f-]{36}):([1-9][0-9]{0,9})"$/D', $etag, $match) !== 1 || (int) $match[2] > 4294967295) {
+            throw new ApiV1Exception(422, 'request.validation_failed', 'Validation failed', 'If-Match must contain the strong account ETag returned by GET.');
+        }
+
+        return $etag;
+    }
+
+    private function invalid(Request $request, ValidationException $error): Response
+    {
+        return ApiV1Response::problem($request, 422, 'request.validation_failed', 'Validation failed', 'One or more account fields are invalid.', $error->errors());
+    }
+
+    private function noContent(Request $request): Response
+    {
+        return response()->noContent(204, ['X-Request-Id' => ApiV1Response::requestId($request), 'Cache-Control' => 'no-store']);
     }
 }

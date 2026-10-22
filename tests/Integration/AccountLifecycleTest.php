@@ -7,6 +7,7 @@ use App\Services\Auth\HumanTokenService;
 use App\Services\Auth\OwnProfileService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -315,3 +316,90 @@ PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT
         $worker->stop(1);
     }
 })->with(['duplicate', 'deactivate']);
+
+it('serializes account writes against stale versions and mutually deactivating administrators', function (string $mode) {
+    config(['hydrobox.core_site_key' => 'test-site']);
+    $first = User::factory()->create(['role' => 'admin']);
+    $second = User::factory()->create(['role' => 'admin']);
+    $target = User::factory()->create();
+    foreach ([$first, $second, $target] as $user) {
+        DB::table('api_site_memberships')->insert(['user_id' => $user->id, 'site_key' => 'test-site', 'is_active' => true]);
+    }
+    foreach ([$first, $second] as $admin) {
+        $pair = app(HumanTokenService::class)->issue($admin, 'synthetic-admin-write');
+        $admin->withAccessToken(PersonalAccessToken::findToken($pair['access_token']));
+    }
+    $workerActor = $mode === 'mutual-deactivation' ? $second : $first;
+    $workerTarget = $mode === 'mutual-deactivation' ? $first : $target;
+    $etag = OwnProfileService::etag($workerTarget);
+    config(['database.connections.account_observer' => config('database.connections.account_test')]);
+    $observer = DB::connection('account_observer');
+    $db = DB::connection();
+    $db->beginTransaction();
+    $service = app(AdminAccountService::class);
+    if ($mode === 'mutual-deactivation') {
+        $service->deactivate($first, 'test-site', $second->api_uuid, OwnProfileService::etag($second));
+    } else {
+        $service->update($first, 'test-site', $target->api_uuid, OwnProfileService::etag($target), ['phone' => '1234']);
+    }
+    $worker = new Process([PHP_BINARY, '-r', <<<'PHP'
+require $argv[1].'/vendor/autoload.php';
+$app = require $argv[1].'/bootstrap/app.php';
+$app->loadEnvironmentFrom('.env.testing.example');
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['hydrobox.core_site_key'=>'test-site','database.default'=>'account_test','database.connections.account_test'=>[
+    'driver'=>'mysql','host'=>$argv[4],'port'=>(int)$argv[2],
+    'database'=>'account_test','username'=>'root','password'=>'','strict'=>true,
+]]);
+if (Illuminate\Support\Facades\DB::table('fixture_guard')->value('marker') !== $argv[3]) { exit(2); }
+$input = json_decode(file_get_contents('php://stdin'), true, flags: JSON_THROW_ON_ERROR);
+$actor = App\Models\User::findOrFail($input['actor']);
+$actor->withAccessToken(Laravel\Sanctum\PersonalAccessToken::findOrFail($input['token']));
+echo 'READY:'.Illuminate\Support\Facades\DB::selectOne('SELECT CONNECTION_ID() AS id')->id."\n"; flush();
+try {
+    $service = app(App\Services\Auth\AdminAccountService::class);
+    if ($input['mode'] === 'mutual-deactivation') {
+        $service->deactivate($actor, 'test-site', $input['target'], $input['etag']);
+    } else {
+        $service->resetPassword($actor, 'test-site', $input['target'], $input['etag'], ['password'=>'new-synthetic-password', 'password_confirmation'=>'new-synthetic-password']);
+    }
+    echo "UNEXPECTED\n"; exit(3);
+} catch (App\Exceptions\ApiV1Exception $error) {
+    echo 'STATUS:'.$error->status."\n";
+    exit($error->status === ($input['mode'] === 'mutual-deactivation' ? 401 : 412) ? 0 : 4);
+}
+PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT_TEST_MARKER'), getenv('HYDROBOX_ACCOUNT_TEST_HOST') ?: '127.0.0.1']);
+    $worker->setInput(json_encode(['actor' => $workerActor->id, 'token' => $workerActor->currentAccessToken()->id,
+        'target' => $workerTarget->api_uuid, 'etag' => $etag, 'mode' => $mode], JSON_THROW_ON_ERROR));
+    $worker->setTimeout(15);
+    try {
+        $worker->start();
+        expect($worker->waitUntil(fn ($type, $output) => str_contains($output, 'READY')))->toBeTrue();
+        $this->assertSame(1, preg_match('/READY:([0-9]+)/', $worker->getOutput(), $ready));
+        $deadline = microtime(true) + 5;
+        do {
+            $waiting = accountWorkerIsWaiting($observer, (int) $ready[1]);
+            if ($waiting) {
+                break;
+            }
+            usleep(20000);
+        } while (microtime(true) < $deadline);
+        $this->assertTrue($waiting, 'The second account write must wait on the administrative fence.');
+        $db->commit();
+        $worker->wait();
+        expect($worker->getExitCode())->toBe(0)->and($worker->getOutput())->toContain('STATUS:'.($mode === 'mutual-deactivation' ? 401 : 412));
+        expect($first->fresh()->estado)->toBe('Activo')->and(User::count())->toBe(3);
+        if ($mode === 'mutual-deactivation') {
+            expect($second->fresh()->estado)->toBe('Inactivo')
+                ->and(User::where('role', 'admin')->where('estado', 'Activo')->count())->toBe(1);
+        } else {
+            expect($target->refresh()->phone)->toBe('1234')->and((int) $target->account_version)->toBe(2)
+                ->and(Hash::check('password', $target->password))->toBeTrue();
+        }
+    } finally {
+        if ($db->transactionLevel() > 0) {
+            $db->rollBack();
+        }
+        $worker->stop(1);
+    }
+})->with(['stale-reset', 'mutual-deactivation']);
