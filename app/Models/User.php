@@ -11,8 +11,14 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    protected $attributes = ['account_version' => 1];
+
     protected $fillable = [
         'name',
+        'first_name',
+        'paternal_last_name',
+        'maternal_last_name',
+        'phone',
         'email',
         'password',
         'role',
@@ -23,7 +29,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
-    
+
     protected function casts(): array
     {
         return [
@@ -31,7 +37,6 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-
 
     public function isAdmin(): bool
     {

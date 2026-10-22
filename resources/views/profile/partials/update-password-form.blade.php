@@ -12,6 +12,9 @@
     <form method="post" action="{{ route('password.update') }}" class="mt-6 space-y-6">
         @csrf
         @method('put')
+        <input type="hidden" name="profile_uuid" value="{{ $user->api_uuid }}" />
+        <input type="hidden" name="account_version" value="{{ $user->account_version }}" />
+        <x-input-error :messages="$errors->updatePassword->get('account_version')" />
 
         <div>
             <x-input-label for="update_password_current_password" :value="__('Current Password')" />

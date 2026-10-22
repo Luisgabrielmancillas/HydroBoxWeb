@@ -64,6 +64,7 @@ el servidor universitario lo soporta.
 | Scope | Capacidad |
 |---|---|
 | `profile:read` | identidad/sesión propia |
+| `profile:write` | solo perfil/password propios, ambos roles humanos, ETag de UUID+versión; nunca administración de otras cuentas |
 | `catalog:read` | catálogos/rangos lógicos |
 | `cycle:read`, `cycle:write` | consultar o gestionar ciclos |
 | `telemetry:read`, `telemetry:write` | consultar o ingerir mediciones |
@@ -80,6 +81,7 @@ Esta matriz conservadora fue aceptada el 2026-09-06:
 | Capacidad | Operator | Administrator | Edge service |
 |---|---:|---:|---:|
 | Perfil, catálogos, ciclos, telemetría, commands, alertas — lectura | sí | sí | no |
+| Editar perfil/password propios (DEC-089) | sí | sí | no |
 | Acusar alerta | sí | sí | no |
 | Crear command físico | no | sí | no |
 | Dosificación manual | no | sí | no |

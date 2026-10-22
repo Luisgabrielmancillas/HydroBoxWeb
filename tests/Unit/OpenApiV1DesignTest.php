@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(34);
+        ->and($document['paths'])->toHaveCount(36);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -50,6 +50,18 @@ test('human Smart Rule management is additive paused-only and separate from the 
         ->and($document['components']['schemas']['HumanSmartRulePatch']['unevaluatedProperties'])->toBeFalse()
         ->and($document['components']['schemas']['SmartRuleDefinition']['properties']['is_enabled']['const'])->toBeTrue()
         ->and($paths['/api/v1/sites/{site_key}/sync/smart-rules']['get']['security'])->toBe([['edgeBearer' => []]]);
+});
+
+test('own profile is additive scoped and versioned without privilege or secret fields in its DTO', function () {
+    $document = openApiV1Document();
+    $profile = $document['paths']['/api/v1/sites/{site_key}/profile'];
+    expect($profile['get']['x-required-scopes'])->toBe(['profile:read'])
+        ->and($profile['patch']['x-required-scopes'])->toBe(['profile:write'])
+        ->and($profile['patch']['responses'])->toHaveKeys(['412', '422'])
+        ->and($document['paths']['/api/v1/sites/{site_key}/profile/password']['put']['responses'])->toHaveKey('204')
+        ->and($document['components']['schemas']['OwnProfile']['properties'])->not->toHaveKeys(['id', 'password', 'remember_token', 'access_token'])
+        ->and($document['components']['schemas']['OwnProfilePatch']['properties'])->not->toHaveKeys(['role', 'estado', 'user_uuid'])
+        ->and($document['components']['parameters']['ProfileIfMatch']['required'])->toBeTrue();
 });
 
 test('every local OpenAPI reference resolves', function () {

@@ -1,8 +1,90 @@
-# Human accounts — accepted lifecycle, first implementation
+# Human accounts — shared lifecycle and own profile
 
-2026-10-21. Shared policy accepted in Desktop DEC-089. This is the first
-account-lifecycle unit of B / Desktop #27, not a completed account API or Main
-migration. The existing Laravel backend/authentication remains authoritative.
+2026-10-21. Shared policy accepted in Desktop DEC-089. Lifecycle abf4922 is
+published. The additive own-profile unit is prepared locally; administrative
+account API, Desktop consumers and Main migration are still pending. The
+existing Laravel backend/authentication remains authoritative.
+
+## Own profile/password API (new local unit)
+
+- New nullable `first_name`, `paternal_last_name`, `maternal_last_name`, `phone`
+  and integer `account_version=1` on authentication `users`. Migration preserves
+  all previous data/full names and never copies Core profiles or grants sites.
+  Upgrade/fresh tests use SQLite memory and isolated MariaDB, not real DBs.
+- `GET/PATCH /api/v1/sites/{site_key}/profile` and `PUT .../profile/password`
+  use existing Sanctum, role/site authorization, rate limits and Problem Details.
+  `profile:write` is own-only for both human roles; it does not open command or
+  administrative writes. Old access tokens gain no scopes; issue/rotation uses
+  the new scope. `/me` and the Mobile 26-operation manifest remain unchanged.
+- GET/PATCH return only the documented personal DTO, a no-store response and
+  strong `ETag: "<user_uuid>:<version>"`. If-Match is mandatory on both writes:
+  missing/malformed gives 422; old version or another identity gives 412. Actor
+  is always authenticated, never selected by body UUID, numeric ID or email.
+- Partial updates retain omitted data; nullable surnames/phone can be cleared.
+  Existing full `name` remains editable while components are unknown. Explicit
+  first-name/surname edits compose the compatible display name; mixed legacy
+  name plus components, or surname-only edits without a known first name, are
+  rejected. No guessed split and no discarded known surnames. Phone is optional,
+  at most 20 formatted characters with a digit. Names reject control characters;
+  first name/surnames are bounded to 80, legacy full name to 255. Email is
+  canonicalized and uniqueness checked under lock plus the DB unique index;
+  changing it clears verification, an equivalent spelling does not.
+- Blade profile/password forms reuse the service/validation and carry UUID+
+  version preconditions. Structured accounts edit components; legacy accounts
+  retain their full name form. A conflict redirects to fresh server values
+  without replaying a write or reflashing stale form input. Password success
+  logs out the submitting browser and requires normal login; other browsers'
+  immediate cookie invalidation is not claimed.
+- The observer increments account_version atomically for tracked profile,
+  password, role and state changes, including broker/lifecycle/model writes.
+  This prevents version regression from stale model instances; direct SQL is
+  still not a supported account-management API.
+- Password requires current + new + confirmation. The current hash is checked
+  again under the owning account lock. Existing Laravel hash/broker are reused;
+  bcrypt rejects new passwords over 72 **bytes**, without Unicode truncation.
+  Registration and broker reset use the same new-password rule. Password SQL
+  failures roll back and produce type-only diagnostics/503, not query bindings
+  containing hashes. No automatic retries, credential snapshots or saved secret.
+- Token issue rechecks the verified credential snapshot under lock. Rotation,
+  revocation and password mutation take user -> refresh locks consistently;
+  a refresh waiting for password revocation cannot create a new valid family.
+  In-flight profile writes recheck token existence under lock. Camera creation
+  also rejects a persisted API token revoked while its request was waiting;
+  existing cookie authorization is not replaced by another login.
+
+Final local evidence: 350 Laravel tests /3313 assertions (23.06s), all 20
+frontend contract tests, Vite build, lock audit zero vulnerabilities and Pint
+PASS. Existing syntax check covers 315 tracked PHP files; all seven new PHP
+files were checked separately. Fresh/upgrade evidence includes 6 MariaDB tests
+/50 assertions in Windows (5.05s) and Linux PHP 8.3 (53.00s): last-admin
+global/site waits, membership upsert, legacy-data upgrade, stale profile writer
+412 and refresh waiting on password revocation 401. A failed password-storage
+test confirms rollback without credential-binding exposure. Desktop's existing
+API identity/camera/login suites pass 96 tests (1.106s), no runtime changes.
+Owned temporary containers were removed; the reusable local PHP test image
+and scratch helper are outside Git. No real migration, SMTP or hardware test.
+
+## CI failure diagnosis for published abf4922
+
+Run 39713772186: Laravel 312 tests passed; backend failed because the new
+integration detector did not observe either wait, and frontend audit failed on
+the retired npm quick endpoint (400). Build/media/style were not executed in
+that frontend job; no remote green is claimed.
+
+Reproduced with PHP 8.3 Linux, MariaDB 10.6.23 and synthetic accounts: the worker
+was really in a primary-record LOCK WAIT, shown for its connection ID by
+SHOW ENGINE INNODB STATUS, while INNODB_TRX/LOCK_WAITS did not show that worker.
+The detector now asserts that exact waiting thread's engine status before
+releasing the winning transaction, not merely a delay. The raw engine status
+is never printed because it can contain credential row contents. No runtime
+locking rule was removed. Fixture cleanup explicitly deletes synthetic Sanctum
+polymorphic tokens, which do not have a user FK.
+
+Node 22/npm 10.9.9 reproduced quick-audit failure (503); the same canonical lock
+audited with npm 11.17.0 on Node 22 returned zero vulnerabilities. CI now pins
+that compatible npm client and audits the canonical lock explicitly. Project
+dependency locks are unchanged, audit remains mandatory, and runtime/framework
+dependencies are not upgraded. New remote verification requires the next push.
 
 ## Implemented
 
@@ -47,7 +129,7 @@ administrators without membership now receive an explicit denial in account
 management. Provisioning real identities/memberships remains an explicit
 deployment operation, not a migration or an automatic grant at login.
 
-## Verification
+## Previous lifecycle verification (abf4922)
 
 Local final evidence: `verify-web.ps1 -SkipInstall` PASS, 312 Laravel tests /
 3041 assertions (13.00s), PHP syntax for 312 tracked plus three new files,
@@ -75,16 +157,14 @@ not the permission guard relaxed. Remote CI for this code is pending push.
 
 ## Still pending, in order
 
-1. Additive personal fields/account version; preserve existing full names
-   without guessing their components. Share validation with Blade.
-2. Own profile/password API on existing Sanctum session, narrow own-write
-   scope, strong preconditions and server-side actor identity.
-3. Site-scoped administrative API, explicit account provisioning, idempotent
+1. Publish/verify the prepared profile unit and CI fixes. No real migration or
+   deployment has been run; do not activate Main on this checkpoint.
+2. Site-scoped administrative API, explicit account provisioning, idempotent
    creation on the authentication DB without persisting password digests as
    request fingerprints, and other-account password reset.
-4. Optional Desktop consumers/UI, then Main migration and accepted offline
+3. Optional Desktop consumers/UI, then Main migration and accepted offline
    DEC-088 requirements. No implicit Core fallback or second daily login.
 
-No new endpoints/scopes, schema migration, dependency-lock changes, real DB
-mutation, server deployment, SMTP delivery or physical hardware are part of
-this lifecycle unit. The Mobile 26-operation manifest and `/me` DTO are unchanged.
+No dependency-lock changes, real DB mutation, server deployment, SMTP delivery
+or physical hardware are part of these local units. The Mobile 26-operation
+manifest and `/me` DTO are unchanged. Appearance remains local QSettings.

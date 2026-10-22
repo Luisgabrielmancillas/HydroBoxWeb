@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\CameraSessionController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
+use App\Http\Controllers\Api\V1\OwnProfileController;
 use App\Http\Controllers\Api\V1\SmartRuleController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\TelemetryController;
@@ -30,6 +31,12 @@ Route::get('/v1/me', [AuthTokenController::class, 'me'])
 Route::prefix('v1/sites/{site_key}')
     ->middleware(['api.v1.request-id', 'auth:sanctum', 'api.v1.core-site'])
     ->group(function (): void {
+        Route::get('/profile', [OwnProfileController::class, 'show'])
+            ->middleware(['throttle:api-read', 'api.v1.access:profile:read']);
+        Route::patch('/profile', [OwnProfileController::class, 'update'])
+            ->middleware(['throttle:api-write', 'api.v1.access:profile:write']);
+        Route::put('/profile/password', [OwnProfileController::class, 'password'])
+            ->middleware(['throttle:api-auth', 'api.v1.access:profile:write']);
         Route::prefix('catalogs')
             ->middleware(['throttle:api-read', 'api.v1.access:catalog:read'])
             ->group(function (): void {

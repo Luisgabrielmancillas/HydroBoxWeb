@@ -81,6 +81,7 @@ class RequireApiV1Access
 
         return in_array($scope, [
             'profile:read',
+            'profile:write',
             'catalog:read',
             'cycle:read',
             'telemetry:read',

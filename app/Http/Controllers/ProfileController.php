@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ApiV1Exception;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Services\Auth\AccountLifecycleService;
+use App\Services\Auth\OwnProfileService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,15 +27,18 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, OwnProfileService $profiles): RedirectResponse
     {
-        $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        try {
+            $profiles->update($request->user(), $request->validated('profile_uuid'),
+                (int) $request->validated('account_version'), $request->safe()->except(['profile_uuid', 'account_version']));
+        } catch (ApiV1Exception $error) {
+            if ($error->status === 412) {
+                // Load current server values, never automatically replay stale edits.
+                return Redirect::route('profile.edit')->withErrors(['account_version' => 'La cuenta cambió. Se cargó la información actual; revisa tus cambios antes de guardar.']);
+            }
+            abort($error->status, 'La cuenta ya no está disponible. Inicia sesión de nuevo.');
         }
-
-        $request->user()->save();
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

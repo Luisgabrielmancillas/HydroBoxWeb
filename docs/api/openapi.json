@@ -21,6 +21,7 @@
   "tags": [
     { "name": "Health" },
     { "name": "Auth" },
+    { "name": "Profile" },
     { "name": "Catalogs" },
     { "name": "Cycles" },
     { "name": "Telemetry" },
@@ -132,6 +133,44 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/profile": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }],
+      "get": {
+        "tags": ["Profile"], "operationId": "getOwnProfile", "x-required-scopes": ["profile:read"],
+        "description": "Own authenticated identity only, on the authentication DB. Does not alter the existing me DTO. Responses are no-store.",
+        "responses": {
+          "200": { "description": "Current personal profile", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnProfileEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "patch": {
+        "tags": ["Profile"], "operationId": "updateOwnProfile", "x-required-scopes": ["profile:write"],
+        "description": "Both human roles edit only their own profile. Requires the UUID/version ETag from GET. Partial writes preserve omitted fields. Legacy name is editable only until first_name is explicitly supplied; structured names are composed without inference. Do not combine name with structured fields. No automatic write retry.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnProfilePatch" } } } },
+        "responses": {
+          "200": { "description": "Saved own profile", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnProfileEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/profile/password": {
+      "put": {
+        "tags": ["Profile"], "operationId": "changeOwnPassword", "x-required-scopes": ["profile:write"],
+        "description": "Current password plus confirmed new password. Locks the authenticated account, checks the ETag and current password, hashes on server, revokes all API families and camera grants. The client must log in normally afterwards. No automatic retry or credential persistence. Laravel default password policy applies; bcrypt rejects more than 72 bytes rather than truncating Unicode.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnPasswordChange" } } } },
+        "responses": {
+          "204": { "description": "Password changed and API sessions revoked; log in again" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
     },
@@ -1176,6 +1215,11 @@
         "description": "UUID for the HTTP operation. Reuse with a different canonical body returns 409.",
         "schema": { "$ref": "#/components/schemas/Uuid" }
       },
+      "ProfileIfMatch": {
+        "name": "If-Match", "in": "header", "required": true,
+        "description": "Strong ETag from GET profile: quoted user UUID, colon and integer version (maximum 4294967295). It is a precondition, never an editable actor selector. Missing or malformed gives 422; stale version or different identity gives 412.",
+        "schema": { "type": "string", "pattern": "^\"[0-9a-f-]{36}:[1-9][0-9]{0,9}\"$" }
+      },
       "IfMatch": {
         "name": "If-Match",
         "in": "header",
@@ -1222,6 +1266,40 @@
       }
     },
     "schemas": {
+      "OwnProfileEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/OwnProfile" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "OwnProfile": {
+        "type": "object", "additionalProperties": false,
+        "required": ["user_uuid", "name", "first_name", "paternal_last_name", "maternal_last_name", "phone", "email", "email_verified_at", "role_key", "status_key", "version"],
+        "properties": {
+          "user_uuid": { "$ref": "#/components/schemas/Uuid" }, "name": { "type": "string", "maxLength": 255 },
+          "first_name": { "type": ["string", "null"], "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "email_verified_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "role_key": { "type": "string", "enum": ["administrator", "operator"] }, "status_key": { "type": "string", "const": "active" },
+          "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+        }
+      },
+      "OwnProfilePatch": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 }, "first_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 }
+        },
+        "not": { "allOf": [{ "required": ["name"] }, { "anyOf": [{ "required": ["first_name"] }, { "required": ["paternal_last_name"] }, { "required": ["maternal_last_name"] }] }] }
+      },
+      "OwnPasswordChange": {
+        "type": "object", "additionalProperties": false, "required": ["current_password", "password", "password_confirmation"],
+        "properties": {
+          "current_password": { "type": "string", "minLength": 1, "writeOnly": true },
+          "password": { "type": "string", "minLength": 8, "writeOnly": true },
+          "password_confirmation": { "type": "string", "minLength": 1, "writeOnly": true }
+        }
+      },
       "Uuid": {
         "type": "string",
         "format": "uuid",

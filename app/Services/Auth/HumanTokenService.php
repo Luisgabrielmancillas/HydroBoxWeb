@@ -21,18 +21,25 @@ final class HumanTokenService
 
     public function issue(User $user, string $deviceName): array
     {
-        return DB::transaction(fn (): array => $this->createPair(
-            $user,
-            (string) Str::uuid(),
-            $deviceName,
-        ));
+        return DB::transaction(function () use ($user, $deviceName): array {
+            $current = User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            if ($current === null || $current->estado !== 'Activo' || ! hash_equals($user->password, $current->password)) {
+                throw new ApiV1Exception(401, 'auth.invalid_credentials', 'Authentication failed', 'The supplied credentials cannot be used.');
+            }
+
+            return $this->createPair($current, (string) Str::uuid(), $deviceName);
+        });
     }
 
     public function rotate(string $plainRefreshToken): array
     {
         $tokenHash = hash('sha256', $plainRefreshToken);
+        // Look up the owner, then lock user -> refresh consistently with password
+        // changes/revocation. Re-read the refresh row under lock, never trust this lookup's state.
+        $ownerId = ApiRefreshToken::query()->where('token_hash', $tokenHash)->value('user_id');
 
-        $outcome = DB::transaction(function () use ($tokenHash): array {
+        $outcome = DB::transaction(function () use ($tokenHash, $ownerId): array {
+            $user = $ownerId === null ? null : User::query()->whereKey($ownerId)->lockForUpdate()->first();
             $refresh = ApiRefreshToken::query()
                 ->where('token_hash', $tokenHash)
                 ->lockForUpdate()
@@ -58,7 +65,6 @@ final class HumanTokenService
                 return ['error' => 'expired'];
             }
 
-            $user = User::query()->find($refresh->user_id);
             if ($user === null || $user->estado !== 'Activo') {
                 $this->revokeFamily($refresh->family_uuid);
 
@@ -106,7 +112,8 @@ final class HumanTokenService
             return;
         }
 
-        DB::transaction(function () use ($accessToken): void {
+        DB::transaction(function () use ($accessToken, $user): void {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
             $refresh = ApiRefreshToken::query()
                 ->where('access_token_id', $accessToken->getKey())
                 ->lockForUpdate()
@@ -124,6 +131,7 @@ final class HumanTokenService
     public function revokeAllForUser(User $user): void
     {
         DB::transaction(function () use ($user): void {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
             ApiRefreshToken::query()
                 ->where('user_id', $user->getKey())
                 ->lockForUpdate()
@@ -135,8 +143,8 @@ final class HumanTokenService
                 ->update(['revoked_at' => now(), 'updated_at' => now()]);
 
             $user->tokens()->delete();
+            $this->cameraSessions->closeAllForUser($user);
         });
-        $this->cameraSessions->closeAllForUser($user);
     }
 
     private function createPair(User $user, string $familyUuid, string $deviceName): array
@@ -190,6 +198,7 @@ final class HumanTokenService
     {
         $read = [
             'profile:read',
+            'profile:write',
             'catalog:read',
             'cycle:read',
             'telemetry:read',

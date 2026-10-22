@@ -9,6 +9,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 final class CameraSessionService
 {
@@ -20,7 +21,12 @@ final class CameraSessionService
         $ttl = (int) config('hydrobox.camera.session_ttl_seconds', 300);
 
         return DB::transaction(function () use ($user, $siteKey, $idempotencyKey, $now, $ttl): array {
-            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $current = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $token = $user->currentAccessToken();
+            if ($current->estado !== 'Activo' || ($token instanceof PersonalAccessToken && $token->exists
+                && ! PersonalAccessToken::query()->whereKey($token->getKey())->exists())) {
+                throw new ApiV1Exception(401, 'auth.token_revoked', 'Authentication required', 'Sign in again.');
+            }
             $this->expire($siteKey, $now);
 
             $existing = ApiCameraSession::query()

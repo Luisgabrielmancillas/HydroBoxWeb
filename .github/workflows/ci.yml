@@ -61,11 +61,16 @@ jobs:
           node-version: '22'
           cache: npm
 
+      # Node 22's bundled npm 10 fell back to the retired quick-audit endpoint.
+      # Keep the audit enabled with the exact client verified locally on Node 22.
+      - name: Set audited npm client
+        run: npm install --global npm@11.17.0 --ignore-scripts --no-audit --no-fund
+
       - name: Install locked frontend dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Audit locked frontend dependencies
-        run: npm audit --audit-level=high --omit=optional
+        run: npm audit --package-lock-only --audit-level=high --omit=optional
 
       - name: Build frontend
         run: npm run build

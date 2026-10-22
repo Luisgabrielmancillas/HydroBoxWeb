@@ -16,11 +16,31 @@
     <form method="post" action="{{ route('profile.update') }}" class="mt-6 space-y-6">
         @csrf
         @method('patch')
+        <input type="hidden" name="profile_uuid" value="{{ $user->api_uuid }}" />
+        <input type="hidden" name="account_version" value="{{ $user->account_version }}" />
+        <x-input-error :messages="$errors->get('account_version')" />
+        <x-input-error :messages="$errors->get('profile')" />
+
+        @if ($user->first_name === null)
+            <div>
+                <x-input-label for="name" :value="__('Name')" />
+                <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" maxlength="255" />
+                <x-input-error class="mt-2" :messages="$errors->get('name')" />
+            </div>
+        @else
+            @foreach (['first_name' => 'Nombre(s)', 'paternal_last_name' => 'Apellido paterno', 'maternal_last_name' => 'Apellido materno'] as $field => $label)
+                <div>
+                    <x-input-label :for="$field" :value="$label" />
+                    <x-text-input :id="$field" :name="$field" type="text" class="mt-1 block w-full" :value="old($field, $user->$field)" :required="$field === 'first_name'" maxlength="80" />
+                    <x-input-error class="mt-2" :messages="$errors->get($field)" />
+                </div>
+            @endforeach
+        @endif
 
         <div>
-            <x-input-label for="name" :value="__('Name')" />
-            <x-text-input id="name" name="name" type="text" class="mt-1 block w-full" :value="old('name', $user->name)" required autofocus autocomplete="name" />
-            <x-input-error class="mt-2" :messages="$errors->get('name')" />
+            <x-input-label for="phone" :value="__('Teléfono')" />
+            <x-text-input id="phone" name="phone" type="tel" class="mt-1 block w-full" :value="old('phone', $user->phone)" maxlength="20" autocomplete="tel" />
+            <x-input-error class="mt-2" :messages="$errors->get('phone')" />
         </div>
 
         <div>

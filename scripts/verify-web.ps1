@@ -94,7 +94,7 @@ if (-not $SkipInstall) {
     )
 }
 
-Invoke-Checked -Label 'Auditar dependencias frontend' -Executable $npm -Arguments @('audit', '--audit-level=high', '--omit=optional')
+Invoke-Checked -Label 'Auditar dependencias frontend' -Executable $npm -Arguments @('audit', '--package-lock-only', '--audit-level=high', '--omit=optional')
 Invoke-Checked -Label 'Build Vite' -Executable $npm -Arguments @('run', 'build')
 Invoke-Checked -Label 'Camera media boundary' -Executable $npm -Arguments @('run', 'test:camera')
 Invoke-Checked -Label 'Style compatibility boundary' -Executable $npm -Arguments @('run', 'test:styles')

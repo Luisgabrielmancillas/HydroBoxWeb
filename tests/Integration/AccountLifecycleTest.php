@@ -2,6 +2,9 @@
 
 use App\Models\User;
 use App\Services\Auth\AccountLifecycleService;
+use App\Services\Auth\HumanTokenService;
+use App\Services\Auth\OwnProfileService;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
@@ -9,17 +12,36 @@ use Tests\TestCase;
 
 uses(TestCase::class);
 
+function accountWorkerIsWaiting(Connection $observer, int $connectionId): bool
+{
+    // INNODB_TRX/LOCK_WAITS snapshots missed this wait on PHP/Linux while
+    // SHOW ENGINE reported the exact waiting thread and record lock. Do not
+    // print the status: it can contain synthetic credential row contents.
+    $status = $observer->selectOne('SHOW ENGINE INNODB STATUS')->Status;
+    foreach (preg_split('/(?=---TRANSACTION)/', $status) as $transaction) {
+        if (str_contains($transaction, 'MariaDB thread id '.$connectionId.',') && str_contains($transaction, 'LOCK WAIT')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 beforeEach(function () {
     $port = getenv('HYDROBOX_ACCOUNT_TEST_PORT');
     $marker = getenv('HYDROBOX_ACCOUNT_TEST_MARKER');
+    $host = getenv('HYDROBOX_ACCOUNT_TEST_HOST') ?: '127.0.0.1';
     if ($port === false || $marker === false) {
         $this->markTestSkipped('Explicit ephemeral authentication database required.');
     }
     if (! ctype_digit($port) || (int) $port < 1024 || (int) $port > 65535 || (int) $port === 3306) {
         throw new RuntimeException('Use the random loopback port of the isolated account fixture.');
     }
+    if (! in_array($host, ['127.0.0.1', 'host.docker.internal'], true)) {
+        throw new RuntimeException('Only the isolated local fixture host is allowed.');
+    }
     config(['database.default' => 'account_test', 'database.connections.account_test' => [
-        'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => (int) $port,
+        'driver' => 'mysql', 'host' => $host, 'port' => (int) $port,
         'database' => 'account_test', 'username' => 'root', 'password' => '',
         'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'strict' => true,
     ]]);
@@ -34,10 +56,13 @@ beforeEach(function () {
             '2026_09_06_000000_create_api_site_memberships_table.php',
             '2026_09_15_000000_create_api_refresh_tokens_table.php',
             '2026_09_26_000000_create_api_camera_sessions_table.php',
+            '2026_10_21_000000_add_personal_profile_to_users_table.php',
         ] as $migration) {
             (require database_path('migrations/'.$migration))->up();
         }
     }
+    // Sanctum's polymorphic access tokens have no user foreign key.
+    DB::table('personal_access_tokens')->delete();
     DB::table('users')->delete(); // Synthetic rows only, after marker check.
 });
 
@@ -55,6 +80,9 @@ it('serializes simultaneous self deactivations and preserves the last administra
         }
     }
     $db = DB::connection();
+    config(['database.connections.account_observer' => config('database.connections.account_test')]);
+    $observer = DB::connection('account_observer');
+    expect($observer->selectOne("SELECT ENGINE AS engine FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'account_test' AND TABLE_NAME = 'users'")->engine)->toBe('InnoDB');
     $db->beginTransaction();
     app(AccountLifecycleService::class)->deactivateOwn($first, 'password');
     $worker = new Process([PHP_BINARY, '-r', <<<'PHP'
@@ -63,28 +91,30 @@ $app = require $argv[1].'/bootstrap/app.php';
 $app->loadEnvironmentFrom('.env.testing.example');
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 config(['database.default'=>'account_test','database.connections.account_test'=>[
-    'driver'=>'mysql','host'=>'127.0.0.1','port'=>(int)$argv[2],
+    'driver'=>'mysql','host'=>$argv[5],'port'=>(int)$argv[2],
     'database'=>'account_test','username'=>'root','password'=>'','strict'=>true,
 ]]);
 if (Illuminate\Support\Facades\DB::table('fixture_guard')->value('marker') !== $argv[3]) { exit(2); }
 $user = App\Models\User::findOrFail((int)$argv[4]);
-echo "READY\n"; flush();
+echo 'READY:'.Illuminate\Support\Facades\DB::selectOne('SELECT CONNECTION_ID() AS id')->id."\n"; flush();
 try { app(App\Services\Auth\AccountLifecycleService::class)->deactivateOwn($user, 'password'); echo "UNEXPECTED\n"; exit(3); }
 catch (Illuminate\Validation\ValidationException $error) { echo "PROTECTED\n"; exit(0); }
-PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT_TEST_MARKER'), (string) $second->id]);
+PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT_TEST_MARKER'), (string) $second->id, getenv('HYDROBOX_ACCOUNT_TEST_HOST') ?: '127.0.0.1']);
     $worker->setTimeout(15);
     try {
         $worker->start();
         expect($worker->waitUntil(fn ($type, $output) => str_contains($output, 'READY')))->toBeTrue();
+        $this->assertSame(1, preg_match('/READY:([0-9]+)/', $worker->getOutput(), $ready));
+        $workerConnection = (int) $ready[1];
         $deadline = microtime(true) + 5;
         do {
-            $waiting = (int) $db->selectOne("SELECT COUNT(*) AS waiting FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX t ON t.trx_id = w.requesting_trx_id WHERE t.trx_query LIKE '%users%' AND t.trx_mysql_thread_id <> CONNECTION_ID()")->waiting;
+            $waiting = accountWorkerIsWaiting($observer, $workerConnection);
             if ($waiting > 0) {
                 break;
             }
             usleep(20000);
         } while (microtime(true) < $deadline);
-        expect($waiting)->toBeGreaterThan(0);
+        $this->assertTrue($waiting, 'No record-lock wait observed for the isolated worker.');
         $db->commit();
         $worker->wait();
         expect($worker->getExitCode())->toBe(0)->and($worker->getOutput())->toContain('PROTECTED');
@@ -119,3 +149,90 @@ it('provisions membership with status on the authentication DB and retains membe
     expect((bool) $membership->value('is_active'))->toBeTrue();
     expect($membership->count())->toBe(1);
 });
+
+it('upgrades existing personal accounts on MariaDB without guessing names or altering credentials', function () {
+    $user = User::factory()->create(['name' => str_repeat('á', 255)]);
+    $fields = ['name', 'api_uuid', 'email', 'password', 'estado', 'role'];
+    $before = (array) DB::table('users')->where('id', $user->id)->first($fields);
+    $migration = require database_path('migrations/2026_10_21_000000_add_personal_profile_to_users_table.php');
+    $migration->down();
+    $migration->up();
+    expect((array) DB::table('users')->where('id', $user->id)->first($fields))->toBe($before);
+    $user->refresh();
+    expect($user->first_name)->toBeNull()->and($user->paternal_last_name)->toBeNull()
+        ->and($user->maternal_last_name)->toBeNull()->and($user->phone)->toBeNull()
+        ->and((int) $user->account_version)->toBe(1);
+});
+
+it('serializes own profile writes and refresh against a committed password change', function (string $operation) {
+    $user = User::factory()->create();
+    $tokens = app(HumanTokenService::class)->issue($user, 'synthetic-integration');
+    config(['database.connections.account_observer' => config('database.connections.account_test')]);
+    $observer = DB::connection('account_observer');
+    $db = DB::connection();
+    $db->beginTransaction();
+    $profiles = app(OwnProfileService::class);
+    if ($operation === 'profile') {
+        $profiles->update($user, $user->api_uuid, 1, ['phone' => '1234']);
+    } else {
+        $profiles->changePassword($user, $user->api_uuid, 1, [
+            'current_password' => 'password', 'password' => 'new-password', 'password_confirmation' => 'new-password',
+        ]);
+    }
+    $expectedStatus = $operation === 'profile' ? 412 : 401;
+    $worker = new Process([PHP_BINARY, '-r', <<<'PHP'
+require $argv[1].'/vendor/autoload.php';
+$app = require $argv[1].'/bootstrap/app.php';
+$app->loadEnvironmentFrom('.env.testing.example');
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+config(['database.default'=>'account_test','database.connections.account_test'=>[
+    'driver'=>'mysql','host'=>$argv[4],'port'=>(int)$argv[2],
+    'database'=>'account_test','username'=>'root','password'=>'','strict'=>true,
+]]);
+if (Illuminate\Support\Facades\DB::table('fixture_guard')->value('marker') !== $argv[3]) { exit(2); }
+$input = json_decode(file_get_contents('php://stdin'), true, flags: JSON_THROW_ON_ERROR);
+$user = App\Models\User::findOrFail($input['id']);
+echo 'READY:'.Illuminate\Support\Facades\DB::selectOne('SELECT CONNECTION_ID() AS id')->id."\n"; flush();
+try {
+    if ($input['operation'] === 'profile') {
+        app(App\Services\Auth\OwnProfileService::class)->update($user, $input['uuid'], 1, ['phone'=>'5678']);
+    } else {
+        app(App\Services\Auth\HumanTokenService::class)->rotate($input['refresh']);
+    }
+    echo "UNEXPECTED\n"; exit(3);
+} catch (App\Exceptions\ApiV1Exception $error) { echo 'STATUS:'.$error->status."\n"; exit($error->status === $input['expected'] ? 0 : 4); }
+PHP, base_path(), getenv('HYDROBOX_ACCOUNT_TEST_PORT'), getenv('HYDROBOX_ACCOUNT_TEST_MARKER'), getenv('HYDROBOX_ACCOUNT_TEST_HOST') ?: '127.0.0.1']);
+    // Synthetic refresh token stays off the process command line and test output.
+    $worker->setInput(json_encode(['id' => $user->id, 'uuid' => $user->api_uuid, 'operation' => $operation,
+        'refresh' => $tokens['refresh_token'], 'expected' => $expectedStatus], JSON_THROW_ON_ERROR));
+    $worker->setTimeout(15);
+    try {
+        $worker->start();
+        expect($worker->waitUntil(fn ($type, $output) => str_contains($output, 'READY')))->toBeTrue();
+        $this->assertSame(1, preg_match('/READY:([0-9]+)/', $worker->getOutput(), $ready));
+        $deadline = microtime(true) + 5;
+        do {
+            $waiting = accountWorkerIsWaiting($observer, (int) $ready[1]);
+            if ($waiting) {
+                break;
+            }
+            usleep(20000);
+        } while (microtime(true) < $deadline);
+        $this->assertTrue($waiting, 'Expected the second operation to wait for the owning account lock.');
+        $db->commit();
+        $worker->wait();
+        expect($worker->getExitCode())->toBe(0)->and($worker->getOutput())->toContain('STATUS:'.$expectedStatus);
+        expect((int) $user->refresh()->account_version)->toBe(2);
+        if ($operation === 'profile') {
+            expect($user->phone)->toBe('1234');
+        } else {
+            expect(DB::table('personal_access_tokens')->count())->toBe(0)
+                ->and(DB::table('api_refresh_tokens')->whereNull('revoked_at')->count())->toBe(0);
+        }
+    } finally {
+        if ($db->transactionLevel() > 0) {
+            $db->rollBack();
+        }
+        $worker->stop(1);
+    }
+})->with(['profile', 'password-refresh']);
