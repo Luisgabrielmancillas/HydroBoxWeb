@@ -183,6 +183,19 @@ test('telemetry preserves missing versus zero and bounds each batch', function (
         ->and($batch['maxItems'])->toBe(100);
 });
 
+test('telemetry snapshots allow all-missing objects without relaxing ingestion', function () {
+    $schemas = openApiV1Document()['components']['schemas'];
+    $snapshot = $schemas['SnapshotReadings'];
+    expect($snapshot['type'])->toBe('object')
+        ->and($snapshot['additionalProperties'])->toBeFalse()
+        ->and($snapshot)->not->toHaveKeys(['minProperties', 'required'])
+        ->and($snapshot['properties'])->toBe($schemas['Readings']['properties'])
+        ->and($schemas['Measurement']['properties']['readings']['$ref'])->toBe('#/components/schemas/SnapshotReadings')
+        ->and($schemas['SummaryMeasurement']['properties']['readings']['$ref'])->toBe('#/components/schemas/SnapshotReadings')
+        ->and($schemas['MeasurementCreate']['properties']['readings']['$ref'])->toBe('#/components/schemas/Readings')
+        ->and($schemas['Readings']['minProperties'])->toBe(1);
+});
+
 test('command creation cannot claim sent or physical acknowledgement', function () {
     $document = openApiV1Document();
     $schemas = $document['components']['schemas'];

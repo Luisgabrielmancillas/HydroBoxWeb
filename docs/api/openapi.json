@@ -1704,7 +1704,7 @@
           "ingested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
           "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
           "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
-          "readings": { "$ref": "#/components/schemas/Readings" }
+          "readings": { "$ref": "#/components/schemas/SnapshotReadings" }
         }
       },
       "SummaryMeasurement": {
@@ -1719,16 +1719,7 @@
           "ingested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
           "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
           "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
-          "readings": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "An empty object is an all-missing Core snapshot. Missing is not zero. The ingestion contract is unchanged.",
-            "properties": {
-              "ph": { "type": "number" }, "water_temperature": { "type": "number" },
-              "orp": { "type": "number" }, "water_level": { "type": "number" },
-              "air_temperature": { "type": "number" }, "air_humidity": { "type": "number" }
-            }
-          }
+          "readings": { "$ref": "#/components/schemas/SnapshotReadings" }
         }
       },
       "TelemetrySummary": {
@@ -1778,6 +1769,19 @@
           "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
           "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
           "readings": { "$ref": "#/components/schemas/Readings" }
+        }
+      },
+      "SnapshotReadings": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Read-only snapshot: an empty object means all readings are missing, not zero. Ingestion still requires at least one reading.",
+        "properties": {
+          "ph": { "type": "number" },
+          "water_temperature": { "type": "number" },
+          "orp": { "type": "number" },
+          "water_level": { "type": "number" },
+          "air_temperature": { "type": "number" },
+          "air_humidity": { "type": "number" }
         }
       },
       "Readings": {

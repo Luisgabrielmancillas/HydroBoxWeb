@@ -56,6 +56,12 @@ class TelemetryController extends Controller
             $validated['captured_from'] ?? null,
             $validated['captured_before'] ?? null,
         );
+        foreach ($page['items'] as &$measurement) {
+            // Preserve an all-missing Core snapshot as {}, not PHP's empty [].
+            // Only the public read projection changes; ingestion stays nonempty.
+            $measurement['readings'] = (object) $measurement['readings'];
+        }
+        unset($measurement);
 
         return ApiV1Response::success($request, $page['items'], 200, $page);
     }

@@ -180,6 +180,10 @@ it('rejects null, unknown sensors, duplicate events and additional fields', func
         $payload['measurements'][] = $payload['measurements'][0];
     } elseif ($invalidCase === 'additional-field') {
         $payload['measurements'][0]['legacy_id'] = 1;
+    } elseif ($invalidCase === 'empty-object') {
+        $payload['measurements'][0]['readings'] = (object) [];
+    } elseif ($invalidCase === 'empty-array') {
+        $payload['measurements'][0]['readings'] = [];
     }
 
     $this->postJson(
@@ -189,7 +193,7 @@ it('rejects null, unknown sensors, duplicate events and additional fields', func
     )->assertUnprocessable()->assertJsonPath('code', 'request.validation_failed');
 
     expect(DB::table('measurement_batches')->count())->toBe(0);
-})->with(['null-reading', 'unknown-sensor', 'duplicate-event', 'additional-field']);
+})->with(['null-reading', 'unknown-sensor', 'duplicate-event', 'additional-field', 'empty-object', 'empty-array']);
 
 it('rejects an inverted or empty telemetry time window', function (string $from, string $before) {
     authorizeTelemetryReader();
@@ -282,6 +286,27 @@ function summarySnapshot(int $id, string $time, array $readings = []): string
 
     return $uuid;
 }
+
+it('pages all-missing captures as empty JSON objects without losing zeroes or cursor metadata', function () {
+    authorizeTelemetryReader();
+    $zero = summarySnapshot(1, '2026-09-06 12:00:00', [1 => 0]);
+    $empty = summarySnapshot(2, '2026-09-06 13:00:00');
+    $first = $this->getJson('/api/v1/sites/university-lab/telemetry/measurements?limit=1')
+        ->assertOk()->assertJsonPath('data.0.event_uuid', $empty)->assertJsonPath('meta.has_more', true);
+    $wire = json_decode($first->getContent(), flags: JSON_THROW_ON_ERROR);
+    expect($wire->data[0]->readings)->toBeObject()
+        ->and(get_object_vars($wire->data[0]->readings))->toBe([]);
+    $document = openApiV1ExamplesDocument();
+    expect(openApiV1SchemaErrors($first->json(), $document['components']['schemas']['MeasurementListEnvelope'], $document))->toBe([]);
+    $cursor = urlencode($first->json('meta.next_cursor'));
+    $second = $this->getJson('/api/v1/sites/university-lab/telemetry/measurements?limit=1&cursor='.$cursor)
+        ->assertOk()->assertJsonPath('data.0.event_uuid', $zero)->assertJsonPath('data.0.readings.ph', 0)
+        ->assertJsonMissingPath('data.0.readings.water_level')->assertJsonPath('meta.has_more', false)
+        ->assertJsonPath('meta.next_cursor', null);
+    expect(openApiV1SchemaErrors($second->json(), $document['components']['schemas']['MeasurementListEnvelope'], $document))->toBe([])
+        ->and(DB::table('measurement_batches')->count())->toBe(2)
+        ->and(DB::table('measurement_values')->count())->toBe(1);
+});
 
 it('returns an empty summary without inventing zeroes or capture times', function () {
     authorizeTelemetryReader();

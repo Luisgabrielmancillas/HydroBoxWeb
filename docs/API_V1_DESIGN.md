@@ -1,6 +1,6 @@
 # HydroBox API central v1 — diseño funcional
 
-Actualizado: **2026-10-20**
+Actualizado: **2026-10-23**
 
 Estado: **ACCEPTED / IMPLEMENTACIÓN INCREMENTAL WB-003–WB-004**. La base
 contractual fue aprobada el **2026-09-06**.
@@ -153,6 +153,18 @@ No requiere migración ni cambio del manifest Mobile; Desktop aún no la llama.
 Cada medición contiene `event_uuid`, `device_key`, `captured_at` y `readings`.
 Una propiedad ausente significa lectura no válida/no disponible; `0` es un
 valor real. `ingested_at` lo asigna el servidor y no sustituye `captured_at`.
+
+Las respuestas GET de measurements y summary usan `SnapshotReadings`: un objeto
+`{}` conserva una captura Core sin valores proyectados. El feed corrige su
+antigua serialización PHP `[]` únicamente en la frontera de salida; no altera
+el repository Core ni añade valores/capturas. `Readings` de ingestión conserva
+`minProperties=1`, claves canónicas y números, sin admitir vacíos/null.
+Mobile se alinea para aceptar `{}` sin perder cursor ni timestamps; su caché
+existente conserva missing y no convierte arrays malformados a lecturas. Desktop
+ya admite `{}` y solo tolera `[]` vacío para servidores anteriores. Coordinar
+backend y cliente Mobile antes de aceptación conjunta; no nuevos endpoints,
+DB, manifest Mobile ni fuente de datos. Verificación local:415 Laravel/3866
+aserciones Windows y Linux; casos GET paginado/vacío/cero y rechazo POST vacío.
 
 El batch acepta 1–100 mediciones y devuelve receipt por evento. Un duplicado
 idéntico es éxito idempotente; un UUID con contenido diferente es conflicto.
