@@ -125,7 +125,6 @@ final class HumanTokenService
                 $accessToken->delete();
             }
         });
-        $this->cameraSessions->closeAllForUser($user);
     }
 
     public function revokeAllForUser(User $user): void
@@ -192,6 +191,7 @@ final class HumanTokenService
         if ($accessTokenIds !== []) {
             PersonalAccessToken::query()->whereKey($accessTokenIds)->delete();
         }
+        $this->cameraSessions->closeForFamily($familyUuid);
     }
 
     private function abilitiesFor(User $user): array

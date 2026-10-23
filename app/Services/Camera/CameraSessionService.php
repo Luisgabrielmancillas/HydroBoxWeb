@@ -4,6 +4,7 @@ namespace App\Services\Camera;
 
 use App\Exceptions\ApiV1Exception;
 use App\Models\ApiCameraSession;
+use App\Models\ApiRefreshToken;
 use App\Models\EdgePrincipal;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -23,9 +24,20 @@ final class CameraSessionService
         return DB::transaction(function () use ($user, $siteKey, $idempotencyKey, $now, $ttl): array {
             $current = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $token = $user->currentAccessToken();
-            if ($current->estado !== 'Activo' || ($token instanceof PersonalAccessToken && $token->exists
-                && ! PersonalAccessToken::query()->whereKey($token->getKey())->exists())) {
+            if ($current->estado !== 'Activo' || ($token instanceof PersonalAccessToken
+                && (! $token->exists || ! PersonalAccessToken::query()->whereKey($token->getKey())->exists()))) {
                 throw new ApiV1Exception(401, 'auth.token_revoked', 'Authentication required', 'Sign in again.');
+            }
+            $familyUuid = null;
+            if ($token instanceof PersonalAccessToken) {
+                $familyUuid = ApiRefreshToken::query()
+                    ->where('user_id', $user->getKey())
+                    ->where('access_token_id', $token->getKey())
+                    ->whereNull('revoked_at')
+                    ->value('family_uuid');
+                if ($familyUuid === null) {
+                    throw new ApiV1Exception(401, 'auth.token_revoked', 'Authentication required', 'Sign in again.');
+                }
             }
             $this->expire($siteKey, $now);
 
@@ -35,6 +47,10 @@ final class CameraSessionService
                 ->where('idempotency_key', strtolower($idempotencyKey))
                 ->first();
             if ($existing !== null) {
+                if ($existing->auth_family_uuid !== $familyUuid) {
+                    throw new ApiV1Exception(409, 'camera.session_conflict', 'Camera session conflict', 'Use a new camera request for this login.');
+                }
+
                 return $this->present($existing);
             }
 
@@ -57,6 +73,7 @@ final class CameraSessionService
                 'session_uuid' => strtolower((string) Str::uuid()),
                 'site_key' => $siteKey,
                 'user_id' => $user->getKey(),
+                'auth_family_uuid' => $familyUuid,
                 'idempotency_key' => strtolower($idempotencyKey),
                 'status_key' => 'requested',
                 'expires_at' => $now->addSeconds($ttl),
@@ -93,6 +110,14 @@ final class CameraSessionService
     {
         ApiCameraSession::query()
             ->where('user_id', $user->getKey())
+            ->whereNull('closed_at')
+            ->update(['status_key' => 'closed', 'closed_at' => now('UTC'), 'updated_at' => now('UTC')]);
+    }
+
+    public function closeForFamily(string $familyUuid): void
+    {
+        ApiCameraSession::query()
+            ->where('auth_family_uuid', $familyUuid)
             ->whereNull('closed_at')
             ->update(['status_key' => 'closed', 'closed_at' => now('UTC'), 'updated_at' => now('UTC')]);
     }

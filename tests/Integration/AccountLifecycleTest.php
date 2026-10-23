@@ -1,10 +1,12 @@
 <?php
 
+use App\Exceptions\ApiV1Exception;
 use App\Models\User;
 use App\Services\Auth\AccountLifecycleService;
 use App\Services\Auth\AdminAccountService;
 use App\Services\Auth\HumanTokenService;
 use App\Services\Auth\OwnProfileService;
+use App\Services\Camera\CameraSessionService;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,6 +17,56 @@ use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 uses(TestCase::class);
+
+it('preserves other clients camera grants and rejects stale post-logout admissions on MariaDB', function () {
+    config(['hydrobox.camera' => [
+        'enabled' => true, 'relay_base_url' => 'https://media.example.test',
+        'signing_key' => 'synthetic-camera-signing-key-for-tests', 'session_ttl_seconds' => 300,
+        'publish_grant_ttl_seconds' => 60, 'max_sessions_per_user' => 3,
+    ]]);
+    $user = User::factory()->create(['role' => 'usuario']);
+    $auth = app(HumanTokenService::class);
+    $camera = app(CameraSessionService::class);
+    $desktop = $auth->issue($user, 'synthetic-desktop');
+    $mobile = $auth->issue($user, 'synthetic-mobile');
+    $web = $camera->create($user, 'university-lab', (string) Str::uuid());
+    $stale = clone $user;
+    $stale->withAccessToken(PersonalAccessToken::findToken($desktop['access_token']));
+    $first = $camera->create($stale, 'university-lab', (string) Str::uuid());
+    $user->withAccessToken(PersonalAccessToken::findToken($mobile['access_token']));
+    $second = $camera->create($user, 'university-lab', (string) Str::uuid());
+    $auth->revokeCurrentFamily($stale);
+    expect(DB::table('api_camera_sessions')->where('session_uuid', $first['session_uuid'])->value('status_key'))->toBe('closed')
+        ->and(DB::table('api_camera_sessions')->whereIn('session_uuid', [$web['session_uuid'], $second['session_uuid']])->whereNull('closed_at')->count())->toBe(2)
+        ->and(PersonalAccessToken::findToken($mobile['access_token']))->not->toBeNull();
+    try {
+        $camera->create($stale, 'university-lab', (string) Str::uuid());
+        $this->fail('Retired API login created a camera grant.');
+    } catch (ApiV1Exception $error) {
+        expect($error->status)->toBe(401);
+    }
+    expect(DB::table('api_camera_sessions')->count())->toBe(3);
+    $auth->revokeAllForUser($user);
+    expect(DB::table('api_camera_sessions')->whereNull('closed_at')->count())->toBe(0);
+});
+
+it('upgrades and rolls back only camera ownership metadata on the guarded MariaDB fixture', function () {
+    $migration = require database_path('migrations/2026_10_23_000000_add_auth_family_to_api_camera_sessions.php');
+    $migration->down();
+    try {
+        $user = User::factory()->create();
+        DB::table('api_camera_sessions')->insert([
+            'session_uuid' => $uuid = (string) Str::uuid(), 'site_key' => 'university-lab',
+            'user_id' => $user->id, 'idempotency_key' => (string) Str::uuid(),
+            'status_key' => 'requested', 'token_hash' => hash('sha256', 'synthetic-legacy-grant'),
+            'expires_at' => now()->addMinutes(5),
+        ]);
+    } finally {
+        $migration->up();
+    }
+    expect(DB::table('api_camera_sessions')->where('session_uuid', $uuid)->value('auth_family_uuid'))->toBeNull()
+        ->and(DB::table('api_camera_sessions')->count())->toBe(1);
+});
 
 function accountWorkerIsWaiting(Connection $observer, int $connectionId): bool
 {
@@ -62,6 +114,7 @@ beforeEach(function () {
             '2026_09_26_000000_create_api_camera_sessions_table.php',
             '2026_10_21_000000_add_personal_profile_to_users_table.php',
             '2026_10_22_000000_create_api_account_creations_table.php',
+            '2026_10_23_000000_add_auth_family_to_api_camera_sessions.php',
         ] as $migration) {
             (require database_path('migrations/'.$migration))->up();
         }

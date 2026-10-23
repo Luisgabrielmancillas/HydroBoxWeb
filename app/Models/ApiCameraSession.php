@@ -12,6 +12,7 @@ class ApiCameraSession extends Model
         'session_uuid',
         'site_key',
         'user_id',
+        'auth_family_uuid',
         'idempotency_key',
         'status_key',
         'token_hash',
@@ -19,7 +20,7 @@ class ApiCameraSession extends Model
         'closed_at',
     ];
 
-    protected $hidden = ['token_hash'];
+    protected $hidden = ['token_hash', 'auth_family_uuid'];
 
     protected function casts(): array
     {

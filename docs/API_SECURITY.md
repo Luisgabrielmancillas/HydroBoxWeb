@@ -1,6 +1,6 @@
 # HydroBox API v1 — modelo de seguridad
 
-Actualizado: **2026-09-15**
+Actualizado: **2026-10-23**
 
 Estado: **ACCEPTED / IMPLEMENTADO PARCIALMENTE**. El diseño WB-002 fue aprobado
 el **2026-09-06**. La autenticación humana se implementó y validó localmente el
@@ -32,6 +32,10 @@ Parámetros iniciales aceptados:
 - rotación en cada refresh;
 - detección de reuse revoca toda la familia;
 - logout revoca la familia actual;
+- los grants de cámara API nuevos pertenecen a esa familia: logout/reuse no
+  corta viewers de otras familias ni de SCADA con cookie, incluso de la misma
+  cuenta. La revocación global por seguridad sí cierra todos. Ver
+  `CAMERA_CLIENT_LIFECYCLE.md` para rollout de grants antiguos sin ownership;
 - cambio de password, suspensión o baja revoca todas las familias;
 - tokens guardados hasheados en servidor y comparados en tiempo constante.
 
