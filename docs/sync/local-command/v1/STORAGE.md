@@ -1,8 +1,9 @@
 # Core v8 — historical local commands, never dispatch candidates
 
-2026-10-24. This checkpoint prepares storage and dispatch guards, NOT the
-registration endpoint, offline WRITE or a deployment. The contract route remains
-unregistered. No persistent database or Jetson configuration was changed.
+2026-10-24. Storage/dispatch guards are implemented. The next checkpoint also
+implements the registration endpoint on the same API; see README.md. No Edge
+producer, offline WRITE or deployment is activated. No persistent database or
+Jetson configuration was changed.
 
 ## Canonical SQL and rollout dependency
 
@@ -33,9 +34,9 @@ second receipt. No duplicated actor/user table, fabricated Core user or secret.
 Database checks enforce JSON object/size/hash, bound keys, origin and immutable
 storage; they do **not** replace the versioned PHP validator, principal/site/device
 authorization, age window, payload-to-command correspondence or UUID conflict
-handling. Those belong to the next transactional registration repository/endpoint.
-The transaction must insert historical command + immutable registration together,
-never update desired state or append MQTT. No endpoint calls that transaction yet.
+handling. Those belong to the transactional registration repository/endpoint,
+now implemented. It inserts historical command + immutable registration together,
+never updates desired state or appends MQTT. The Edge producer is still pending.
 
 ## No-dispatch boundaries
 

@@ -10,7 +10,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Tests\Support\SyncV1TestDatabase;
+use Tests\Support\LocalCommandRegistrationTestDatabase;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -43,7 +43,7 @@ Schema::create('personal_access_tokens', function (Blueprint $table): void {
     $table->timestamp('expires_at')->nullable();
     $table->timestamps();
 });
-SyncV1TestDatabase::installCore();
+LocalCommandRegistrationTestDatabase::install();
 
 $principal = EdgePrincipal::create([
     'principal_uuid' => 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',
@@ -141,6 +141,10 @@ function bridgeSnapshot(): array
         'sync_batches' => DB::table('sync_ingest_batches')->count(),
         'sync_events' => DB::table('sync_ingest_events')->count(),
         'sync_receipts' => DB::table('sync_event_receipts')->count(),
+        'local_registrations' => DB::table('local_command_registrations')->count(),
+        'command_count' => DB::table('actuator_commands')->count(),
+        'mqtt_outbox_count' => DB::table('sync_outbox')->count(),
+        'fan_desired_state' => DB::table('actuator_states')->where('actuator_id', 3)->value('desired_state'),
         'command_status' => DB::table('actuator_commands')
             ->where('command_uuid', '33333333-3333-4333-8333-333333333333')
             ->value('status_key'),

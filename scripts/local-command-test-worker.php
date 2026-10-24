@@ -1,0 +1,47 @@
+<?php
+
+use App\Exceptions\ApiV1Exception;
+use App\Repositories\Core\ControlRepository;
+use App\Repositories\Core\LocalCommandRegistrationRepository;
+use Illuminate\Contracts\Console\Kernel;
+use Tests\Support\LocalCommandMariaDbFixture;
+
+// Disposable MariaDB concurrency worker, not an application entry point.
+require __DIR__.'/../vendor/autoload.php';
+$app = require __DIR__.'/../bootstrap/app.php';
+$app->loadEnvironmentFrom('.env.testing.example');
+$app->make(Kernel::class)->bootstrap();
+
+try {
+    $input = json_decode(fgets(STDIN, 8192), true, flags: JSON_THROW_ON_ERROR);
+    $db = LocalCommandMariaDbFixture::connect($input['port'], $input['marker']);
+    $paused = false;
+    $db->listen(function ($event) use (&$paused): void {
+        // Pause AFTER the real empty lookup so another connection can win.
+        // No sleeps, metadata lock detector, simulated SQL or timing assumption.
+        if (! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
+            $paused = true;
+            echo "READY\n";
+            fflush(STDOUT);
+            if (trim((string) fgets(STDIN)) !== 'continue') {
+                throw new RuntimeException('Fixture barrier was not released.');
+            }
+        }
+    });
+    if ($input['mode'] === 'local') {
+        $receipt = app(LocalCommandRegistrationRepository::class)
+            ->register('university-lab', 'edge_main', $input['intent']);
+        $result = ['status' => $receipt['status'] === 'registered' ? 201 : 200, 'receipt' => $receipt];
+    } elseif ($input['mode'] === 'central') {
+        app(ControlRepository::class)->createCommand($input['command']);
+        $result = ['status' => 202];
+    } else {
+        throw new RuntimeException('Unknown fixture mode.');
+    }
+} catch (ApiV1Exception $error) {
+    $result = ['status' => $error->status, 'code' => $error->errorCode];
+} catch (Throwable) {
+    fwrite(STDERR, "Disposable registration worker failed.\n");
+    exit(2);
+}
+echo json_encode($result, JSON_THROW_ON_ERROR)."\n";

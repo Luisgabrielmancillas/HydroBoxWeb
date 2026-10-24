@@ -40,7 +40,8 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - No leer/publicar `.env`, tokens, passwords o claves. Usar placeholders abstractos.
 - Las guardas de origen local requieren Core v8 antes de desplegar esta revisión
   sobre una DB existente. SQL canónico en Desktop/database; sin auto-migración ni
-  endpoint de registro activo. Ver docs/sync/local-command/v1/STORAGE.md.
+  despliegue real. El endpoint Edge de registro importa hechos sin despacho;
+  productor local/WRITE offline siguen pendientes. Ver docs/sync/local-command/v1/README.md.
 
 ## Flujo y verificación
 

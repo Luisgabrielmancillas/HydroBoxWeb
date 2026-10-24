@@ -155,11 +155,16 @@ final class SyncBatch
 
     public static function canonicalHash(array $value): string
     {
+        return hash('sha256', self::canonicalJson($value));
+    }
+
+    public static function canonicalJson(array $value): string
+    {
         try {
-            return hash('sha256', json_encode(
+            return json_encode(
                 self::canonicalize($value),
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION,
-            ));
+            );
         } catch (JsonException $exception) {
             throw new SyncContractException(
                 'sync.payload_invalid',

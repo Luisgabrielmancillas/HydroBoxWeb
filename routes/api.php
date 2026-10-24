@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\CameraSessionController;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
+use App\Http\Controllers\Api\V1\LocalCommandRegistrationController;
 use App\Http\Controllers\Api\V1\OwnProfileController;
 use App\Http\Controllers\Api\V1\SmartRuleController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -80,6 +81,8 @@ Route::prefix('v1/sites/{site_key}')
 
         Route::post('/sync/events', [SyncController::class, 'store'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:write']);
+        Route::post('/sync/local-commands', [LocalCommandRegistrationController::class, 'store'])
+            ->middleware(['throttle:api-edge', 'api.v1.edge:sync:write', 'api.v1.core-device']);
         Route::get('/sync/commands', [SyncController::class, 'commands'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:read', 'api.v1.core-device']);
         Route::get('/sync/smart-rules', [SyncController::class, 'smartRules'])

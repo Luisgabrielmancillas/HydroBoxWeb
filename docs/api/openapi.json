@@ -1082,9 +1082,9 @@
     "/api/v1/sites/{site_key}/sync/local-commands": {
       "post": {
         "tags": ["Sync"], "operationId": "registerLocalCommand",
-        "x-hydrobox-implementation": "CONTRACT_ONLY",
+        "x-hydrobox-implementation": "IMPLEMENTED",
         "security": [{ "edgeBearer": [] }], "x-required-scopes": ["sync:write"],
-        "description": "DESIGN ONLY; route not implemented. Register one previously admitted local SET_STATE fact, never execute it. Idempotency-Key must equal command_uuid. Same authenticated site/device and canonical body return the original registration receipt; a collision with any central command or different local identity/body is409. Import never publishes MQTT, enters catch-up, updates desired_state or fabricates sent/ACK. Local actor is device-attested provenance, not a central user. 409/422 are not successful registration; persist the conflict and withhold dependent results. The existing automatic30-day sync window is not extended; identical successful retries return the original receipt. Canonical UTC milliseconds and integer wire values, no coercion. Maximum request4096 bytes.",
+        "description": "Register one previously admitted local SET_STATE fact, never execute it. Requires Core v8 and the configured Core Edge device. Idempotency-Key must equal command_uuid. Same authenticated site/device and canonical body return the original registration receipt; a collision with any central command or different local identity/body is409. Import never publishes MQTT, enters catch-up, updates desired_state or fabricates sent/ACK. Local actor is device-attested provenance, not a central user. 409/422 are not successful registration; persist the conflict and withhold dependent results. The existing automatic30-day sync window is not extended; identical successful retries return the original receipt before checking age, after authentication. Canonical UTC milliseconds and integer wire values, no coercion. Maximum request4096 bytes. No Edge producer, offline WRITE or hardware activation is implied.",
         "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../sync/local-command/v1/contract.schema.json#/$defs/registration" } } } },
         "responses": {
@@ -1094,6 +1094,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "409": { "$ref": "#/components/responses/Conflict" },
           "413": { "description": "Registration body exceeds4096 bytes; no changes persisted" },
+          "404": { "$ref": "#/components/responses/NotFound" },
           "422": { "$ref": "#/components/responses/ValidationFailed" },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "503": { "$ref": "#/components/responses/ServiceUnavailable" }

@@ -87,13 +87,13 @@ test('administrative account writes are versioned other-account operations witho
         ->and($document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}/password']['put']['description'])->toContain('Self is404', 'cannot prove');
 });
 
-test('local command registration is a design-only Edge fact with a strict shared schema', function () {
+test('local command registration is an Edge fact endpoint with a strict shared schema', function () {
     $document = openApiV1Document();
     $operation = $document['paths']['/api/v1/sites/{site_key}/sync/local-commands']['post'];
-    expect($operation['x-hydrobox-implementation'])->toBe('CONTRACT_ONLY')
+    expect($operation['x-hydrobox-implementation'])->toBe('IMPLEMENTED')
         ->and($operation['security'])->toBe([['edgeBearer' => []]])
         ->and($operation['x-required-scopes'])->toBe(['sync:write'])
-        ->and($operation['responses'])->toHaveKeys(['200', '201', '401', '403', '409', '413', '422', '429', '503'])
+        ->and($operation['responses'])->toHaveKeys(['200', '201', '401', '403', '404', '409', '413', '422', '429', '503'])
         ->and($operation['description'])->toContain('never execute', 'never publishes MQTT', 'not a central user');
     $schemaPath = __DIR__.'/../../docs/sync/local-command/v1/contract.schema.json';
     $schema = json_decode(file_get_contents($schemaPath), true, flags: JSON_THROW_ON_ERROR);
