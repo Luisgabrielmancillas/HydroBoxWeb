@@ -41,6 +41,10 @@ final class MqttOutboxWorker
                 $topic = $this->topic($event['event_type'], $envelope);
                 MqttEnvelope::validate($topic, $envelope, $clock);
                 $this->assertMetadata($event, $envelope);
+                if ($event['event_type'] === 'mqtt.command.requested'
+                    && $this->outbox->isLocalCommand([$event['event_uuid'], $event['aggregate_key'], $envelope['message_id']])) {
+                    throw new MqttContractException('mqtt.local_command_not_dispatchable', 'Local history cannot be dispatched.');
+                }
                 $this->publisher->publish(new MqttPublication(
                     messageId: $envelope['message_id'],
                     correlationId: $envelope['correlation_id'],

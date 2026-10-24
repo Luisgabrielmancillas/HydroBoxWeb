@@ -15,6 +15,12 @@ final class MqttOutboxRepository
         return DB::connection(config('hydrobox.core_connection'));
     }
 
+    public function isLocalCommand(array $identities): bool
+    {
+        return $this->connection()->table('actuator_commands')
+            ->whereIn('command_uuid', $identities)->where('origin_key', 'edge_local')->exists();
+    }
+
     public function claim(CarbonImmutable $now, int $limit, int $leaseSeconds): array
     {
         return $this->connection()->transaction(function () use ($now, $limit, $leaseSeconds): array {
@@ -25,7 +31,7 @@ final class MqttOutboxRepository
                 ->where('next_attempt_at', '<=', $now->format('Y-m-d H:i:s.u'))
                 ->where(function ($query): void {
                     $query->whereNull('last_error')
-                        ->orWhereNotIn('last_error', ['mqtt.message_expired', 'mqtt.payload_invalid', 'mqtt.payload_conflict']);
+                        ->orWhereNotIn('last_error', ['mqtt.message_expired', 'mqtt.payload_invalid', 'mqtt.payload_conflict', 'mqtt.local_command_not_dispatchable']);
                 })
                 ->orderBy('next_attempt_at')
                 ->orderBy('sync_outbox_id')
@@ -94,6 +100,7 @@ final class MqttOutboxRepository
             if ($row->event_type === 'mqtt.command.requested') {
                 $connection->table('actuator_commands')
                     ->where('command_uuid', $row->aggregate_key)
+                    ->where('origin_key', 'central')
                     ->where('status_key', 'pending')
                     ->update(['status_key' => 'sent', 'sent_at' => $at]);
             }
@@ -145,6 +152,7 @@ final class MqttOutboxRepository
                     : ['status_key' => 'failed', 'failed_at' => $at, 'error_message' => $errorCode];
                 $connection->table('actuator_commands')
                     ->where('command_uuid', $row->aggregate_key)
+                    ->where('origin_key', 'central')
                     ->where('status_key', 'pending')
                     ->update($changes);
             } elseif ($row->event_type === 'mqtt.dosing.requested') {

@@ -54,6 +54,7 @@ beforeEach(function () {
         $table->unsignedTinyInteger('iso_weekday');
     });
     Schema::create('actuator_commands', function (Blueprint $table) {
+        $table->string('origin_key')->default('central');
         $table->increments('actuator_command_id');
         $table->uuid('command_uuid');
     });

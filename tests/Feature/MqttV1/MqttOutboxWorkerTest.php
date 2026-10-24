@@ -80,6 +80,7 @@ beforeEach(function () {
     config()->set('hydrobox_mqtt_v1.retry_max_ms', 30000);
 
     Schema::create('actuator_commands', function (Blueprint $table) {
+        $table->string('origin_key')->default('central');
         $table->increments('actuator_command_id');
         $table->uuid('command_uuid')->unique();
         $table->string('status_key');
@@ -242,6 +243,20 @@ it('rejects outbox metadata that conflicts with the immutable envelope', functio
         ->and(DB::table('sync_outbox')->value('last_error'))->toBe('mqtt.payload_conflict')
         ->and(DB::table('actuator_commands')->value('status_key'))->toBe('pending');
 });
+
+it('rejects an accidental local outbox without publishing or changing local evidence', function (string $status) {
+    insertMqttWorkerCommand(mqttWorkerCommandFixture());
+    DB::table('actuator_commands')->update(['origin_key' => 'edge_local', 'status_key' => $status]);
+    $before = DB::table('actuator_commands')->first();
+    $publisher = new RecordingMqttV1Publisher;
+    $worker = new MqttOutboxWorker(new MqttOutboxRepository, $publisher);
+    $summary = $worker->run(CarbonImmutable::parse('2026-09-08T12:03:00Z'));
+    expect($summary)->toMatchArray(['claimed' => 1, 'rejected' => 1, 'accepted' => 0])
+        ->and($publisher->publications)->toHaveCount(0)
+        ->and(DB::table('actuator_commands')->first())->toEqual($before)
+        ->and(DB::table('sync_outbox')->value('last_error'))->toBe('mqtt.local_command_not_dispatchable')
+        ->and($worker->run(CarbonImmutable::parse('2099-01-01T00:00:00Z'))['claimed'])->toBe(0);
+})->with(['pending', 'sent']);
 
 it('remains inert by default when MQTT v1 is disabled', function () {
     insertMqttWorkerCommand(mqttWorkerCommandFixture());

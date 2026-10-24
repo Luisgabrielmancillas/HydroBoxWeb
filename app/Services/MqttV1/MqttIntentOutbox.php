@@ -23,6 +23,12 @@ final class MqttIntentOutbox
             return;
         }
 
+        if ($connection->table('actuator_commands')
+            ->where('command_uuid', $command['command_uuid'])
+            ->where('origin_key', 'edge_local')->exists()) {
+            throw new MqttContractException('mqtt.local_command_not_dispatchable', 'Local history cannot be dispatched.');
+        }
+
         [$siteKey, $deviceKey] = $this->target();
         $envelope = MqttEnvelope::command([
             ...$command,

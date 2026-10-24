@@ -1,6 +1,9 @@
 <?php
 
+use App\Exceptions\ApiV1Exception;
 use App\Models\User;
+use App\Repositories\Core\ControlRepository;
+use App\Services\MqttV1\MqttIntentOutbox;
 use App\Support\MqttV1\MqttContractException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -29,6 +32,7 @@ beforeEach(function () {
         $table->dateTime('desired_changed_at')->nullable();
     });
     Schema::create('actuator_commands', function (Blueprint $table) {
+        $table->string('origin_key')->default('central');
         $table->increments('actuator_command_id');
         $table->uuid('command_uuid')->unique();
         $table->unsignedInteger('actuator_id');
@@ -115,6 +119,35 @@ beforeEach(function () {
     ]);
 });
 
+it('does not adopt a local uuid as a central request or append it to mqtt', function () {
+    $payload = [
+        'command_uuid' => 'f0000000-0000-4000-8000-000000000001',
+        'actuator_key' => 'fan', 'command_key' => 'set_state',
+        'target_state' => 1, 'expires_at' => '2026-09-06T12:01:00.000000Z',
+    ];
+    DB::table('actuator_commands')->insert([
+        'command_uuid' => $payload['command_uuid'], 'actuator_id' => DB::table('actuators')->where('actuator_key', 'fan')->value('actuator_id'),
+        'origin_key' => 'edge_local', 'command_key' => 'set_state', 'target_state' => 1,
+        'status_key' => 'pending', 'requested_at' => '2026-09-06 12:00:00.000000',
+        'expires_at' => '2026-09-06 12:01:00.000000',
+    ]);
+    $before = DB::table('actuator_states')->get()->toArray();
+    try {
+        app(ControlRepository::class)->createCommand($payload);
+        $this->fail('A central request must not adopt local history.');
+    } catch (ApiV1Exception $exception) {
+        expect($exception->status)->toBe(409);
+    }
+    expect(fn () => app(MqttIntentOutbox::class)->appendCommand(
+        DB::connection(), $payload, CarbonImmutable::now('UTC'),
+    ))->toThrow(MqttContractException::class);
+    expect(DB::table('sync_outbox')->count())->toBe(0)
+        ->and(DB::table('actuator_states')->get()->toArray())->toEqual($before)
+        ->and(DB::table('actuator_commands')->value('status_key'))->toBe('pending')
+        ->and(app(ControlRepository::class)->findCommand($payload['command_uuid'])['status_key'])->toBe('pending')
+        ->and(app(ControlRepository::class)->commandPage(10, null)['items'])->toHaveCount(1);
+});
+
 afterEach(fn () => CarbonImmutable::setTestNow());
 
 function authorizeControlApi(array $abilities, string $role = 'admin'): User
@@ -190,7 +223,7 @@ it('persists a dosing intent without duration command or nutrient application', 
 
 it('rolls back command and dosing intents when their required outbox insert fails', function () {
     Schema::drop('sync_outbox');
-    $repository = app(\App\Repositories\Core\ControlRepository::class);
+    $repository = app(ControlRepository::class);
 
     expect(fn () => $repository->createCommand([
         'command_uuid' => '99999999-1111-4111-8111-111111111111',
@@ -212,7 +245,7 @@ it('rolls back command and dosing intents when their required outbox insert fail
 });
 
 it('keeps transport opt in and fails closed when an enabled target is incomplete', function () {
-    $repository = app(\App\Repositories\Core\ControlRepository::class);
+    $repository = app(ControlRepository::class);
     $payload = [
         'command_uuid' => '99999999-3333-4333-8333-333333333333',
         'actuator_key' => 'fan',

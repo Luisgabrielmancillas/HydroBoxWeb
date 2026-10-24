@@ -78,6 +78,7 @@ beforeEach(function () {
         $table->dateTime('last_seen_at')->nullable();
     });
     Schema::create('actuator_commands', function (Blueprint $table) {
+        $table->string('origin_key')->default('central');
         $table->increments('actuator_command_id');
         $table->uuid('command_uuid')->unique();
         $table->unsignedInteger('actuator_id');
@@ -594,6 +595,19 @@ it('serves command and dosing catch-up in one stable cursor feed without mutatin
         ->and(DB::table('actuator_commands')->where('actuator_command_id', 1)->value('sent_at'))->toBeNull()
         ->and(DB::table('dosing_requests')->value('status_key'))->toBe('pending');
 });
+
+it('never dispatches local history even while pending or sent and unexpired', function (string $status) {
+    authorizeSyncEdge(abilities: ['sync:read']);
+    DB::table('actuator_commands')->where('actuator_command_id', 1)->update([
+        'origin_key' => 'edge_local', 'status_key' => $status,
+    ]);
+    $before = DB::table('actuator_commands')->get()->toArray();
+    $this->getJson('/api/v1/sites/university-lab/sync/commands?limit=1')
+        ->assertOk()->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.schema', 'hydrobox.dosing-request.v1')
+        ->assertJsonPath('meta.has_more', false);
+    expect(DB::table('actuator_commands')->get()->toArray())->toEqual($before);
+})->with(['pending', 'sent']);
 
 it('excludes expired and terminal intents from catch-up', function () {
     authorizeSyncEdge(abilities: ['sync:read']);

@@ -65,6 +65,11 @@ autorización actual. No prometen reconciliar evidencia ilimitadamente antigua.
 
 ## Persistencia e integración todavía pendientes
 
+Actualización2026-10-24: SQL Core v8 y guardas de no despacho preparados en el
+checkpoint siguiente, sin migración real ni endpoint. Ver [STORAGE.md](STORAGE.md)
+para dependencia de despliegue, límites de las constraints y pruebas. El texto
+siguiente conserva la integración pendiente, no implica una ruta activa.
+
 Antes del primer I/O, el mismo owner Edge deberá guardar intención y proveniencia
 inmutables en la transacción de admisión. No otro SQLite/lector/coordinador. La
 fila smart_rule_intents por actuador no sustituye ese registro por comando.

@@ -34,6 +34,7 @@ final class SyncCommandFeedRepository
 
         $commands = $this->connection()->table('actuator_commands as ac')
             ->join('actuators as a', 'a.actuator_id', '=', 'ac.actuator_id')
+            ->where('ac.origin_key', 'central')
             ->whereIn('ac.status_key', ['pending', 'sent'])
             ->where('ac.expires_at', '>', $databaseNow)
             ->select([

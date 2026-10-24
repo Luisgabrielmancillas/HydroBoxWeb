@@ -38,6 +38,9 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - No crear un cuarto repo API por defecto; la API central v1 aceptada pertenece
   a este backend Web.
 - No leer/publicar `.env`, tokens, passwords o claves. Usar placeholders abstractos.
+- Las guardas de origen local requieren Core v8 antes de desplegar esta revisión
+  sobre una DB existente. SQL canónico en Desktop/database; sin auto-migración ni
+  endpoint de registro activo. Ver docs/sync/local-command/v1/STORAGE.md.
 
 ## Flujo y verificación
 

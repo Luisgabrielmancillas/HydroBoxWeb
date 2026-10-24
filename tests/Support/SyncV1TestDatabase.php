@@ -55,6 +55,7 @@ final class SyncV1TestDatabase
             $table->dateTime('last_seen_at')->nullable();
         });
         Schema::create('actuator_commands', function (Blueprint $table) {
+            $table->string('origin_key')->default('central');
             $table->increments('actuator_command_id');
             $table->uuid('command_uuid')->unique();
             $table->unsignedInteger('actuator_id');

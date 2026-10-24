@@ -289,6 +289,13 @@ class ControlRepository
 
     private function resolveExistingCommand(array $existing, array $payload): array
     {
+        // Matching physical fields must not adopt a historical local UUID.
+        if ($this->connection()->table('actuator_commands')
+            ->where('command_uuid', $payload['command_uuid'])
+            ->where('origin_key', 'edge_local')->exists()) {
+            throw $this->idempotencyConflict('command_uuid');
+        }
+
         $same = $existing['actuator_key'] === $payload['actuator_key']
             && $existing['command_key'] === $payload['command_key']
             && $existing['target_state'] === ($payload['target_state'] ?? null)
