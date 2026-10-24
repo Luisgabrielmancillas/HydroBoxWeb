@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(39);
+        ->and($document['paths'])->toHaveCount(40);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -85,6 +85,26 @@ test('administrative account writes are versioned other-account operations witho
         ->and($path['delete']['description'])->toContain('NEVER physical deletion')
         ->and($document['components']['schemas']['ManagedAccountPatch']['properties'])->not->toHaveKeys(['user_uuid', 'role_key', 'password', 'version'])
         ->and($document['paths']['/api/v1/sites/{site_key}/users/{user_uuid}/password']['put']['description'])->toContain('Self is404', 'cannot prove');
+});
+
+test('local command registration is a design-only Edge fact with a strict shared schema', function () {
+    $document = openApiV1Document();
+    $operation = $document['paths']['/api/v1/sites/{site_key}/sync/local-commands']['post'];
+    expect($operation['x-hydrobox-implementation'])->toBe('CONTRACT_ONLY')
+        ->and($operation['security'])->toBe([['edgeBearer' => []]])
+        ->and($operation['x-required-scopes'])->toBe(['sync:write'])
+        ->and($operation['responses'])->toHaveKeys(['200', '201', '401', '403', '409', '413', '422', '429', '503'])
+        ->and($operation['description'])->toContain('never execute', 'never publishes MQTT', 'not a central user');
+    $schemaPath = __DIR__.'/../../docs/sync/local-command/v1/contract.schema.json';
+    $schema = json_decode(file_get_contents($schemaPath), true, flags: JSON_THROW_ON_ERROR);
+    $requestRef = $operation['requestBody']['content']['application/json']['schema']['$ref'];
+    expect($requestRef)->toBe('../sync/local-command/v1/contract.schema.json#/$defs/registration')
+        ->and($schema['$ref'])->toBe('#/$defs/registration');
+    foreach (['registration', 'physicalSession', 'recoveryActor', 'ruleActor', 'receipt'] as $name) {
+        expect($schema['$defs'][$name]['additionalProperties'])->toBeFalse();
+    }
+    expect($schema['$defs']['registration']['properties']['actuator_key']['enum'])->toBe(['water_pump', 'led_lamp', 'fan'])
+        ->and($schema['$defs']['receipt']['properties']['status']['enum'])->toBe(['registered', 'duplicate']);
 });
 
 test('every local OpenAPI reference resolves', function () {
@@ -293,6 +313,7 @@ test('protected operations declare scopes and Edge routes use service identity',
         'GET /api/v1/sites/{site_key}/sync/commands',
         'GET /api/v1/sites/{site_key}/sync/smart-rules',
         'POST /api/v1/sites/{site_key}/sync/events',
+        'POST /api/v1/sites/{site_key}/sync/local-commands',
         'POST /api/v1/sites/{site_key}/telemetry/batches',
     ]);
 });
