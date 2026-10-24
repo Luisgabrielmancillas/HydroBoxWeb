@@ -500,6 +500,47 @@ it('does not regress terminal commands or overwrite newer reported state', funct
         ->and(DB::table('actuator_states')->where('actuator_id', 1)->value('reported_at'))->toBe('2026-09-09 08:00:05.000000');
 });
 
+it('keeps an unknown-command rejection terminal after the command appears and the batch is retried', function () {
+    authorizeSyncEdge();
+    $commandUuid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    $event = syncGoldenBatch()['events'][3];
+    $event['aggregate_key'] = $commandUuid;
+    $event['correlation_uuid'] = $commandUuid;
+    $event['payload']['command_uuid'] = $commandUuid;
+    $batch = syncReidentifyBatch([
+        'batch_uuid' => '',
+        'payload_version' => 1,
+        'device_key' => 'edge_main',
+        'events' => [$event],
+    ]);
+
+    postSyncBatch($this, $batch)
+        ->assertStatus(202)
+        ->assertJsonPath('data.0.status', 'rejected')
+        ->assertJsonPath('data.0.error.code', 'sync.event_payload_conflict');
+    expect(DB::table('actuator_commands')->where('command_uuid', $commandUuid)->exists())->toBeFalse();
+
+    // A late registration cannot repair an immutable rejection or replay the result.
+    DB::table('actuator_commands')->insert([
+        'command_uuid' => $commandUuid,
+        'actuator_id' => 1,
+        'command_key' => 'set_state',
+        'target_state' => 1,
+        'status_key' => 'pending',
+        'requested_at' => '2026-09-09 07:59:00.000000',
+        'expires_at' => '2026-09-09 09:30:00.000000',
+    ]);
+    postSyncBatch($this, $batch)
+        ->assertStatus(202)
+        ->assertJsonPath('data.0.status', 'rejected')
+        ->assertJsonPath('data.0.error.code', 'sync.event_payload_conflict');
+
+    expect(DB::table('sync_ingest_events')->count())->toBe(0)
+        ->and(DB::table('sync_event_receipts')->count())->toBe(1)
+        ->and(DB::table('sync_event_receipts')->value('status_key'))->toBe('rejected')
+        ->and(DB::table('actuator_commands')->where('command_uuid', $commandUuid)->value('status_key'))->toBe('pending');
+});
+
 it('enforces sync scope, device identity and batch idempotency identity', function () {
     $batch = syncGoldenBatch();
     authorizeSyncEdge(abilities: ['telemetry:write']);

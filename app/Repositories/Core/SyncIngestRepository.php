@@ -228,7 +228,9 @@ final class SyncIngestRepository
 
         return $this->receipt(
             $receipt->event_uuid,
-            'duplicate',
+            // Retrying a permanently rejected event must remain a rejection.
+            // Edge only accepts duplicate receipts without an error (successful ingest).
+            $receipt->error_code === null ? 'duplicate' : 'rejected',
             $this->databaseTimestampToUtc($receipt->received_at),
             $receipt->error_code,
             $receipt->error_code === null
