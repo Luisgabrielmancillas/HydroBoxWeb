@@ -209,13 +209,25 @@ Auditoría de escritores para la futura activación:
   La activación no podrá permitir writers v1 para eludir la autoridad de Edge.
 
 No schema SQL, ruta/API humana, worker, cola, servicio ni flag de activación nuevos.
-El ingreso Edge actual sigue siendo v1: rechaza v2 y no debe activarse el nuevo
-escritor humano antes de conectar admisión/rechazo DURABLE y dedupe v2, compartirlos
-entre MQTT/HTTPS y excluir bypass v1/legacy. Las ACL/subscripciones reales v2 y
-aceptación de broker/Jetson no se configuran ni se acreditan con pruebas PHP.
-Harness stdin Laravel real→HTTPS adapter→validador puro Edge verifica formato,
-snapshot original tras intervención/devolución y rechazo del ingreso viejo sin
-despacho. No acredita aceptación física, TLS v2 real ni un reinicio de hardware.
+El ingreso Edge prepara recepción v2 en el MISMO inbox SQLite y la misma ruta
+MQTT/HTTPS: valida JSON cerrado/identidad, conserva bytes/UUID y comprueba TTL y
+cabeza automática dentro de la transacción de recepción. Ausencia de cabeza,
+modo local y generación antigua producen rechazo terminal durable; vencimiento
+produce expired. Ningún rechazo revive al volver a automático, reiniciar o cambiar
+de transporte. Un item válido pero vencido no bloquea el cursor HTTPS; un error
+de persistencia sí impide ACK/avance. Los duplicados no añaden otro recibo.
+
+Una coincidencia todavía queda received, sin entregar su payload al ingreso
+físico v1, que perdería la precondición. Es una guarda de recepción preparada,
+NO aceptación/ejecución física. command.received solo acredita transporte; el
+rechazo queda en inbox/journal local. Su publicación semántica al servidor aún
+está pendiente: command.failed exige evidencia física y no se fabrica uptime/ACK
+para satisfacerlo. Faltan conectar el coordinador conservando la precondición,
+excluir bypass v1/legacy y publicar el rechazo antes de activar el escritor humano.
+Las ACL/subscripciones reales v2 y la aceptación física permanecen pendientes.
+El harness stdin Laravel real→HTTPS adapter→Edge verifica snapshot original tras
+intervención/devolución, rechazo persistente y dedupe tras reapertura de SQLite.
+No acredita aceptación física, TLS v2 real ni un reinicio de hardware.
 
 Nuevo envelope cerrado `hydrobox.command-request.v2`, mismo contenido/identidad/
 expiración del command-request v1 y UN campo adicional `authority_change_uuid`.
@@ -252,6 +264,6 @@ Activación explícita y coordinada API/Edge después de migraciones/pruebas; pr
 WRITE local permanece bloqueado hasta que esté completa. No actualización de
 Firmware ni cambio del contrato serial por preparar este documento.
 
-Pendientes de activación: conexión del escritor humano, ingress/rechazos v2, productor de intervenciones, timer/restart,
+Pendientes de activación: conexión del escritor humano, admisión física/publicación de rechazos v2, productor de intervenciones, timer/restart,
 admisión IPC/UI con identidad local y aceptación simulada/Jetson autorizada.
 Reutilizar CI existente y validar espejos; no workflows ni artefactos extra.

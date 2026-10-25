@@ -49,8 +49,9 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - Creación v2 interna preparada en ControlRepository::createAuthorityCommand:
   misma transacción para intención/snapshot/desired/outbox si MQTT habilitado,
   sin llamada HTTP/SCADA. Mismo feed/worker conservan versión/bytes/scope
-  originales; nunca recapturar ni convertir filas v1. Edge v1 aún rechaza v2:
-  completar ingreso/rechazo durable y excluir bypass legacy antes de activar
+  originales; nunca recapturar ni convertir filas v1. Edge prepara recepción/
+  rechazo durable v2 en inbox común MQTT/HTTPS, sin handoff físico ni publicación
+  del rechazo al servidor: completar esos límites y excluir bypass legacy antes de activar
   DEC-095. No otro worker/cola/servicio ni flag de activación.
 
 ## Flujo y verificación

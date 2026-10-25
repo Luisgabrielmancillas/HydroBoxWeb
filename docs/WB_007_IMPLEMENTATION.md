@@ -6,8 +6,9 @@ Estado: **LOCAL IMPLEMENTATION COMPLETE / DISABLED BY DEFAULT / DEPLOYMENT GATED
 
 Extensión preparada2026-10-25: el MISMO outbox/worker/puerto TLS soporta órdenes
 v2 desde su precondición original Core v9. No reescribe v1 ni activa creadores
-HTTP/SCADA o ingreso Edge. Ver [contrato de autoridad](sync/control-authority/v1/README.md).
-No desplegar v2 ni habilitar WRITE local hasta completar admisión/rechazos y
+HTTP/SCADA. Edge prepara recepción/rechazo local durable en mismo inbox MQTT/HTTPS,
+sin entregar v2 al ingreso físico v1. Ver [contrato de autoridad](sync/control-authority/v1/README.md).
+No desplegar v2 ni habilitar WRITE local hasta completar admisión física/publicación de rechazos y
 exclusión de bypass; broker/ACL/credenciales reales conservan sus gates.
 
 ## Unidad implementada
