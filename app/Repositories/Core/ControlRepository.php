@@ -40,7 +40,7 @@ class ControlRepository
     }
 
     /** Prepared v2 creation seam, NOT called by HTTP/SCADA yet.
-     * Transport v2 must be connected before activation; never enqueue this as v1.
+     * Edge v2 ingress and legacy isolation must be ready before activation.
      */
     public function createAuthorityCommand(array $payload): array
     {
@@ -132,6 +132,8 @@ class ControlRepository
                         [...$payload, 'expires_at' => $expires],
                         CarbonImmutable::instance($now),
                     );
+                } else {
+                    $this->mqttOutbox->appendAuthorityCommand($connection, $payload['command_uuid'], CarbonImmutable::instance($now));
                 }
             }, 3);
         } catch (QueryException $exception) {

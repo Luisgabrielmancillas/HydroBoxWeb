@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\EdgePrincipal;
+use App\Repositories\Core\ControlRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -44,6 +45,8 @@ Schema::create('personal_access_tokens', function (Blueprint $table): void {
     $table->timestamps();
 });
 ControlAuthorityTestDatabase::install();
+Schema::table('actuators', fn (Blueprint $table) => $table->boolean('is_active')->default(true));
+config()->set('hydrobox_mqtt_v1.enabled', false);
 
 $principal = EdgePrincipal::create([
     'principal_uuid' => 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',
@@ -80,6 +83,12 @@ while (($line = fgets(STDIN)) !== false) {
         if ($operation === 'shutdown') {
             bridgeWrite(['ok' => true]);
             break;
+        }
+        if ($operation === 'create_authority_command') {
+            // Trusted test fixture only, never an HTTP route or human grant.
+            bridgeWrite(['ok' => true, 'command' => app(ControlRepository::class)->createAuthorityCommand($message['command'])]);
+
+            continue;
         }
         if ($operation !== 'request') {
             throw new RuntimeException('Unsupported bridge operation.');

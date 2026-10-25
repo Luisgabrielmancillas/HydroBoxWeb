@@ -10,9 +10,22 @@ function openApiV1ExamplesDocument(): array
     );
 }
 
+test('catch-up schema resolves the canonical fenced command without weakening closed v1 envelopes', function () {
+    $document = openApiV1ExamplesDocument();
+    $schema = $document['components']['schemas']['CatchUpIntent'];
+    $fixtures = json_decode(file_get_contents(__DIR__.'/../../docs/sync/control-authority/v1/golden_authority.json'), true, flags: JSON_THROW_ON_ERROR);
+    $command = $fixtures['command'];
+    expect(openApiV1SchemaErrors($command, $schema, $document))->toBe([]);
+    unset($command['authority_change_uuid']);
+    expect(openApiV1SchemaErrors($command, $schema, $document))->not->toBeEmpty();
+    $command = $fixtures['command'];
+    $command['schema'] = 'hydrobox.command-request.v1';
+    expect(openApiV1SchemaErrors($command, $schema, $document))->not->toBeEmpty();
+});
+
 function openApiV1ResolveSchema(array $document, array $schema): array
 {
-    if (! isset($schema['$ref'])) {
+    if (! isset($schema['$ref']) || ! str_starts_with($schema['$ref'], '#/')) {
         return $schema;
     }
 
@@ -47,6 +60,16 @@ function openApiV1SchemaErrors(
     string $path = '$',
 ): array {
     $schema = openApiV1ResolveSchema($document, $schema);
+
+    if (isset($schema['$ref']) && str_starts_with($schema['$ref'], '../sync/control-authority/v1/contract.schema.json#')) {
+        $external = json_decode(file_get_contents(__DIR__.'/../../docs/sync/control-authority/v1/contract.schema.json'), true, flags: JSON_THROW_ON_ERROR);
+        $fragment = substr($schema['$ref'], strpos($schema['$ref'], '#'));
+
+        return openApiV1SchemaErrors($value, ['$ref' => $fragment], $external, $path);
+    }
+    if (isset($schema['$ref'])) {
+        return ["{$path} references an unsupported external schema"];
+    }
 
     if (isset($schema['allOf'])) {
         $errors = [];

@@ -1138,7 +1138,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Stable command feed; reading it is not command ACK",
+            "description": "Stable original-intent feed: v1 rows remain v1; versioned rows carry their original v2 authority precondition, never the current head. Reading is not sent or physical ACK. V2 human creation remains unactivated.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/CatchUpIntentListEnvelope" }
@@ -2031,10 +2031,11 @@
       "CatchUpIntent": {
         "oneOf": [
           { "$ref": "#/components/schemas/CatchUpCommandIntent" },
-          { "$ref": "#/components/schemas/CatchUpDosingIntent" }
+          { "$ref": "#/components/schemas/CatchUpDosingIntent" },
+          { "$ref": "../sync/control-authority/v1/contract.schema.json#/$defs/commandEnvelope" }
         ],
         "discriminator": { "propertyName": "schema" },
-        "description": "Same immutable intent envelope used by MQTT v1; feed delivery is not sent, accepted or physical ACK."
+        "description": "Same original immutable intent as MQTT: command v1, dosing v1, or fenced command v2 from a persisted original precondition. No upgrading old v1 rows or rebasing on the current head. Feed delivery is not sent, accepted or physical ACK."
       },
       "SmartRuleDefinition": {
         "type": "object",

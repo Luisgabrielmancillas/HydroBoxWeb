@@ -4,6 +4,8 @@ use App\Exceptions\ApiV1Exception;
 use App\Repositories\Core\ControlAuthorityRepository;
 use App\Repositories\Core\ControlRepository;
 use App\Repositories\Core\LocalCommandRegistrationRepository;
+use App\Repositories\Core\SyncCommandFeedRepository;
+use App\Support\MqttV1\MqttEnvelope;
 use App\Support\SyncV1\ControlAuthority;
 use App\Support\SyncV1\SyncContractException;
 use Carbon\CarbonImmutable;
@@ -286,13 +288,20 @@ it('uses the real central writer to commit an immutable original snapshot with M
     $created = $writer->createAuthorityCommand($payload);
     $id = $this->db->table('actuator_commands')->where('command_uuid', $payload['command_uuid'])->value('actuator_command_id');
     $snapshot = $this->db->table('command_authority_preconditions')->where('actuator_command_id', $id)->first();
+    $original = $this->store->commandEnvelope($payload['command_uuid'], CarbonImmutable::now('UTC'));
     expect($created['status_key'])->toBe('pending')->and($created['sent_at'])->toBeNull()
         ->and($snapshot->change_uuid)->toBe($this->changes[0]['change_uuid'])
-        ->and($this->db->table('sync_outbox')->count())->toBe($outbox);
+        ->and($this->db->table('sync_outbox')->count())->toBe($outbox + ($mqtt ? 1 : 0));
+    if ($mqtt) {
+        $event = $this->db->table('sync_outbox')->where('event_uuid', $payload['command_uuid'])->first();
+        expect($event->payload)->toBe(MqttEnvelope::encode($original))->and((int) $event->payload_version)->toBe(2);
+    }
     authorityFact($this, 1);
     $this->store->register($this->changes[1]);
     expect($writer->createAuthorityCommand($payload))->toBe($created)
         ->and($this->db->table('command_authority_preconditions')->where('actuator_command_id', $id)->first())->toEqual($snapshot);
+    $page = app(SyncCommandFeedRepository::class)->page($this->changes[0]['site_key'], 'edge_main', 100, null);
+    expect(collect($page['items'])->firstWhere('message_id', $payload['command_uuid']))->toBe($original);
     expect(fn () => $this->db->table('actuator_commands')->where('actuator_command_id', $id)->update(['expires_at' => '2026-10-24 12:02:00']))
         ->toThrow(QueryException::class);
 })->with([false, true]);
@@ -310,11 +319,13 @@ it('rolls back the real writer on missing local authority or a failure after cap
     $states = $this->db->table('actuator_states')->get()->toArray();
     $outbox = $this->db->table('sync_outbox')->count();
     $snapshots = $this->db->table('command_authority_preconditions')->count();
-    if ($kind === 'desired_failure') {
-        $this->db->unprepared("CREATE TRIGGER synthetic_writer_failure BEFORE UPDATE ON actuator_states FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic desired failure'");
+    $failure = in_array($kind, ['desired_failure', 'outbox_failure'], true);
+    if ($failure) {
+        $operation = $kind === 'desired_failure' ? 'UPDATE ON actuator_states' : 'INSERT ON sync_outbox';
+        $this->db->unprepared("CREATE TRIGGER synthetic_writer_failure BEFORE $operation FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic writer failure'");
     }
     try {
-        if ($kind === 'desired_failure') {
+        if ($failure) {
             expect(fn () => app(ControlRepository::class)->createAuthorityCommand($payload))->toThrow(QueryException::class);
         } else {
             authorityConflict(fn () => app(ControlRepository::class)->createAuthorityCommand($payload));
@@ -324,11 +335,11 @@ it('rolls back the real writer on missing local authority or a failure after cap
             ->and($this->db->table('actuator_states')->get()->toArray())->toEqual($states)
             ->and($this->db->table('sync_outbox')->count())->toBe($outbox);
     } finally {
-        if ($kind === 'desired_failure') {
+        if ($failure) {
             $this->db->unprepared('DROP TRIGGER synthetic_writer_failure');
         }
     }
-})->with(['missing', 'local', 'desired_failure']);
+})->with(['missing', 'local', 'desired_failure', 'outbox_failure']);
 
 it('serializes central creation against a concurrent local authority transition without rebasing either', function (bool $commandFirst) {
     config(['hydrobox.core_site_key' => $this->changes[0]['site_key']]);

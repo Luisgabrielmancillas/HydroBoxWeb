@@ -276,7 +276,8 @@ test('sync is site scoped versioned bounded and returns per-event receipts', fun
         ])
         ->and($document['paths']['/api/v1/sites/{site_key}/sync/commands']['get']['responses']['200']['content']['application/json']['schema']['$ref'])
         ->toBe('#/components/schemas/CatchUpIntentListEnvelope')
-        ->and($schemas['CatchUpIntent']['oneOf'])->toHaveCount(2);
+        ->and($schemas['CatchUpIntent']['oneOf'])->toHaveCount(3)
+        ->and($schemas['CatchUpIntent']['oneOf'][2]['$ref'])->toBe('../sync/control-authority/v1/contract.schema.json#/$defs/commandEnvelope');
 });
 
 test('pagination and confirmed nutrient applications match current Core semantics', function () {

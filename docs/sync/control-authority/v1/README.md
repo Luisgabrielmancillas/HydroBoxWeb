@@ -159,15 +159,16 @@ No cambios de contrato JSON/MQTT v1, API humana ni Core SQL en este bloque.
 
 ## 4. Solicitud ejecutable con precondición (command-request v2)
 
-### Creación central preparada, todavía sin transporte ni activación
+### Creación y transporte central preparados, todavía sin activación humana
 
 `createAuthorityCommand` reutiliza el mismo creador privado que `createCommand`,
 la misma conexión Core y la misma transacción. Solo admite set_state entero0/1
 de los tres reversibles; sitio/dispositivo vienen de configuración del servidor,
 no del cliente. UUID canónico y actuador activo; rechaza una autoridad elegida
 por el llamador. Bloquea catálogo antes de insertar y mantiene el lock hasta el
-commit de intención, precondición y desired_state. Cabeza local/ausente, fallo de
-snapshot o de desired revierte todo. No marca sent/ACK/reported ni actúa hardware.
+commit de intención, precondición, desired_state y outbox v2 si MQTT está encendido.
+Cabeza local/ausente o fallo de snapshot/desired/outbox revierte todo. Crear no
+marca sent/ACK/reported ni actúa hardware.
 
 Repetir UUID exige intención y scope originales y snapshot YA existente, incluso
 si la cabeza cambió o venció el TTL. No recaptura, crea outbox ni restaura desired;
@@ -175,13 +176,25 @@ un UUID v1 o histórico local no se convierte a v2. No existe backfill/publicado
 que añada la cabeza actual. El helper de captura no debe utilizarse fuera de esta
 transacción para intentar completar una fila antigua.
 
-El seam preparado NO encola MQTT v1, aunque MQTT esté habilitado. Mientras se
-conecta transporte v2, el feed v1 excluye filas con snapshot ANTES del límite;
-append y worker MQTT v1 rechazan ese downgrade antes de publicar. Sus guardas
-permiten instalaciones anteriores a Core v9 sin esa tabla, pero no absorben
-errores de DB. La creación nueva sí exige el schema v9; no hace fallback.
-Una publicación v1 inyectada termina con payload_conflict, no se adapta a v2.
-No se crea ninguna fila de este tipo en el flujo normal: HTTP y SCADA siguen v1.
+El mismo MqttIntentOutbox añade payload_version2 y topic v2 desde la fila original
+con su snapshot YA guardado. No utiliza la cabeza actual ni un UUID enviado por
+el cliente. El worker existente valida contrato/metadata y compara los bytes con
+la representación determinista original antes de publicar; rechaza modificaciones,
+claves JSON duplicadas, ausencia de snapshot, historial edge_local y downgrade.
+Reintento/lease/reconstrucción del worker conservan topic, cuerpo, UUID y fechas;
+un PUBACK solo marca sent/transporte aceptado, nunca ACK físico. Reutiliza puerto,
+QoS1/no-retained, TLS, configuración/backoff y cola anteriores, sin proceso nuevo.
+
+El feed HTTPS existente entrega v1 para filas sin snapshot y v2 para las que sí
+tienen precondición original. Filtra scope de v2 ANTES del límite; una fila de otro
+sitio/dispositivo nunca aparece como v1. Conserva cursor, orden y semántica de
+lectura sin efectos físicos. No hace lookup de cabeza ni consultas adicionales
+por fila. OpenAPI referencia el schema canónico v2, sin duplicarlo/cambiarlo.
+Con MQTT apagado se guarda el snapshot igualmente y el feed sigue recuperando la
+orden original; encender MQTT después no crea otra orden ni un outbox retrospectivo.
+Guardas v1 permiten Core anterior sin esa tabla, pero no absorben errores de DB;
+crear v2 exige v9. Una publicación v1 inyectada termina con payload_conflict.
+No hay llamadas HTTP/SCADA al creador nuevo: las interfaces normales siguen v1.
 
 Auditoría de escritores para la futura activación:
 
@@ -192,12 +205,17 @@ Auditoría de escritores para la futura activación:
 - Desktop B consume la API; el repository Core legacy Desktop aún puede crear
   set_state/run_for directamente. No es compatible con una barrera activada y
   deberá quedar excluido junto al gateway MQTT legacy de Web. No se modifica aquí.
-- Feed/MQTT reconstruidos deben usar el snapshot original; no conectados aún.
+- Feed/MQTT preparados reconstruyen desde snapshot original, sin rebase.
   La activación no podrá permitir writers v1 para eludir la autoridad de Edge.
 
 No schema SQL, ruta/API humana, worker, cola, servicio ni flag de activación nuevos.
-La siguiente unidad conecta envelope/feed/publicador v2 desde la fila original,
-y después el ingreso/rechazo durable Edge antes de activar escritor o WRITE local.
+El ingreso Edge actual sigue siendo v1: rechaza v2 y no debe activarse el nuevo
+escritor humano antes de conectar admisión/rechazo DURABLE y dedupe v2, compartirlos
+entre MQTT/HTTPS y excluir bypass v1/legacy. Las ACL/subscripciones reales v2 y
+aceptación de broker/Jetson no se configuran ni se acreditan con pruebas PHP.
+Harness stdin Laravel real→HTTPS adapter→validador puro Edge verifica formato,
+snapshot original tras intervención/devolución y rechazo del ingreso viejo sin
+despacho. No acredita aceptación física, TLS v2 real ni un reinicio de hardware.
 
 Nuevo envelope cerrado `hydrobox.command-request.v2`, mismo contenido/identidad/
 expiración del command-request v1 y UN campo adicional `authority_change_uuid`.
@@ -234,6 +252,6 @@ Activación explícita y coordinada API/Edge después de migraciones/pruebas; pr
 WRITE local permanece bloqueado hasta que esté completa. No actualización de
 Firmware ni cambio del contrato serial por preparar este documento.
 
-Pendientes de activación: productor de intervenciones, v2 writer/feed/ingress/rechazos, timer/restart,
+Pendientes de activación: conexión del escritor humano, ingress/rechazos v2, productor de intervenciones, timer/restart,
 admisión IPC/UI con identidad local y aceptación simulada/Jetson autorizada.
 Reutilizar CI existente y validar espejos; no workflows ni artefactos extra.

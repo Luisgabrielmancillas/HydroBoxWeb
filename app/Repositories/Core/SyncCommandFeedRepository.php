@@ -5,6 +5,7 @@ namespace App\Repositories\Core;
 use App\Exceptions\ApiV1Exception;
 use App\Support\ApiV1\CursorCodec;
 use App\Support\MqttV1\MqttEnvelope;
+use App\Support\SyncV1\ControlAuthority;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
@@ -43,12 +44,14 @@ final class SyncCommandFeedRepository
                 'ac.expires_at',
             ]);
         if ($this->connection()->getSchemaBuilder()->hasTable('command_authority_preconditions')) {
-            // Filter BEFORE the page limit: do not downgrade v2 or starve other
-            // pending v1 commands while versioned transport is still unconnected.
-            $commands->whereNotExists(function (Builder $query): void {
-                $query->selectRaw('1')->from('command_authority_preconditions as p')
-                    ->whereColumn('p.actuator_command_id', 'ac.actuator_command_id');
-            });
+            $commands->leftJoin('command_authority_preconditions as p', 'p.actuator_command_id', '=', 'ac.actuator_command_id')
+                ->addSelect(['p.change_uuid as authority_change_uuid', 'p.site_key as authority_site_key', 'p.device_key as authority_device_key'])
+                ->where(function (Builder $query) use ($siteKey, $deviceKey): void {
+                    // Scope BEFORE LIMIT: foreign snapshots are not v1 rows.
+                    $query->whereNull('p.actuator_command_id')->orWhere(function (Builder $query) use ($siteKey, $deviceKey): void {
+                        $query->where('p.site_key', $siteKey)->where('p.device_key', $deviceKey);
+                    });
+                });
         }
         $this->after($commands, $position, 'command', 'ac.requested_at', 'ac.command_uuid');
 
@@ -65,7 +68,7 @@ final class SyncCommandFeedRepository
 
         $candidates = [];
         foreach ($commands->orderBy('ac.requested_at')->orderBy('ac.command_uuid')->limit($limit + 1)->get() as $row) {
-            $envelope = MqttEnvelope::command([
+            $intent = [
                 'command_uuid' => $row->command_uuid,
                 'actuator_key' => $row->actuator_key,
                 'command_key' => $row->command_key,
@@ -73,8 +76,14 @@ final class SyncCommandFeedRepository
                 'duration_ms' => $row->duration_ms === null ? null : (int) $row->duration_ms,
                 'requested_at' => CoreValue::utc($row->requested_at),
                 'expires_at' => CoreValue::utc($row->expires_at),
-            ], $siteKey, $deviceKey);
-            MqttEnvelope::validate(MqttEnvelope::commandTopic($siteKey, $deviceKey), $envelope, $clock);
+            ];
+            if (($row->authority_change_uuid ?? null) !== null) {
+                $envelope = ControlAuthority::command($intent, $row->authority_site_key, $row->authority_device_key, $row->authority_change_uuid);
+                ControlAuthority::validateCommand(ControlAuthority::commandTopic($siteKey, $deviceKey), $envelope, $clock);
+            } else {
+                $envelope = MqttEnvelope::command($intent, $siteKey, $deviceKey);
+                MqttEnvelope::validate(MqttEnvelope::commandTopic($siteKey, $deviceKey), $envelope, $clock);
+            }
             $candidates[] = $this->candidate($row->requested_at, 'command', $row->command_uuid, $envelope);
         }
         foreach ($dosing->orderBy('dr.requested_at')->orderBy('dr.request_uuid')->limit($limit + 1)->get() as $row) {

@@ -9,6 +9,8 @@ use App\Support\MqttV1\MqttContractException;
 use App\Support\MqttV1\MqttEnvelope;
 use App\Support\MqttV1\MqttPublication;
 use App\Support\MqttV1\MqttPublishException;
+use App\Support\SyncV1\ControlAuthority;
+use App\Support\SyncV1\SyncContractException;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Log;
@@ -40,15 +42,28 @@ final class MqttOutboxWorker
                     throw new MqttContractException('mqtt.payload_invalid', 'MQTT outbox payload must be an object.');
                 }
                 $topic = $this->topic($event['event_type'], $envelope);
-                MqttEnvelope::validate($topic, $envelope, $clock);
+                $versioned = $envelope['schema'] === ControlAuthority::COMMAND_SCHEMA;
+                if ($versioned) {
+                    ControlAuthority::validateCommand($topic, $envelope, $clock);
+                } else {
+                    MqttEnvelope::validate($topic, $envelope, $clock);
+                }
                 $this->assertMetadata($event, $envelope);
-                if ($event['event_type'] === 'mqtt.command.requested'
+                if (! $versioned && $event['event_type'] === 'mqtt.command.requested'
                     && app(ControlAuthorityRepository::class)->hasCommandPrecondition([$event['event_uuid'], $event['aggregate_key'], $envelope['message_id']])) {
                     throw new MqttContractException('mqtt.payload_conflict', 'A versioned command cannot be dispatched as v1.');
                 }
                 if ($event['event_type'] === 'mqtt.command.requested'
                     && $this->outbox->isLocalCommand([$event['event_uuid'], $event['aggregate_key'], $envelope['message_id']])) {
                     throw new MqttContractException('mqtt.local_command_not_dispatchable', 'Local history cannot be dispatched.');
+                }
+                if ($versioned) {
+                    $original = app(ControlAuthorityRepository::class)->commandEnvelope($envelope['message_id'], $clock);
+                    // V2 is produced only by this deterministic DB writer. Exact
+                    // bytes also reject duplicate JSON keys hidden by json_decode.
+                    if ($event['payload'] !== MqttEnvelope::encode($original)) {
+                        throw new MqttContractException('mqtt.payload_conflict', 'Publication does not match the original intent and precondition.');
+                    }
                 }
                 $this->publisher->publish(new MqttPublication(
                     messageId: $envelope['message_id'],
@@ -80,17 +95,19 @@ final class MqttOutboxWorker
                     'rejected',
                     errorCode: 'mqtt.payload_invalid',
                 );
-            } catch (MqttContractException $exception) {
-                $this->outbox->markTerminal($event['event_uuid'], $exception->errorCode, $clock);
-                $summary[$exception->errorCode === 'mqtt.message_expired' ? 'expired' : 'rejected']++;
+            } catch (MqttContractException|SyncContractException $exception) {
+                $code = $exception instanceof SyncContractException && $exception->errorCode !== 'mqtt.message_expired'
+                    ? 'mqtt.payload_invalid' : $exception->errorCode;
+                $this->outbox->markTerminal($event['event_uuid'], $code, $clock);
+                $summary[$code === 'mqtt.message_expired' ? 'expired' : 'rejected']++;
                 $this->logTransition(
-                    $exception->errorCode === 'mqtt.message_expired'
+                    $code === 'mqtt.message_expired'
                         ? 'mqtt.v1.publish.expired'
                         : 'mqtt.v1.publish.rejected',
                     'warning',
                     $event,
-                    $exception->errorCode === 'mqtt.message_expired' ? 'expired' : 'rejected',
-                    errorCode: $exception->errorCode,
+                    $code === 'mqtt.message_expired' ? 'expired' : 'rejected',
+                    errorCode: $code,
                 );
             } catch (MqttPublishException $exception) {
                 $this->retry($event, $exception->errorCode, $clock);
@@ -160,9 +177,11 @@ final class MqttOutboxWorker
         }
 
         return match ($eventType) {
-            'mqtt.command.requested' => $schema === 'hydrobox.command-request.v1'
-                ? MqttEnvelope::commandTopic($siteKey, $deviceKey)
-                : throw new MqttContractException('mqtt.payload_conflict', 'Outbox event type and schema conflict.'),
+            'mqtt.command.requested' => match ($schema) {
+                'hydrobox.command-request.v1' => MqttEnvelope::commandTopic($siteKey, $deviceKey),
+                ControlAuthority::COMMAND_SCHEMA => ControlAuthority::commandTopic($siteKey, $deviceKey),
+                default => throw new MqttContractException('mqtt.payload_conflict', 'Outbox event type and schema conflict.'),
+            },
             'mqtt.dosing.requested' => $schema === 'hydrobox.dosing-request.v1'
                 ? MqttEnvelope::dosingTopic($siteKey, $deviceKey)
                 : throw new MqttContractException('mqtt.payload_conflict', 'Outbox event type and schema conflict.'),
@@ -195,7 +214,7 @@ final class MqttOutboxWorker
             || $event['aggregate_key'] !== $envelope['message_id']
             || $event['aggregate_type'] !== $expectedAggregate
             || $event['source_key'] !== 'web'
-            || $event['payload_version'] !== 1
+            || $event['payload_version'] !== ($envelope['schema'] === ControlAuthority::COMMAND_SCHEMA ? 2 : 1)
             || ! $occurredAt->equalTo($envelopeAt)) {
             throw new MqttContractException('mqtt.payload_conflict', 'MQTT outbox metadata and envelope conflict.');
         }

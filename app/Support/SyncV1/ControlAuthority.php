@@ -164,6 +164,13 @@ final class ControlAuthority
         return str_replace('hydrobox/v1/', 'hydrobox/v2/', MqttEnvelope::commandTopic($siteKey, $deviceKey));
     }
 
+    /** Construct from an original persisted intent, never from a received v1 envelope. */
+    public static function command(array $command, string $siteKey, string $deviceKey, string $changeUuid): array
+    {
+        return [...MqttEnvelope::command($command, $siteKey, $deviceKey),
+            'schema' => self::COMMAND_SCHEMA, 'authority_change_uuid' => $changeUuid];
+    }
+
     public static function validateCommand(string $topic, mixed $value, DateTimeInterface $now): void
     {
         self::fields($value, ['schema', 'message_id', 'site_key', 'device_key', 'source_key',

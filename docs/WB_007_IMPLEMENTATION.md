@@ -4,6 +4,12 @@ Actualizado: **2026-09-08**
 
 Estado: **LOCAL IMPLEMENTATION COMPLETE / DISABLED BY DEFAULT / DEPLOYMENT GATED**
 
+Extensión preparada2026-10-25: el MISMO outbox/worker/puerto TLS soporta órdenes
+v2 desde su precondición original Core v9. No reescribe v1 ni activa creadores
+HTTP/SCADA o ingreso Edge. Ver [contrato de autoridad](sync/control-authority/v1/README.md).
+No desplegar v2 ni habilitar WRITE local hasta completar admisión/rechazos y
+exclusión de bypass; broker/ACL/credenciales reales conservan sus gates.
+
 ## Unidad implementada
 
 - `MqttIntentOutbox` crea el envelope v1 y la fila `sync_outbox` dentro de la

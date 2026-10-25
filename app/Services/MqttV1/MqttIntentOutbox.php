@@ -81,6 +81,20 @@ final class MqttIntentOutbox
         );
     }
 
+    /** Same outbox/worker; reconstruct ONLY from the snapshot already in this transaction. */
+    public function appendAuthorityCommand(ConnectionInterface $connection, string $commandUuid, CarbonImmutable $now): void
+    {
+        if (! $this->enabled()) {
+            return;
+        }
+        if ($connection->transactionLevel() === 0) {
+            throw new \LogicException('A command creation transaction is required.');
+        }
+        $envelope = app(ControlAuthorityRepository::class)->commandEnvelope($commandUuid, $now);
+        $this->insert($connection, $commandUuid, 'mqtt.command.requested', 'actuator_command',
+            $envelope, CarbonImmutable::parse($envelope['occurred_at']), 2);
+    }
+
     private function target(): array
     {
         $siteKey = config('hydrobox.core_site_key');
@@ -105,6 +119,7 @@ final class MqttIntentOutbox
         string $aggregateType,
         array $envelope,
         CarbonImmutable $occurredAt,
+        int $payloadVersion = 1,
     ): void {
         $at = $occurredAt->format('Y-m-d H:i:s.u');
         $connection->table('sync_outbox')->insert([
@@ -113,7 +128,7 @@ final class MqttIntentOutbox
             'aggregate_type' => $aggregateType,
             'aggregate_key' => $eventUuid,
             'source_key' => 'web',
-            'payload_version' => 1,
+            'payload_version' => $payloadVersion,
             'payload' => MqttEnvelope::encode($envelope),
             'occurred_at' => $at,
             'status_key' => 'pending',

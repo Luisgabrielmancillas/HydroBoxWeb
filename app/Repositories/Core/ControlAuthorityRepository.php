@@ -3,6 +3,7 @@
 namespace App\Repositories\Core;
 
 use App\Exceptions\ApiV1Exception;
+use App\Support\MqttV1\MqttContractException;
 use App\Support\SyncV1\ControlAuthority;
 use App\Support\SyncV1\SyncBatch;
 use Carbon\CarbonImmutable;
@@ -141,6 +142,33 @@ final class ControlAuthorityRepository
         return $db->table('command_authority_preconditions as p')
             ->join('actuator_commands as ac', 'ac.actuator_command_id', '=', 'p.actuator_command_id')
             ->whereIn('ac.command_uuid', $commandUuids)->exists();
+    }
+
+    /** Read the immutable original intent/snapshot, never the current authority head. */
+    public function commandEnvelope(string $commandUuid, CarbonImmutable $now): array
+    {
+        if (! $this->hasCommandPrecondition([$commandUuid])) {
+            throw new MqttContractException('mqtt.payload_conflict', 'An original command precondition is required.');
+        }
+        $row = $this->connection()->table('command_authority_preconditions as p')
+            ->join('actuator_commands as ac', 'ac.actuator_command_id', '=', 'p.actuator_command_id')
+            ->join('actuators as a', 'a.actuator_id', '=', 'ac.actuator_id')
+            ->where('ac.command_uuid', $commandUuid)->where('ac.origin_key', 'central')
+            ->first(['ac.command_uuid', 'ac.command_key', 'ac.target_state', 'ac.duration_ms',
+                'ac.requested_at', 'ac.expires_at', 'a.actuator_key', 'p.change_uuid', 'p.site_key', 'p.device_key']);
+        if ($row === null) {
+            throw new MqttContractException('mqtt.payload_conflict', 'An original central intent is required.');
+        }
+        $envelope = ControlAuthority::command([
+            'command_uuid' => $row->command_uuid, 'actuator_key' => $row->actuator_key,
+            'command_key' => $row->command_key,
+            'target_state' => $row->target_state === null ? null : (int) $row->target_state,
+            'duration_ms' => $row->duration_ms === null ? null : (int) $row->duration_ms,
+            'requested_at' => CoreValue::utc($row->requested_at), 'expires_at' => CoreValue::utc($row->expires_at),
+        ], $row->site_key, $row->device_key, $row->change_uuid);
+        ControlAuthority::validateCommand(ControlAuthority::commandTopic($row->site_key, $row->device_key), $envelope, $now);
+
+        return $envelope;
     }
 
     private function connection(): ConnectionInterface
