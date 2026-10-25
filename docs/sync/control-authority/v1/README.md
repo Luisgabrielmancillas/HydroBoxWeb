@@ -1,9 +1,9 @@
-# Control authority v1 — contrato y almacenamiento preparados, NO activados
+# Control authority v1 — registro central implementado, control NO activado
 
-2026-10-24. DEC-095 acepta prioridad manual local de cinco minutos por actuador
+2026-10-25. DEC-095 acepta prioridad manual local de cinco minutos por actuador
 y devolución automática. El contrato publicado entrega schema/fixtures y validadores
-puros PHP/Python. El checkpoint de almacenamiento añade Core v9 y un repository
-transaccional todavía sin rutas ni escritores conectados; NO activa productores,
+puros PHP/Python. Core v9 y el repository transaccional reciben ahora cambios
+mediante una ruta Edge en la misma API; NO activa productores,
 suscripciones MQTT, sesiones humanas, temporizadores, botones ni ejecución física.
 #27 sigue abierta.
 La fuente canónica está aquí; Desktop espeja los dos JSON byte a byte en
@@ -61,7 +61,7 @@ no vencen/renuevan el periodo ni envían OFF. El contrato no implementa el timer
 su recuperación ante reinicio/cambios de reloj: deben probarse antes de activar WRITE.
 Nunca mantener ON contra watchdog/límites/safety físicos para satisfacer el hold.
 
-## 3. Persistencia preparada y publicación siguiente
+## 3. Persistencia y registro HTTP implementados
 
 Core SQL canónico: Desktop/database, fresh version9 y migration aditiva009 desde
 v8. Tablas `control_authority_changes` (hecho/receipt original inmutable),
@@ -90,11 +90,14 @@ misma transacción intención/actor originales, transición/cabeza y publicació
 pendiente ANTES de I/O. Fallo de persistencia impide despacho. No reconstruir
 autores desde estado actual ni modificar el registro histórico DEC-094.
 
-La misma API `/api/v1`, con principal Edge y `sync:write` ligado a sitio y
-dispositivo, tendrá una operación aditiva de publicación de autoridad. Todavía
-NO hay ruta/OpenAPI anunciada: se incorporarán junto con almacenamiento/endpoint
-y sus pruebas. Accesos humanos, aun admin, no pueden publicar generaciones ni
-elegir la precondición usada por el backend para una orden de control.
+La misma API expone `POST /api/v1/sites/{site_key}/sync/control-authority`, con
+principal Edge activo y `sync:write` ligado al sitio/dispositivo configurados.
+Requiere Core v9 aplicado explícitamente antes de un deployment autorizado;
+no ejecuta migraciones ni fallback legacy. OpenAPI referencia los mismos schemas
+cerrados, sin duplicarlos ni cambiar los JSON espejados. Accesos humanos, aun
+admin, no pueden publicar generaciones ni elegir la precondición del backend.
+`Idempotency-Key` debe ser UUID canónico idéntico a `change_uuid`: inválido/ausente
+es422, distinto pero válido409. Content-Type debe identificar JSON.
 
 Orden transaccional central requerido:
 
@@ -116,8 +119,13 @@ Orden transaccional central requerido:
 
 Recibo cerrado: `change_uuid`, `status=registered|duplicate`, `change_hash` SHA256
 del JSON canónico ASCII con keys ordenadas/compacto, `registered_at` UTCms original.
-Previsto HTTP201 registered/200 duplicate; UUID/cuerpo o predecesor en conflicto409,
-forma422, identidad401/403, transitorio/rate-limit según adapters existentes.
+HTTP201 registered/200 duplicate; UUID/cuerpo o predecesor en conflicto409,
+forma/JSON inválido422, credencial401, scope/tipo de principal/identidad del cuerpo403,
+principal inactivo o sitio/dispositivo fuera de configuración404; configuración
+ausente o fallo de persistencia503 sanitizado. Cuerpo mayor a4096bytes413.
+Comparte el limiter Edge existente (429 con Retry-After), sin worker nuevo.
+Autenticación/autorización/configuración se verifican ANTES del cuerpo y de
+consultar un recibo duplicado. Un token revocado no obtiene recibos antiguos.
 Recibo = metadata durable, NO ACK físico ni prueba de que siga siendo cabeza actual.
 
 Publicar transiciones en orden causal por actuador. Perder respuesta repite el
@@ -163,7 +171,6 @@ Activación explícita y coordinada API/Edge después de migraciones/pruebas; pr
 WRITE local permanece bloqueado hasta que esté completa. No actualización de
 Firmware ni cambio del contrato serial por preparar este documento.
 
-Pendientes de activación: endpoint con autorización Edge y límites/JSON estricto,
-productor ordenado, v2 writer/feed/ingress/rechazos, timer/restart,
+Pendientes de activación: productor ordenado, v2 writer/feed/ingress/rechazos, timer/restart,
 admisión IPC/UI con identidad local y aceptación simulada/Jetson autorizada.
 Reutilizar CI existente y validar espejos; no workflows ni artefactos extra.

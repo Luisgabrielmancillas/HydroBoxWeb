@@ -11,7 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
-/** Prepared storage only: no routes, timers, MQTT, desired state or dispatch. */
+/** Transactional metadata storage: no timers, MQTT, desired state or dispatch. */
 final class ControlAuthorityRepository
 {
     public function register(array $change): array

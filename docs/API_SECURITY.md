@@ -139,3 +139,28 @@ stack traces, broker host, topic privado ni payload serial.
 - pruebas de autorización cross-site, token reuse, CSRF/CORS y rate limit.
 
 Nada de esta lista autoriza deployment real ni introducir credenciales.
+
+## Registro de autoridad local (DEC-095, implementado 2026-10-25)
+
+`POST /api/v1/sites/{site_key}/sync/control-authority` pertenece a esta misma API,
+no a un backend de recuperación local. Requiere bearer Edge activo, `sync:write`
+y sitio/dispositivo configurados; un token humano administrador no lo sustituye.
+La autorización precede incluso a la lectura de un recibo duplicado. Comparte
+el rate limiter Edge existente y responde429 con `Retry-After`.
+
+Admite como máximo4096 bytes de JSON UTF-8 estricto, objeto cerrado/plano de
+once campos del contrato compartido. Rechaza claves duplicadas, incluso nombres
+con escapes equivalentes, y floats/bools/strings en lugar de enteros. No refleja
+el cuerpo inválido ni SQL en errores. `Idempotency-Key` debe ser UUID canónico
+igual a `change_uuid`. Headers mal formados422, diferente UUID válido409,
+cuerpo demasiado grande413, forma422, conflicto causal409. La identidad válida
+del cuerpo debe coincidir con el principal/path o responde403; scope de despliegue
+ajeno/principal inactivo404. Configuración o Core v9 no disponibles503.
+
+Hecho, recibo y cabeza se confirman atómicamente. Duplicados exactos conservan
+hash/fecha originales sin restaurar una cabeza antigua; no hay rebase automático.
+Una intervención exige el hecho local original ya registrado y actor
+`local_recovery` del mismo ámbito/actuador, utilizable una sola vez en el historial.
+El recibo201/200 solo prueba metadata durable: no controla actuadores, no prueba
+el transcurso del periodo, no publica MQTT ni fabrica ACK. Productor Edge,
+admisión humana y ejecución v2 siguen pendientes, sin deployment autorizado.

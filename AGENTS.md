@@ -43,8 +43,9 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
   despliegue real. El endpoint Edge de registro importa hechos sin despacho;
   productor local/WRITE offline siguen pendientes. Ver docs/sync/local-command/v1/README.md.
 - Core v9 prepara autoridad causal y snapshots originales; migration009 canónica
-  en Desktop/database. Repository probado todavía sin endpoint ni escritor v2:
-  no activar ni rellenar órdenes antiguas. Ver docs/sync/control-authority/v1/README.md.
+  en Desktop/database. Registro Edge POST sync/control-authority implementado,
+  sin productor ni escritor v2: no activar ni rellenar órdenes antiguas. Registro
+  es metadata durable, no control ni ACK. Ver docs/sync/control-authority/v1/README.md.
 
 ## Flujo y verificación
 

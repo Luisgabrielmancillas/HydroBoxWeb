@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AuthTokenController;
 use App\Http\Controllers\Api\V1\AutomationController;
 use App\Http\Controllers\Api\V1\CameraSessionController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\ControlAuthorityController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
 use App\Http\Controllers\Api\V1\LocalCommandRegistrationController;
@@ -82,6 +83,8 @@ Route::prefix('v1/sites/{site_key}')
         Route::post('/sync/events', [SyncController::class, 'store'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:write']);
         Route::post('/sync/local-commands', [LocalCommandRegistrationController::class, 'store'])
+            ->middleware(['throttle:api-edge', 'api.v1.edge:sync:write', 'api.v1.core-device']);
+        Route::post('/sync/control-authority', [ControlAuthorityController::class, 'store'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:write', 'api.v1.core-device']);
         Route::get('/sync/commands', [SyncController::class, 'commands'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:read', 'api.v1.core-device']);

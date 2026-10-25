@@ -1101,6 +1101,28 @@
         }
       }
     },
+    "/api/v1/sites/{site_key}/sync/control-authority": {
+      "post": {
+        "tags": ["Sync"], "operationId": "registerControlAuthorityChange",
+        "x-hydrobox-implementation": "IMPLEMENTED",
+        "security": [{ "edgeBearer": [] }], "x-required-scopes": ["sync:write"],
+        "description": "Register device-attested authority metadata on Core v9, never execute control. Edge only: human administrators cannot publish generations. Configured site/device and active Edge scope are checked before parsing or duplicate lookup. Maximum4096 UTF-8 bytes; closed flat JSON, duplicate decoded keys and non-integer hold_ms rejected. Idempotency-Key must equal change_uuid. Exact duplicate returns its original receipt before comparing the current head, never restores an old head. New change and head commit atomically against the exact predecessor; conflicts never rebase. local_command requires an already registered local_recovery fact for the same site/device/actuator, unique across history. Never publishes MQTT, changes desired/reported state, creates executable commands or fabricates ACK. This receipt proves durable metadata only, not the current head, elapsed hold time or physical action. Does not activate Edge producers, v2 writers or offline human WRITE.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../sync/control-authority/v1/contract.schema.json#/$defs/change" } } } },
+        "responses": {
+          "200": { "description": "Exact duplicate, original hash and registration time; current head unchanged", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlAuthorityEnvelope" } } } },
+          "201": { "description": "Authority metadata and head committed, not physical ACK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlAuthorityEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "413": { "description": "Raw request exceeds4096 bytes; no persistence" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
     "/api/v1/sites/{site_key}/sync/commands": {
       "get": {
         "tags": ["Sync"],
@@ -1510,6 +1532,13 @@
         "type": "object", "additionalProperties": false, "required": ["data", "meta"],
         "properties": {
           "data": { "$ref": "../sync/local-command/v1/contract.schema.json#/$defs/receipt" },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "ControlAuthorityEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": {
+          "data": { "$ref": "../sync/control-authority/v1/contract.schema.json#/$defs/receipt" },
           "meta": { "$ref": "#/components/schemas/Meta" }
         }
       },

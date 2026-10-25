@@ -7,6 +7,8 @@ use App\Support\MqttV1\MqttEnvelope;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use JsonException;
+use stdClass;
 
 /** Pure fence contract: no identity grant, database mutation or dispatch. */
 final class ControlAuthority
@@ -18,6 +20,52 @@ final class ControlAuthority
     public const LOCAL_HOLD_MS = 300_000;
 
     private const ACTUATORS = ['water_pump', 'led_lamp', 'fan'];
+
+    /** Decode this closed, flat DTO without silently accepting duplicate keys. */
+    public static function decodeChange(string $json): array
+    {
+        try {
+            $object = json_decode($json, false, 32, JSON_THROW_ON_ERROR);
+            if (! $object instanceof stdClass) {
+                self::invalid();
+            }
+            // Native JSON decoding has already checked UTF-8, escapes, grammar
+            // and depth. Walk strings only to detect duplicate top-level names,
+            // including equivalent escaped names; do not implement a JSON parser.
+            $seen = [];
+            $depth = 0;
+            $length = strlen($json);
+            for ($i = 0; $i < $length; $i++) {
+                if ($json[$i] === '"') {
+                    $start = $i++;
+                    while ($json[$i] !== '"') {
+                        $i += $json[$i] === '\\' ? 2 : 1;
+                    }
+                    $after = $i + 1;
+                    while ($after < $length && str_contains(" \t\r\n", $json[$after])) {
+                        $after++;
+                    }
+                    if ($depth === 1 && $after < $length && $json[$after] === ':') {
+                        $name = json_decode(substr($json, $start, $i - $start + 1), flags: JSON_THROW_ON_ERROR);
+                        if (array_key_exists($name, $seen)) {
+                            self::invalid();
+                        }
+                        $seen[$name] = true;
+                    }
+                } elseif ($json[$i] === '{' || $json[$i] === '[') {
+                    $depth++;
+                } elseif ($json[$i] === '}' || $json[$i] === ']') {
+                    $depth--;
+                }
+            }
+            $change = get_object_vars($object);
+            self::validateChange($change);
+
+            return $change;
+        } catch (JsonException) {
+            self::invalid();
+        }
+    }
 
     public static function validateChange(mixed $value): void
     {
