@@ -1,0 +1,146 @@
+# Control authority v1 — contrato preparado, NO activado
+
+2026-10-24. DEC-095 acepta prioridad manual local de cinco minutos por actuador
+y devolución automática. Este bloque entrega schema/fixtures y validadores puros
+PHP/Python; NO crea endpoints, migrations, productores, suscripciones MQTT,
+sesiones humanas, temporizadores, botones ni ejecución física. #27 sigue abierta.
+La fuente canónica está aquí; Desktop espeja los dos JSON byte a byte en
+`protocol/control-authority/v1/`. Mobile no necesita otra API de identidad.
+
+## 1. Qué problema resuelve el contrato
+
+Una solicitud remota puede seguir sin vencer y llegar después de una intervención
+presencial. Su UUID impide duplicarla, pero no demuestra que siga siendo vigente.
+La expiración temporal tampoco demuestra prioridad frente a otra intención.
+
+Cada actuador reversible tiene una generación opaca de control, identificada por
+`change_uuid`. No se ordenan UUIDs ni relojes. Cada cambio refiere exactamente al
+anterior mediante `previous_change_uuid`, dentro de sitio/dispositivo/actuador.
+La versión que acompaña una orden central se fija al CREAR esa orden y se conserva
+en DB, MQTT y catch-up. Nunca se reemplaza al publicar/reintentar/leer el feed.
+
+Solo `water_pump`, `led_lamp` y `fan`, exclusivamente `set_state` con entero0/1.
+No dosing, nutrientes, `run_for`, calibración, ALL_OFF ni scripts por analogía.
+Una precondición válida no demuestra permisos humanos, enlace físico, safety,
+despacho o ACK. Las comprobaciones actuales del coordinador siguen siendo necesarias.
+
+## 2. Cambio de autoridad, no orden de actuación
+
+`hydrobox.control-authority-change.v1`, objeto cerrado de once campos:
+
+| Campo | Regla |
+|---|---|
+| `schema` | Literal `hydrobox.control-authority-change.v1`. |
+| `site_key`, `device_key` | Keys canónicas3–64; deben coincidir con path, principal Edge y configuración. |
+| `actuator_key` | Uno de los tres reversibles. |
+| `change_uuid` | UUID RFC4122 v1–5 canónico minúsculo; productor nuevo genera UUID aleatorio. No es secreto ni permiso. |
+| `previous_change_uuid` | Generación anterior exacta; null exclusivamente al inicializar. No igual al nuevo UUID. |
+| `mode` | `automatic` o `local`. |
+| `reason` | `initialized`, `local_command` o `local_period_elapsed`. |
+| `command_uuid` | UUID original de la orden local solo para `local_command`; null en otros casos. |
+| `occurred_at` | UTC real del dispositivo en formato de milisegundos; evidencia histórica, NO reloj de orden causal ni timer. |
+| `hold_ms` | Entero300000 en modo local; entero0 en automático. Sin bool, float ni string coercionado. |
+
+Transiciones cerradas:
+
+- Primera cabeza: `initialized`, automatic, anterior/command null, hold0. No
+  reemplaza una cabeza existente. Inicializar no copia estados ni mueve actuadores.
+- Intervención: `local_command`, local, anterior exacto, UUID de orden original,
+  hold300000. Otra orden humana nueva puede renovar el periodo con otra transición;
+  repetir el mismo command_uuid o hacer polling NO lo renueva.
+- Vencimiento: `local_period_elapsed`, automatic, anterior exacto que debe ser
+  local, command null, hold0. Genera OTRO change_uuid: de no hacerlo, solicitudes
+  creadas durante la intervención podrían pasar justo después de terminarla.
+
+El owner Edge es el único que admite una intervención y prueba el transcurso del
+periodo con evidencia local; una fecha en este DTO NO demuestra cinco minutos
+transcurridos. Login/logout, cierre del visor, receipt HTTP y timestamps remotos
+no vencen/renuevan el periodo ni envían OFF. El contrato no implementa el timer ni
+su recuperación ante reinicio/cambios de reloj: deben probarse antes de activar WRITE.
+Nunca mantener ON contra watchdog/límites/safety físicos para satisfacer el hold.
+
+## 3. Persistencia y publicación siguientes (no implementadas aquí)
+
+Reutilizar owner/coordinador, SQLite y outbox/Sync existentes; no crear otro
+backend, proceso de control, cola o worker. Admisión local debe guardar en una
+misma transacción intención/actor originales, transición/cabeza y publicación
+pendiente ANTES de I/O. Fallo de persistencia impide despacho. No reconstruir
+autores desde estado actual ni modificar el registro histórico DEC-094.
+
+La misma API `/api/v1`, con principal Edge y `sync:write` ligado a sitio y
+dispositivo, tendrá una operación aditiva de publicación de autoridad. Todavía
+NO hay ruta/OpenAPI anunciada: se incorporarán junto con almacenamiento/endpoint
+y sus pruebas. Accesos humanos, aun admin, no pueden publicar generaciones ni
+elegir la precondición usada por el backend para una orden de control.
+
+Orden transaccional central requerido:
+
+1. Autenticar/autorizar, validar objeto cerrado y limitar cuerpo a4096bytes.
+   Decodificar JSON UTF-8 estricto, sin claves duplicadas ni números coercionados;
+   los validadores de runtime distinguen int de float/bool además del JSON Schema.
+2. Resolver recibo original por change_uuid y cuerpo/hash exactos. Un duplicado
+   antiguo exitoso devuelve su recibo ORIGINAL sin volver a cambiar la cabeza.
+3. Para nuevo UUID, comparar y reemplazar la cabeza exacta bajo la misma
+   transacción que guarda el hecho y recibo. Dos sucesores concurrentes del mismo
+   anterior no pueden ganar ambos. Otro sitio/dispositivo/actuador o cuerpo en
+   conflicto no cambia ninguna cabeza. No se rebasa automáticamente al último UUID.
+4. `local_command` debe corresponder a un hecho DEC-094 ya registrado con actor
+   `local_recovery` y el mismo actuador/dispositivo/sitio. El productor Sync primero
+   registra ese hecho, luego publica la transición. Un command_uuid solo puede
+   renovar autoridad una vez en todo el historial, no solo respecto a la cabeza actual.
+5. No publicar MQTT ni cambiar desired/reported/estado físico por publicar
+   autoridad. Los eventos/órdenes/resultados conservan su semántica e IDs originales.
+
+Recibo cerrado: `change_uuid`, `status=registered|duplicate`, `change_hash` SHA256
+del JSON canónico ASCII con keys ordenadas/compacto, `registered_at` UTCms original.
+Previsto HTTP201 registered/200 duplicate; UUID/cuerpo o predecesor en conflicto409,
+forma422, identidad401/403, transitorio/rate-limit según adapters existentes.
+Recibo = metadata durable, NO ACK físico ni prueba de que siga siendo cabeza actual.
+
+Publicar transiciones en orden causal por actuador. Perder respuesta repite el
+mismo cuerpo/UUID; nunca genera otra orden, otra fecha ni transición de reemplazo.
+Restauración inconsistente del store/cadena debe detectarse como conflicto;
+no copiar la cabeza remota para legitimar intenciones antiguas. Reparación
+administrativa explícita, no fallback silencioso a v1 o rebase automático.
+
+## 4. Solicitud ejecutable con precondición (command-request v2)
+
+Nuevo envelope cerrado `hydrobox.command-request.v2`, mismo contenido/identidad/
+expiración del command-request v1 y UN campo adicional `authority_change_uuid`.
+Topic previsto: `hydrobox/v2/sites/{site_key}/devices/{device_key}/commands`.
+El payload sigue cerrado, reversible y set_state; sin nuevos IDs de personas.
+Timestamps de orden conservan UTCZ canónica sin fracción, con3 o con6 decimales
+compatibles con Python3.10/PHP; fechas inválidas no se normalizan silenciosamente.
+Los cambios/recibos de autoridad usan siempre3 decimales. No redondear el hecho original.
+
+El backend estampa la cabeza automática conocida dentro de la transacción de
+creación de la solicitud. Si conoce modo local/no tiene cabeza preparada, falla
+visiblemente antes de crear una orden v2, sin inventar evidencia o actualizar desired.
+Un feed reconstruido DEBE usar la precondición original de la fila, no la actual.
+
+Edge requiere coincidencia exacta de sitio, dispositivo, actuador, generación
+y cabeza automática, además de autenticación/transporte/TTL/safety/dedupe vigentes.
+Modo local rechaza TODAS las solicitudes centrales de ese actuador, incluso una
+que conozca ese UUID local. Versiones anteriores siguen rechazadas al volver a
+automático aunque aún no haya vencido el mensaje. No diferir ese rechazo para
+ejecutarlo al terminar el hold: conservar rechazo durable y sincronizarlo sin fake ACK.
+
+Antes de admitir intervención local deben resolverse órdenes iniciadas/ambiguas
+del actuador. Una guarda antes de `serial.send` no cancela bytes ya en tránsito
+ni una escritura esperando dentro del transporte. Esa coordinación es parte de
+la admisión futura, no queda demostrada por los validadores puros de este bloque.
+
+## 5. Compatibilidad y activación
+
+No modificar schemas/fixtures ni lectores v1; no introducir el campo en v1, ni
+re-etiquetar un mensaje v1 recibido como v2. Una instalación que active la barrera
+no puede permitir que MQTT v1, catch-up antiguo o un writer transicional la eludan.
+Auditar todos los creadores de órdenes; persistir la precondición aun sin MQTT.
+Activación explícita y coordinada API/Edge después de migraciones/pruebas; primer
+WRITE local permanece bloqueado hasta que esté completa. No actualización de
+Firmware ni cambio del contrato serial por preparar este documento.
+
+Pendientes: storage fresh/upgrade/rollback en DB temporal, endpoint/recibos y
+concurrencia, productor ordenado, v2 writer/feed/ingress/rechazos, timer/restart,
+admisión IPC/UI con identidad local y aceptación simulada/Jetson autorizada.
+Reutilizar CI existente y validar espejos; no workflows ni artefactos extra.
