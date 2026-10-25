@@ -278,6 +278,16 @@ test('every canonical Sync v1 golden batch conforms to the specialized OpenAPI s
     }
 });
 
+test('OpenAPI describes closed pre-dispatch rejection payloads in the existing Sync batch', function () {
+    $document = openApiV1ExamplesDocument();
+    $fixtures = json_decode(file_get_contents(__DIR__.'/../../docs/sync/v1/golden_batches.json'), true, flags: JSON_THROW_ON_ERROR);
+    foreach ($fixtures['rejections'] as $event) {
+        expect(openApiV1SchemaErrors($event, $document['components']['schemas']['SyncEvent'], $document))->toBe([]);
+        $event['payload']['uptime_ms'] = 0;
+        expect(openApiV1SchemaErrors($event, $document['components']['schemas']['SyncEvent'], $document))->not->toBeEmpty();
+    }
+});
+
 test('documented API v1 valid examples conform to their schemas', function (
     string $filename,
     string $schemaName,

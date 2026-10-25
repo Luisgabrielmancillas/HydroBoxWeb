@@ -82,6 +82,21 @@ test('Web rejects every Sync v1 invalid golden mutation with its stable code', f
     }
 });
 
+test('Web validates pre-dispatch rejection golden cases without physical evidence', function () {
+    $fixtures = syncGoldenBatches();
+    foreach ($fixtures['rejections'] as $event) {
+        SyncBatch::validateSingleEvent($event, 'edge_main');
+    }
+    foreach ($fixtures['invalid_rejections'] as $case) {
+        try {
+            SyncBatch::validateSingleEvent(syncMutate($fixtures['rejections'][0], $case), 'edge_main');
+            test()->fail("{$case['name']} did not fail validation");
+        } catch (SyncContractException $exception) {
+            expect($exception->errorCode)->toBe('sync.payload_invalid');
+        }
+    }
+});
+
 test('Sync v1 batch identity remains stable across retries', function () {
     $batch = syncGoldenBatches()['valid'][0]['batch'];
     $eventUuids = array_column($batch['events'], 'event_uuid');

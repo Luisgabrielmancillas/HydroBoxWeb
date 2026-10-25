@@ -26,6 +26,7 @@ final class SyncBatch
         'command.accepted' => 'command',
         'command.completed' => 'command',
         'command.failed' => 'command',
+        'command.rejected' => 'command',
         'actuator.state_reported' => 'actuator',
         'dosing_request.received' => 'dosing_request',
         'nutrient.applied' => 'nutrient_application',
@@ -246,11 +247,29 @@ final class SyncBatch
             'command.accepted' => self::validateCommandStage($payload, $aggregateKey, false),
             'command.completed' => self::validateCommandStage($payload, $aggregateKey, true),
             'command.failed' => self::validateCommandFailed($payload, $aggregateKey),
+            'command.rejected' => self::validateCommandRejected($event, $occurredAt),
             'actuator.state_reported' => self::validateReportedState($payload, $aggregateKey),
             'dosing_request.received' => self::validateDosingReceived($payload, $aggregateKey, $occurredAt),
             'nutrient.applied' => self::validateNutrientApplied($payload, $aggregateKey, $occurredAt),
             'device.health_reported' => self::validateHealth($payload, $occurredAt),
         };
+    }
+
+    private static function validateCommandRejected(array $event, string $occurredAt): void
+    {
+        $payload = $event['payload'];
+        self::assertKeys($payload, [
+            'command_uuid', 'actuator_key', 'authority_change_uuid', 'reason', 'rejected_at',
+        ], 'command rejection');
+        self::assertMatchingUuid($payload, $event['aggregate_key'], 'command_uuid');
+        self::assertUuid($payload['authority_change_uuid'] ?? null, 'authority_change_uuid');
+        if (! in_array($payload['actuator_key'] ?? null, ['water_pump', 'led_lamp', 'fan'], true)
+            || ! in_array($payload['reason'] ?? null, ['authority_conflict', 'message_expired'], true)
+            || $event['correlation_uuid'] !== $payload['command_uuid']
+            || $event['causation_uuid'] !== null) {
+            self::invalid('Command rejection identity or reason is invalid.');
+        }
+        self::assertSameTimestamp($payload['rejected_at'] ?? null, $occurredAt, 'rejected_at');
     }
 
     private static function validateTelemetry(array $payload, string $aggregateKey): void

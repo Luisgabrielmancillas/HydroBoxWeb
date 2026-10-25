@@ -5,8 +5,10 @@ use App\Repositories\Core\ControlAuthorityRepository;
 use App\Repositories\Core\ControlRepository;
 use App\Repositories\Core\LocalCommandRegistrationRepository;
 use App\Repositories\Core\SyncCommandFeedRepository;
+use App\Repositories\Core\SyncIngestRepository;
 use App\Support\MqttV1\MqttEnvelope;
 use App\Support\SyncV1\ControlAuthority;
+use App\Support\SyncV1\SyncBatch;
 use App\Support\SyncV1\SyncContractException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -278,6 +280,60 @@ function authorityWriterIntent(): array
     return ['command_uuid' => (string) Str::uuid(), 'actuator_key' => 'fan',
         'command_key' => 'set_state', 'target_state' => 1, 'expires_at' => '2026-10-24T12:01:00.000Z'];
 }
+
+it('projects original pre-dispatch rejections on canonical MariaDB with durable duplicate receipts', function (string $reason) {
+    config(['hydrobox.core_site_key' => $this->changes[0]['site_key'], 'hydrobox_mqtt_v1.enabled' => false]);
+    $this->store->register($this->changes[0]);
+    $payload = authorityWriterIntent();
+    app(ControlRepository::class)->createAuthorityCommand($payload);
+    $event = json_decode(file_get_contents(base_path('docs/sync/v1/golden_batches.json')), true, flags: JSON_THROW_ON_ERROR)['rejections'][0];
+    $event['event_uuid'] = (string) Str::uuid();
+    $event['aggregate_key'] = $event['correlation_uuid'] = $event['payload']['command_uuid'] = $payload['command_uuid'];
+    $event['payload']['authority_change_uuid'] = $this->changes[0]['change_uuid'];
+    $event['payload']['reason'] = $reason;
+    $event['occurred_at'] = $event['payload']['rejected_at'] = '2026-10-24T12:01:00.000Z';
+    $site = $this->changes[0]['site_key'];
+    $batch = ['batch_uuid' => SyncBatch::batchUuidFor('edge_main', [$event['event_uuid']]),
+        'payload_version' => 1, 'device_key' => 'edge_main', 'events' => [$event]];
+    CarbonImmutable::setTestNow('2026-10-24T12:02:00Z');
+    $states = $this->db->table('actuator_states')->get()->toArray();
+    $outbox = $this->db->table('sync_outbox')->count();
+    $ingest = app(SyncIngestRepository::class);
+    expect($ingest->ingest($site, 'edge_main', $batch)[0]['status'])->toBe('accepted');
+    $original = $this->db->table('actuator_commands')->where('command_uuid', $payload['command_uuid'])->first();
+    expect($original->status_key)->toBe($reason === 'authority_conflict' ? 'failed' : 'expired')
+        ->and($original->sent_at)->toBeNull()->and($original->acknowledged_at)->toBeNull();
+    // A lost response and a later head cannot change the original receipt/projection.
+    CarbonImmutable::setTestNow('2026-10-25T12:00:00Z');
+    expect($ingest->ingest($site, 'edge_main', $batch)[0]['status'])->toBe('duplicate')
+        ->and($this->db->table('actuator_commands')->where('command_uuid', $payload['command_uuid'])->first())->toEqual($original)
+        ->and($this->db->table('actuator_states')->get()->toArray())->toEqual($states)
+        ->and($this->db->table('sync_outbox')->count())->toBe($outbox)
+        ->and($this->db->table('sync_ingest_events')->where('event_uuid', $event['event_uuid'])->count())->toBe(1);
+})->with(['authority_conflict', 'message_expired']);
+
+it('rolls back pre-dispatch rejection projection and receipt on a real MariaDB failure', function () {
+    config(['hydrobox.core_site_key' => $this->changes[0]['site_key'], 'hydrobox_mqtt_v1.enabled' => false]);
+    $this->store->register($this->changes[0]);
+    $payload = authorityWriterIntent();
+    app(ControlRepository::class)->createAuthorityCommand($payload);
+    $event = json_decode(file_get_contents(base_path('docs/sync/v1/golden_batches.json')), true, flags: JSON_THROW_ON_ERROR)['rejections'][0];
+    $event['event_uuid'] = (string) Str::uuid();
+    $event['aggregate_key'] = $event['correlation_uuid'] = $event['payload']['command_uuid'] = $payload['command_uuid'];
+    $event['payload']['authority_change_uuid'] = $this->changes[0]['change_uuid'];
+    $event['occurred_at'] = $event['payload']['rejected_at'] = '2026-10-24T12:00:02.000Z';
+    $batch = ['batch_uuid' => SyncBatch::batchUuidFor('edge_main', [$event['event_uuid']]),
+        'payload_version' => 1, 'device_key' => 'edge_main', 'events' => [$event]];
+    $this->db->unprepared("CREATE TRIGGER synthetic_rejection_receipt_failure BEFORE INSERT ON sync_event_receipts FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic rejection receipt failure'");
+    try {
+        expect(fn () => app(SyncIngestRepository::class)->ingest($this->changes[0]['site_key'], 'edge_main', $batch))->toThrow(QueryException::class);
+        expect($this->db->table('actuator_commands')->where('command_uuid', $payload['command_uuid'])->value('status_key'))->toBe('pending')
+            ->and($this->db->table('sync_ingest_events')->where('event_uuid', $event['event_uuid'])->count())->toBe(0)
+            ->and($this->db->table('sync_ingest_batches')->where('batch_uuid', $batch['batch_uuid'])->count())->toBe(0);
+    } finally {
+        $this->db->unprepared('DROP TRIGGER synthetic_rejection_receipt_failure');
+    }
+});
 
 it('uses the real central writer to commit an immutable original snapshot with MQTT on or off and no v1 delivery', function (bool $mqtt) {
     config(['hydrobox.core_site_key' => $this->changes[0]['site_key'], 'hydrobox_mqtt_v1.enabled' => $mqtt]);

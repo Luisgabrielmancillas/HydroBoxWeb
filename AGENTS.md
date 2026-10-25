@@ -46,6 +46,10 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
   en Desktop/database. Registro Edge POST sync/control-authority implementado,
   sin productor ni escritor v2: no activar ni rellenar órdenes antiguas. Registro
   es metadata durable, no control ni ACK. Ver docs/sync/control-authority/v1/README.md.
+- Core10 amplía el CHECK Sync para command.rejected; receptor local implementado
+  sobre el mismo endpoint, sin ACK/estado físico ni publicación MQTT. Requiere
+  migration010 canónica antes de publicar el evento; no auto-migrar. Productor
+  Edge aún pendiente. Ver docs/sync/v1/COMMAND_REJECTIONS.md y DEC-096.
 - Creación v2 interna preparada en ControlRepository::createAuthorityCommand:
   misma transacción para intención/snapshot/desired/outbox si MQTT habilitado,
   sin llamada HTTP/SCADA. Mismo feed/worker conservan versión/bytes/scope

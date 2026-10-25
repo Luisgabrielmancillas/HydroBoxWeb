@@ -2348,6 +2348,7 @@
           { "$ref": "#/components/schemas/SyncCommandAcceptedEvent" },
           { "$ref": "#/components/schemas/SyncCommandCompletedEvent" },
           { "$ref": "#/components/schemas/SyncCommandFailedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandRejectedEvent" },
           { "$ref": "#/components/schemas/SyncReportedStateEvent" },
           { "$ref": "#/components/schemas/SyncDosingReceivedEvent" },
           { "$ref": "#/components/schemas/SyncNutrientAppliedEvent" },
@@ -2437,6 +2438,20 @@
             "event_type": { "const": "command.failed" },
             "aggregate_type": { "const": "command" },
             "payload": { "$ref": "#/components/schemas/SyncCommandFailedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandRejectedEvent": {
+        "description": "Core 10 required. Pre-dispatch decision without physical ACK; correlation_uuid equals command_uuid, causation_uuid is null and rejected_at equals occurred_at.",
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.rejected" },
+            "aggregate_type": { "const": "command" },
+            "aggregate_key": { "$ref": "#/components/schemas/SyncUuid" },
+            "correlation_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+            "causation_uuid": { "type": "null" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandRejectedPayload" }
           } }
         ]
       },
@@ -2563,6 +2578,17 @@
           "outcome": { "type": "string", "enum": ["failed", "expired"] },
           "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
           "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+        }
+      },
+      "SyncCommandRejectedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "authority_change_uuid", "reason", "rejected_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "actuator_key": { "enum": ["water_pump", "led_lamp", "fan"] },
+          "authority_change_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "reason": { "enum": ["authority_conflict", "message_expired"] },
+          "rejected_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
         }
       },
       "SyncReportedStatePayload": {

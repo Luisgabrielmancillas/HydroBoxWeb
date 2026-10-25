@@ -121,6 +121,10 @@ final class SyncIngestRepository
                         $eventHash,
                         $receivedAt,
                     ): array {
+                        // Serialize command evidence before insertion, including concurrent batches.
+                        if ($event['aggregate_type'] === 'command') {
+                            $this->command($connection, $event['payload']['command_uuid']);
+                        }
                         $eventId = $connection->table('sync_ingest_events')->insertGetId([
                             'sync_ingest_batch_id' => $batchId,
                             'event_uuid' => $event['event_uuid'],
@@ -139,7 +143,7 @@ final class SyncIngestRepository
                             'received_at' => $receivedAt,
                         ]);
 
-                        $this->project($connection, $deviceKey, $event, $receivedAt);
+                        $this->project($connection, $siteKey, $deviceKey, $event, $receivedAt);
                         $connection->table('sync_event_receipts')->insert([
                             'sync_ingest_batch_id' => $batchId,
                             'sync_ingest_event_id' => $eventId,
@@ -248,6 +252,7 @@ final class SyncIngestRepository
 
     private function project(
         ConnectionInterface $connection,
+        string $siteKey,
         string $deviceKey,
         array $event,
         string $receivedAt,
@@ -261,6 +266,7 @@ final class SyncIngestRepository
             ),
             'command.completed' => $this->projectCommandCompleted($connection, $event),
             'command.failed' => $this->projectCommandFailed($connection, $event),
+            'command.rejected' => $this->projectCommandRejected($connection, $siteKey, $deviceKey, $event),
             'actuator.state_reported' => $this->projectActuatorState($connection, $event),
             'dosing_request.received' => $this->requireDosingRequest($connection, $event),
             'nutrient.applied' => $this->projectNutrientApplication(
@@ -379,6 +385,56 @@ final class SyncIngestRepository
             ]);
     }
 
+    private function projectCommandRejected(
+        ConnectionInterface $connection,
+        string $siteKey,
+        string $deviceKey,
+        array $event,
+    ): void {
+        $payload = $event['payload'];
+        // Lock the same command row as physical evidence before inspecting its history.
+        $command = $this->command($connection, $payload['command_uuid']);
+        $snapshot = $connection->table('command_authority_preconditions')
+            ->where('actuator_command_id', $command->actuator_command_id)->first();
+        $actuator = $connection->table('actuators')
+            ->where('actuator_id', $command->actuator_id)->value('actuator_key');
+        if ($snapshot === null || $command->origin_key !== 'central'
+            || $command->command_key !== 'set_state'
+            || ! in_array((int) $command->target_state, [0, 1], true)
+            || $command->target_state === null || $command->duration_ms !== null
+            || (int) $snapshot->actuator_id !== (int) $command->actuator_id
+            || $snapshot->site_key !== $siteKey || $snapshot->device_key !== $deviceKey
+            || $snapshot->change_uuid !== $payload['authority_change_uuid']
+            || $actuator !== $payload['actuator_key']) {
+            throw $this->projectionConflict('Rejection does not match the original fenced command.');
+        }
+        $at = $this->databaseTime($payload['rejected_at']);
+        if ($at < $this->databaseTime($command->requested_at)
+            || ($payload['reason'] === 'message_expired'
+                && ($command->expires_at === null || $at < $this->databaseTime($command->expires_at)))) {
+            throw $this->projectionConflict('Rejection predates the original request or expiration.');
+        }
+        $physicalEvidence = $connection->table('sync_ingest_events')
+            ->where('aggregate_type', 'command')->where('aggregate_key', $payload['command_uuid'])
+            ->whereIn('event_type', ['command.accepted', 'command.completed'])->lockForUpdate()->first();
+        if ($command->status_key === 'acknowledged' || $command->acknowledged_at !== null || $physicalEvidence) {
+            throw $this->projectionConflict('Physical acceptance contradicts a pre-dispatch rejection.');
+        }
+        if (in_array($command->status_key, self::TERMINAL_COMMAND_STATES, true)) {
+            return;
+        }
+        if (! in_array($command->status_key, ['pending', 'sent'], true)) {
+            throw $this->projectionConflict('The command lifecycle is incompatible.');
+        }
+        $conflict = $payload['reason'] === 'authority_conflict';
+        $connection->table('actuator_commands')
+            ->where('actuator_command_id', $command->actuator_command_id)->update([
+                'status_key' => $conflict ? 'failed' : 'expired',
+                'failed_at' => $conflict ? $at : null,
+                'error_message' => $conflict ? 'CONTROL_AUTHORITY_CONFLICT' : 'COMMAND_EXPIRED_BEFORE_DISPATCH',
+            ]);
+    }
+
     private function projectActuatorState(ConnectionInterface $connection, array $event): void
     {
         $actuator = $connection->table('actuators')
@@ -492,6 +548,7 @@ final class SyncIngestRepository
     {
         $command = $connection->table('actuator_commands')
             ->where('command_uuid', $commandUuid)
+            ->lockForUpdate()
             ->first();
         if ($command === null) {
             throw $this->projectionConflict('The command is not present in Core.');
