@@ -42,6 +42,9 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
   sobre una DB existente. SQL canónico en Desktop/database; sin auto-migración ni
   despliegue real. El endpoint Edge de registro importa hechos sin despacho;
   productor local/WRITE offline siguen pendientes. Ver docs/sync/local-command/v1/README.md.
+- Core v9 prepara autoridad causal y snapshots originales; migration009 canónica
+  en Desktop/database. Repository probado todavía sin endpoint ni escritor v2:
+  no activar ni rellenar órdenes antiguas. Ver docs/sync/control-authority/v1/README.md.
 
 ## Flujo y verificación
 

@@ -1,8 +1,10 @@
 <?php
 
 use App\Exceptions\ApiV1Exception;
+use App\Repositories\Core\ControlAuthorityRepository;
 use App\Repositories\Core\ControlRepository;
 use App\Repositories\Core\LocalCommandRegistrationRepository;
+use App\Support\SyncV1\SyncContractException;
 use Illuminate\Contracts\Console\Kernel;
 use Tests\Support\LocalCommandMariaDbFixture;
 
@@ -16,10 +18,11 @@ try {
     $input = json_decode(fgets(STDIN, 8192), true, flags: JSON_THROW_ON_ERROR);
     $db = LocalCommandMariaDbFixture::connect($input['port'], $input['marker']);
     $paused = false;
-    $db->listen(function ($event) use (&$paused): void {
+    $mode = $input['mode'];
+    $db->listen(function ($event) use (&$paused, $mode): void {
         // Pause AFTER the real empty lookup so another connection can win.
         // No sleeps, metadata lock detector, simulated SQL or timing assumption.
-        if (! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
+        if ($mode !== 'authority' && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
             $paused = true;
             echo "READY\n";
             fflush(STDOUT);
@@ -28,7 +31,16 @@ try {
             }
         }
     });
-    if ($input['mode'] === 'local') {
+    if ($input['mode'] === 'authority') {
+        echo 'THREAD:'.$db->selectOne('SELECT CONNECTION_ID() AS id')->id."\n";
+        echo "READY\n";
+        fflush(STDOUT);
+        if (trim((string) fgets(STDIN)) !== 'continue') {
+            throw new RuntimeException('Fixture barrier was not released.');
+        }
+        $receipt = app(ControlAuthorityRepository::class)->register($input['change']);
+        $result = ['status' => $receipt['status'] === 'registered' ? 201 : 200, 'receipt' => $receipt];
+    } elseif ($input['mode'] === 'local') {
         $receipt = app(LocalCommandRegistrationRepository::class)
             ->register('university-lab', 'edge_main', $input['intent']);
         $result = ['status' => $receipt['status'] === 'registered' ? 201 : 200, 'receipt' => $receipt];
@@ -40,6 +52,8 @@ try {
     }
 } catch (ApiV1Exception $error) {
     $result = ['status' => $error->status, 'code' => $error->errorCode];
+} catch (SyncContractException $error) {
+    $result = ['status' => 409, 'code' => $error->errorCode];
 } catch (Throwable) {
     fwrite(STDERR, "Disposable registration worker failed.\n");
     exit(2);

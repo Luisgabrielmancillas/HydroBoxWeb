@@ -1,5 +1,11 @@
 [CmdletBinding()]
-param([string]$PhpPath = 'php')
+param(
+    [string]$PhpPath = 'php',
+    [ValidateSet('LocalCommandRegistrationTest.php', 'ControlAuthorityStorageTest.php', 'All')]
+    [string]$TestFile = 'LocalCommandRegistrationTest.php',
+    [string]$TestFilter = '',
+    [switch]$LinuxPhp
+)
 
 $ErrorActionPreference = 'Stop'
 $web = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -36,7 +42,24 @@ try {
     $env:APP_ENV = 'testing'
     $env:DB_CONNECTION = 'sqlite'
     $env:DB_DATABASE = ':memory:'
-    & $PhpPath vendor/bin/pest tests/Integration/LocalCommandRegistrationTest.php --colors=never
+    $testArguments = @('vendor/bin/pest')
+    if ($TestFile -eq 'All') {
+        $testArguments += @('tests/Integration/LocalCommandRegistrationTest.php', 'tests/Integration/ControlAuthorityStorageTest.php')
+    } else {
+        $testArguments += "tests/Integration/$TestFile"
+    }
+    $testArguments += '--colors=never'
+    if ($TestFilter) { $testArguments += @('--filter', $TestFilter) }
+    if ($LinuxPhp) {
+        # Same owned disposable DB, accessed only within its network namespace.
+        docker run --rm --network "container:$container" `
+            -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: `
+            -e HYDROBOX_LOCAL_COMMAND_TEST_PORT=3306 -e "HYDROBOX_LOCAL_COMMAND_TEST_MARKER=$marker" `
+            -v "${web}:/app:ro" -w /app hydrobox-accounts-php83:local `
+            @testArguments
+    } else {
+        & $PhpPath @testArguments
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Local command MariaDB integration failed.' }
 } finally {
     if ($created) {

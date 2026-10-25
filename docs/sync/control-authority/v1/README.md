@@ -1,9 +1,11 @@
-# Control authority v1 — contrato preparado, NO activado
+# Control authority v1 — contrato y almacenamiento preparados, NO activados
 
 2026-10-24. DEC-095 acepta prioridad manual local de cinco minutos por actuador
-y devolución automática. Este bloque entrega schema/fixtures y validadores puros
-PHP/Python; NO crea endpoints, migrations, productores, suscripciones MQTT,
-sesiones humanas, temporizadores, botones ni ejecución física. #27 sigue abierta.
+y devolución automática. El contrato publicado entrega schema/fixtures y validadores
+puros PHP/Python. El checkpoint de almacenamiento añade Core v9 y un repository
+transaccional todavía sin rutas ni escritores conectados; NO activa productores,
+suscripciones MQTT, sesiones humanas, temporizadores, botones ni ejecución física.
+#27 sigue abierta.
 La fuente canónica está aquí; Desktop espeja los dos JSON byte a byte en
 `protocol/control-authority/v1/`. Mobile no necesita otra API de identidad.
 
@@ -59,7 +61,28 @@ no vencen/renuevan el periodo ni envían OFF. El contrato no implementa el timer
 su recuperación ante reinicio/cambios de reloj: deben probarse antes de activar WRITE.
 Nunca mantener ON contra watchdog/límites/safety físicos para satisfacer el hold.
 
-## 3. Persistencia y publicación siguientes (no implementadas aquí)
+## 3. Persistencia preparada y publicación siguiente
+
+Core SQL canónico: Desktop/database, fresh version9 y migration aditiva009 desde
+v8. Tablas `control_authority_changes` (hecho/receipt original inmutable),
+`control_authority_heads` (cabeza scoped) y `command_authority_preconditions`
+(snapshot original de orden futura). Sin backfill de generaciones para órdenes
+v1. DDL MariaDB no es rollback transaccional; las pruebas de rollback son de datos.
+
+`ControlAuthorityRepository::register` valida el contrato, bloquea una fila de
+catálogo estable incluso antes de existir cabeza, resuelve duplicado exacto antes
+de comparar el predecesor y guarda hecho/receipt/cabeza en una transacción. Actor
+recovery y scope se verifican contra el registro local ya admitido; command ID es
+único en todo el historial. No infiere una persona ni cambia estado de ejecución.
+No borra hechos ni rebasa conflictos automáticamente.
+
+`captureCommandPrecondition` exige transacción abierta y cabeza automática, guarda
+el snapshot y conserva el original al repetirse. Es un helper preparado: los
+escritores v1 NO lo llaman. Los futuros v2 deben llamarlo solo dentro de su
+transacción ORIGINAL de creación, aun con MQTT deshabilitado; no utilizarlo para
+enriquecer retrospectivamente filas antiguas. FK/constraints/triggers refuerzan
+scope, uso único y evidencia inmutable; validación completa y secuencia causal
+pertenecen al repository. No permitir SQL directo desde un cliente.
 
 Reutilizar owner/coordinador, SQLite y outbox/Sync existentes; no crear otro
 backend, proceso de control, cola o worker. Admisión local debe guardar en una
@@ -140,7 +163,7 @@ Activación explícita y coordinada API/Edge después de migraciones/pruebas; pr
 WRITE local permanece bloqueado hasta que esté completa. No actualización de
 Firmware ni cambio del contrato serial por preparar este documento.
 
-Pendientes: storage fresh/upgrade/rollback en DB temporal, endpoint/recibos y
-concurrencia, productor ordenado, v2 writer/feed/ingress/rechazos, timer/restart,
+Pendientes de activación: endpoint con autorización Edge y límites/JSON estricto,
+productor ordenado, v2 writer/feed/ingress/rechazos, timer/restart,
 admisión IPC/UI con identidad local y aceptación simulada/Jetson autorizada.
 Reutilizar CI existente y validar espejos; no workflows ni artefactos extra.
