@@ -134,6 +134,28 @@ Restauración inconsistente del store/cadena debe detectarse como conflicto;
 no copiar la cabeza remota para legitimar intenciones antiguas. Reparación
 administrativa explícita, no fallback silencioso a v1 o rebase automático.
 
+### Publicación Edge preparada (2026-10-25, todavía sin admisión humana)
+
+SQLite Edge v9, independiente de Core v9, prepara historial y cabeza causal en
+el mismo store. Conserva la intención recovery con origen explícito y encola el
+cambio en el outbox existente dentro de la transacción del owner; no lo disfraza
+de regla. El coordinador físico todavía rechaza ese origen, IPC/UI siguen solo
+lectura y NO existe productor activo de intervenciones ni temporizador por esto.
+
+El mismo SyncCoordinator/HTTPS publica como máximo un cambio por flush, filtrando
+dependencias ANTES del límite: recibo de predecesor y, para local_command, registro
+local original confirmado primero. Guarda el recibo de autoridad validado antes
+de liberar resultados recovery. Otros actuadores/telemetría siguen drenando.
+Respuesta perdida/reinicio repite el cuerpo/UUID originales, nunca la cabeza más
+reciente ni una orden física. Conflicto/rechazo/recibo inválido termina esa entrega
+y conserva pendientes sus descendientes/resultados, sin rebase o reparación
+automática.401/403 no hacen fallback; transitorios/429 usan backoff/Retry-After
+existentes. Registrar cambios históricos no prueba tiempo transcurrido ni permisos.
+
+Harness test-only Edge→adapter HTTPS→Laravel mediante stdin comprueba recibos,
+reinicio y ausencia de replay con DB temporales; no acredita TLS/serial/HIL real.
+No cambios de contrato JSON/MQTT v1, API humana ni Core SQL en este bloque.
+
 ## 4. Solicitud ejecutable con precondición (command-request v2)
 
 Nuevo envelope cerrado `hydrobox.command-request.v2`, mismo contenido/identidad/
@@ -171,6 +193,6 @@ Activación explícita y coordinada API/Edge después de migraciones/pruebas; pr
 WRITE local permanece bloqueado hasta que esté completa. No actualización de
 Firmware ni cambio del contrato serial por preparar este documento.
 
-Pendientes de activación: productor ordenado, v2 writer/feed/ingress/rechazos, timer/restart,
+Pendientes de activación: productor de intervenciones, v2 writer/feed/ingress/rechazos, timer/restart,
 admisión IPC/UI con identidad local y aceptación simulada/Jetson autorizada.
 Reutilizar CI existente y validar espejos; no workflows ni artefactos extra.

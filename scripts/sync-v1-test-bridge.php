@@ -10,7 +10,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Tests\Support\LocalCommandRegistrationTestDatabase;
+use Tests\Support\ControlAuthorityTestDatabase;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -43,7 +43,7 @@ Schema::create('personal_access_tokens', function (Blueprint $table): void {
     $table->timestamp('expires_at')->nullable();
     $table->timestamps();
 });
-LocalCommandRegistrationTestDatabase::install();
+ControlAuthorityTestDatabase::install();
 
 $principal = EdgePrincipal::create([
     'principal_uuid' => 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',
@@ -142,6 +142,8 @@ function bridgeSnapshot(): array
         'sync_events' => DB::table('sync_ingest_events')->count(),
         'sync_receipts' => DB::table('sync_event_receipts')->count(),
         'local_registrations' => DB::table('local_command_registrations')->count(),
+        'authority_changes' => DB::table('control_authority_changes')->count(),
+        'fan_authority' => DB::table('control_authority_heads')->where('actuator_id', 3)->value('change_uuid'),
         'command_count' => DB::table('actuator_commands')->count(),
         'mqtt_outbox_count' => DB::table('sync_outbox')->count(),
         'fan_desired_state' => DB::table('actuator_states')->where('actuator_id', 3)->value('desired_state'),
