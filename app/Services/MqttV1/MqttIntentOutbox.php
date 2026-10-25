@@ -2,6 +2,7 @@
 
 namespace App\Services\MqttV1;
 
+use App\Repositories\Core\ControlAuthorityRepository;
 use App\Support\MqttV1\MqttContractException;
 use App\Support\MqttV1\MqttEnvelope;
 use Carbon\CarbonImmutable;
@@ -21,6 +22,10 @@ final class MqttIntentOutbox
     ): void {
         if (! $this->enabled()) {
             return;
+        }
+
+        if (app(ControlAuthorityRepository::class)->hasCommandPrecondition([$command['command_uuid']])) {
+            throw new MqttContractException('mqtt.payload_conflict', 'A versioned command cannot be dispatched as v1.');
         }
 
         if ($connection->table('actuator_commands')

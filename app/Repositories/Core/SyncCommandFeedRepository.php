@@ -42,6 +42,14 @@ final class SyncCommandFeedRepository
                 'ac.target_state', 'ac.duration_ms', 'ac.requested_at',
                 'ac.expires_at',
             ]);
+        if ($this->connection()->getSchemaBuilder()->hasTable('command_authority_preconditions')) {
+            // Filter BEFORE the page limit: do not downgrade v2 or starve other
+            // pending v1 commands while versioned transport is still unconnected.
+            $commands->whereNotExists(function (Builder $query): void {
+                $query->selectRaw('1')->from('command_authority_preconditions as p')
+                    ->whereColumn('p.actuator_command_id', 'ac.actuator_command_id');
+            });
+        }
         $this->after($commands, $position, 'command', 'ac.requested_at', 'ac.command_uuid');
 
         $dosing = $this->connection()->table('dosing_requests as dr')

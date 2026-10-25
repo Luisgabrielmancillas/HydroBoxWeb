@@ -46,6 +46,11 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
   en Desktop/database. Registro Edge POST sync/control-authority implementado,
   sin productor ni escritor v2: no activar ni rellenar órdenes antiguas. Registro
   es metadata durable, no control ni ACK. Ver docs/sync/control-authority/v1/README.md.
+- Creación v2 interna preparada en ControlRepository::createAuthorityCommand:
+  misma transacción para intención/snapshot/desired, sin llamada HTTP/SCADA ni
+  transporte v2 activo. Nunca recapturar en reintentos ni convertir filas v1;
+  feed y MQTT v1 excluyen/rechazan snapshots para evitar downgrade. Requiere
+  completar transporte/ingreso y auditar legacy antes de activar DEC-095.
 
 ## Flujo y verificación
 

@@ -22,7 +22,7 @@ try {
     $db->listen(function ($event) use (&$paused, $mode): void {
         // Pause AFTER the real empty lookup so another connection can win.
         // No sleeps, metadata lock detector, simulated SQL or timing assumption.
-        if ($mode !== 'authority' && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
+        if (! in_array($mode, ['authority', 'authority_command'], true) && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
             $paused = true;
             echo "READY\n";
             fflush(STDOUT);
@@ -31,15 +31,21 @@ try {
             }
         }
     });
-    if ($input['mode'] === 'authority') {
+    if (in_array($input['mode'], ['authority', 'authority_command'], true)) {
         echo 'THREAD:'.$db->selectOne('SELECT CONNECTION_ID() AS id')->id."\n";
         echo "READY\n";
         fflush(STDOUT);
         if (trim((string) fgets(STDIN)) !== 'continue') {
             throw new RuntimeException('Fixture barrier was not released.');
         }
-        $receipt = app(ControlAuthorityRepository::class)->register($input['change']);
-        $result = ['status' => $receipt['status'] === 'registered' ? 201 : 200, 'receipt' => $receipt];
+        if ($mode === 'authority_command') {
+            config(['hydrobox.core_site_key' => $input['site_key']]);
+            app(ControlRepository::class)->createAuthorityCommand($input['command']);
+            $result = ['status' => 202];
+        } else {
+            $receipt = app(ControlAuthorityRepository::class)->register($input['change']);
+            $result = ['status' => $receipt['status'] === 'registered' ? 201 : 200, 'receipt' => $receipt];
+        }
     } elseif ($input['mode'] === 'local') {
         $receipt = app(LocalCommandRegistrationRepository::class)
             ->register('university-lab', 'edge_main', $input['intent']);

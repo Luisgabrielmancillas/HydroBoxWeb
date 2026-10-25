@@ -3,6 +3,7 @@
 namespace App\Services\MqttV1;
 
 use App\Contracts\MqttV1Publisher;
+use App\Repositories\Core\ControlAuthorityRepository;
 use App\Repositories\Core\MqttOutboxRepository;
 use App\Support\MqttV1\MqttContractException;
 use App\Support\MqttV1\MqttEnvelope;
@@ -41,6 +42,10 @@ final class MqttOutboxWorker
                 $topic = $this->topic($event['event_type'], $envelope);
                 MqttEnvelope::validate($topic, $envelope, $clock);
                 $this->assertMetadata($event, $envelope);
+                if ($event['event_type'] === 'mqtt.command.requested'
+                    && app(ControlAuthorityRepository::class)->hasCommandPrecondition([$event['event_uuid'], $event['aggregate_key'], $envelope['message_id']])) {
+                    throw new MqttContractException('mqtt.payload_conflict', 'A versioned command cannot be dispatched as v1.');
+                }
                 if ($event['event_type'] === 'mqtt.command.requested'
                     && $this->outbox->isLocalCommand([$event['event_uuid'], $event['aggregate_key'], $envelope['message_id']])) {
                     throw new MqttContractException('mqtt.local_command_not_dispatchable', 'Local history cannot be dispatched.');

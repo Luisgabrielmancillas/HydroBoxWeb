@@ -90,8 +90,8 @@ final class ControlAuthorityRepository
         }
     }
 
-    /** Future v2 writers must call this INSIDE their original creation transaction.
-     * Not wired to legacy writers; never attach today's head to an old v1 row.
+    /** V2 creation calls this INSIDE its original transaction.
+     * Not wired to HTTP/SCADA yet; never attach today's head to an old v1 row.
      */
     public function captureCommandPrecondition(int $commandId, string $siteKey, string $deviceKey): string
     {
@@ -126,6 +126,21 @@ final class ControlAuthorityRepository
         ]);
 
         return $head->change_uuid;
+    }
+
+    /** Compatibility guard for v1 transports on pre-v9 installations.
+     * A DB error propagates; only an absent, not-yet-installed v9 table is optional.
+     */
+    public function hasCommandPrecondition(array $commandUuids): bool
+    {
+        $db = $this->connection();
+        if (! $db->getSchemaBuilder()->hasTable('command_authority_preconditions')) {
+            return false;
+        }
+
+        return $db->table('command_authority_preconditions as p')
+            ->join('actuator_commands as ac', 'ac.actuator_command_id', '=', 'p.actuator_command_id')
+            ->whereIn('ac.command_uuid', $commandUuids)->exists();
     }
 
     private function connection(): ConnectionInterface

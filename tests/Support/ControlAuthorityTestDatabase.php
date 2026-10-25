@@ -34,5 +34,14 @@ final class ControlAuthorityTestDatabase
             $table->primary(['site_key', 'device_key', 'actuator_id']);
             $table->foreign('change_uuid')->references('change_uuid')->on('control_authority_changes');
         });
+        Schema::create('command_authority_preconditions', function (Blueprint $table) {
+            $table->unsignedInteger('actuator_command_id')->primary();
+            $table->unsignedInteger('actuator_id');
+            $table->string('site_key');
+            $table->string('device_key');
+            $table->uuid('change_uuid');
+            $table->foreign('actuator_command_id')->references('actuator_command_id')->on('actuator_commands');
+            $table->foreign('change_uuid')->references('change_uuid')->on('control_authority_changes');
+        });
     }
 }

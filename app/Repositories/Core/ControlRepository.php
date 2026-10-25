@@ -36,9 +36,41 @@ class ControlRepository
 
     public function createCommand(array $payload): array
     {
+        return $this->createCommandIntent($payload, null);
+    }
+
+    /** Prepared v2 creation seam, NOT called by HTTP/SCADA yet.
+     * Transport v2 must be connected before activation; never enqueue this as v1.
+     */
+    public function createAuthorityCommand(array $payload): array
+    {
+        $site = config('hydrobox.core_site_key');
+        $device = config('hydrobox.core_device_key');
+        if (! is_string($site) || ! is_string($device)
+            || preg_match('/^[a-z][a-z0-9_-]{2,63}$/D', $site) !== 1
+            || preg_match('/^[a-z][a-z0-9_-]{2,63}$/D', $device) !== 1) {
+            throw new ApiV1Exception(503, 'sync.config_invalid', 'Configuration unavailable',
+                'Control authority requires a configured site and device.');
+        }
+        if (($payload['command_key'] ?? null) !== 'set_state'
+            || ! in_array($payload['actuator_key'] ?? null, ['water_pump', 'led_lamp', 'fan'], true)
+            || ! in_array($payload['target_state'] ?? null, [0, 1], true)
+            || isset($payload['duration_ms']) || array_key_exists('authority_change_uuid', $payload)) {
+            throw $this->validation('command_key', 'Only reversible set_state intents without a caller-supplied authority are supported.');
+        }
+        if (! is_string($payload['command_uuid'] ?? null)
+            || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $payload['command_uuid']) !== 1) {
+            throw $this->validation('command_uuid', 'A canonical command UUID is required.');
+        }
+
+        return $this->createCommandIntent($payload, [$site, $device]);
+    }
+
+    private function createCommandIntent(array $payload, ?array $authorityScope): array
+    {
         $existing = $this->findCommand($payload['command_uuid']);
         if ($existing !== null) {
-            return $this->resolveExistingCommand($existing, $payload);
+            return $this->resolveExistingCommandIntent($existing, $payload, $authorityScope);
         }
 
         $connection = $this->connection();
@@ -57,8 +89,17 @@ class ControlRepository
         }
 
         try {
-            $connection->transaction(function () use ($connection, $payload, $actuator, $now, $expires): void {
-                $connection->table('actuator_commands')->insert([
+            $connection->transaction(function () use ($connection, $payload, $actuator, $now, $expires, $authorityScope): void {
+                if ($authorityScope !== null) {
+                    // Match authority registration's lock order, before inserting
+                    // an intent or touching desired state. The lock lasts to commit.
+                    $locked = $connection->table('actuators')->where('actuator_id', $actuator->actuator_id)
+                        ->lockForUpdate()->first();
+                    if ($locked === null || ! $locked->is_active) {
+                        throw $this->validation('actuator_key', 'The selected actuator_key is invalid.');
+                    }
+                }
+                $commandId = $connection->table('actuator_commands')->insertGetId([
                     'command_uuid' => $payload['command_uuid'],
                     'actuator_id' => $actuator->actuator_id,
                     'requested_by_user_id' => null,
@@ -70,6 +111,12 @@ class ControlRepository
                     'expires_at' => $expires->format('Y-m-d H:i:s.u'),
                 ]);
 
+                if ($authorityScope !== null) {
+                    app(ControlAuthorityRepository::class)->captureCommandPrecondition(
+                        $commandId, $authorityScope[0], $authorityScope[1],
+                    );
+                }
+
                 if ($payload['command_key'] === 'set_state') {
                     $connection->table('actuator_states')
                         ->where('actuator_id', $actuator->actuator_id)
@@ -79,16 +126,18 @@ class ControlRepository
                         ]);
                 }
 
-                $this->mqttOutbox->appendCommand(
-                    $connection,
-                    [...$payload, 'expires_at' => $expires],
-                    CarbonImmutable::instance($now),
-                );
+                if ($authorityScope === null) {
+                    $this->mqttOutbox->appendCommand(
+                        $connection,
+                        [...$payload, 'expires_at' => $expires],
+                        CarbonImmutable::instance($now),
+                    );
+                }
             }, 3);
         } catch (QueryException $exception) {
             $existing = $this->findCommand($payload['command_uuid']);
             if ($existing !== null) {
-                return $this->resolveExistingCommand($existing, $payload);
+                return $this->resolveExistingCommandIntent($existing, $payload, $authorityScope);
             }
             throw $exception;
         }
@@ -306,6 +355,22 @@ class ControlRepository
         }
 
         return $existing;
+    }
+
+    private function resolveExistingCommandIntent(array $existing, array $payload, ?array $authorityScope): array
+    {
+        $resolved = $this->resolveExistingCommand($existing, $payload);
+        if ($authorityScope !== null) {
+            $snapshot = $this->connection()->table('command_authority_preconditions as p')
+                ->join('actuator_commands as ac', 'ac.actuator_command_id', '=', 'p.actuator_command_id')
+                ->where('ac.command_uuid', $payload['command_uuid'])->first(['p.site_key', 'p.device_key']);
+            if ($snapshot === null || $snapshot->site_key !== $authorityScope[0] || $snapshot->device_key !== $authorityScope[1]) {
+                throw $this->idempotencyConflict('command_uuid');
+            }
+            // No capture here: retries must not acquire today's head or upgrade v1.
+        }
+
+        return $resolved;
     }
 
     private function resolveExistingDosing(array $existing, array $payload): array

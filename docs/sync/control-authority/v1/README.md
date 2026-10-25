@@ -77,10 +77,11 @@ recovery y scope se verifican contra el registro local ya admitido; command ID e
 No borra hechos ni rebasa conflictos automáticamente.
 
 `captureCommandPrecondition` exige transacción abierta y cabeza automática, guarda
-el snapshot y conserva el original al repetirse. Es un helper preparado: los
-escritores v1 NO lo llaman. Los futuros v2 deben llamarlo solo dentro de su
-transacción ORIGINAL de creación, aun con MQTT deshabilitado; no utilizarlo para
-enriquecer retrospectivamente filas antiguas. FK/constraints/triggers refuerzan
+el snapshot y conserva el original al repetirse. El creador interno preparado
+`ControlRepository::createAuthorityCommand` lo llama dentro de la transacción
+ORIGINAL, aun con MQTT deshabilitado. HTTP/SCADA todavía llaman al creador v1;
+no se ha activado el camino nuevo ni una configuración para hacerlo. Nunca usarlo
+para enriquecer retrospectivamente filas antiguas. FK/constraints/triggers refuerzan
 scope, uso único y evidencia inmutable; validación completa y secuencia causal
 pertenecen al repository. No permitir SQL directo desde un cliente.
 
@@ -157,6 +158,46 @@ reinicio y ausencia de replay con DB temporales; no acredita TLS/serial/HIL real
 No cambios de contrato JSON/MQTT v1, API humana ni Core SQL en este bloque.
 
 ## 4. Solicitud ejecutable con precondición (command-request v2)
+
+### Creación central preparada, todavía sin transporte ni activación
+
+`createAuthorityCommand` reutiliza el mismo creador privado que `createCommand`,
+la misma conexión Core y la misma transacción. Solo admite set_state entero0/1
+de los tres reversibles; sitio/dispositivo vienen de configuración del servidor,
+no del cliente. UUID canónico y actuador activo; rechaza una autoridad elegida
+por el llamador. Bloquea catálogo antes de insertar y mantiene el lock hasta el
+commit de intención, precondición y desired_state. Cabeza local/ausente, fallo de
+snapshot o de desired revierte todo. No marca sent/ACK/reported ni actúa hardware.
+
+Repetir UUID exige intención y scope originales y snapshot YA existente, incluso
+si la cabeza cambió o venció el TTL. No recaptura, crea outbox ni restaura desired;
+un UUID v1 o histórico local no se convierte a v2. No existe backfill/publicador
+que añada la cabeza actual. El helper de captura no debe utilizarse fuera de esta
+transacción para intentar completar una fila antigua.
+
+El seam preparado NO encola MQTT v1, aunque MQTT esté habilitado. Mientras se
+conecta transporte v2, el feed v1 excluye filas con snapshot ANTES del límite;
+append y worker MQTT v1 rechazan ese downgrade antes de publicar. Sus guardas
+permiten instalaciones anteriores a Core v9 sin esa tabla, pero no absorben
+errores de DB. La creación nueva sí exige el schema v9; no hace fallback.
+Una publicación v1 inyectada termina con payload_conflict, no se adapta a v2.
+No se crea ninguna fila de este tipo en el flujo normal: HTTP y SCADA siguen v1.
+
+Auditoría de escritores para la futura activación:
+
+- API humana y SCADA Core comparten ControlRepository; no son dos creadores.
+- AutomationRepository guarda definiciones, no inserta órdenes físicas; dosing
+  guarda intenciones en dosing_requests y está fuera del primer WRITE reversible.
+- LocalCommandRegistrationRepository importa hechos edge_local, nunca creación v2.
+- Desktop B consume la API; el repository Core legacy Desktop aún puede crear
+  set_state/run_for directamente. No es compatible con una barrera activada y
+  deberá quedar excluido junto al gateway MQTT legacy de Web. No se modifica aquí.
+- Feed/MQTT reconstruidos deben usar el snapshot original; no conectados aún.
+  La activación no podrá permitir writers v1 para eludir la autoridad de Edge.
+
+No schema SQL, ruta/API humana, worker, cola, servicio ni flag de activación nuevos.
+La siguiente unidad conecta envelope/feed/publicador v2 desde la fila original,
+y después el ingreso/rechazo durable Edge antes de activar escritor o WRITE local.
 
 Nuevo envelope cerrado `hydrobox.command-request.v2`, mismo contenido/identidad/
 expiración del command-request v1 y UN campo adicional `authority_change_uuid`.
