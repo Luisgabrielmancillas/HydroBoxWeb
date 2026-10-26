@@ -65,13 +65,12 @@
     @apply dark:text-slate-400;
   }
 
-  /* Sección clara/oscura con bordes suaves */
-  .section-alt {
-    @apply bg-gradient-to-b from-slate-50 to-slate-100 border-y border-slate-200;
-    @apply dark:from-slate-950 dark:to-slate-900 dark:border-white/5;
+  /* Límites y fondos alternados de la landing, en ambos temas. */
+  .landing-section {
+    @apply border-t border-slate-300 bg-white;
+    @apply dark:border-white/15 dark:bg-slate-950;
   }
-  .section-dark {
-    @apply bg-gradient-to-b from-slate-100 to-white border-y border-slate-200;
-    @apply dark:from-slate-900 dark:to-slate-950 dark:border-white/5;
+  .landing-section-muted {
+    @apply bg-slate-50 dark:bg-slate-900;
   }
 }

@@ -1,5 +1,21 @@
 # Datos y landing para la presentación — 2026-10-26
 
+## Ajuste visual posterior solicitado por el usuario
+
+Se retiró la sección «Hortalizas del catálogo», sus enlaces de navegación y
+la preparación de datos exclusiva de esa sección. El CTA del hero lleva ahora
+a Arquitectura. Los rangos del cultivo seleccionado permanecen.
+Cada bloque después del hero tiene un divisor superior y alterna entre fondo
+blanco/gris suave en claro y slate950/slate900 en oscuro; el footer también
+marca su límite. Los videos permanecen intactos.
+Build, siete comprobaciones existentes de estilos, prueba de renderizado de
+landing, Pint/sintaxis/diff PASS. Herd real en ambos temas y 390px: sin enlaces
+internos rotos, sin desbordamiento, videos16:9 sin error y catálogo ausente.
+Capturas `landing-sections-dark.png` y `landing-sections-light.png` en la carpeta
+privada de evidencias citada abajo. Sin nuevas escrituras a la DB ni push.
+
+El resto de este documento registra el bloque inicial, anterior a este ajuste.
+
 Petición del usuario: terminar la revisión visual de las tres aplicaciones con
 datos locales ilustrativos y videos del invernadero/servidor en la landing.
 No reanuda el bloque Desktop/offline de #27 ni adelanta A19–A21.

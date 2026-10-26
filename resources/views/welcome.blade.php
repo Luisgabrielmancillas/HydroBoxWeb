@@ -66,7 +66,6 @@
         <a href="#servidor" data-scroll="#servidor" class="hover:text-slate-900 dark:hover:text-white">Servidor</a>
         <a href="#rutinas" data-scroll="#rutinas" class="hover:text-slate-900 dark:hover:text-white">Rutinas</a>
         <a href="#monitoreo" data-scroll="#monitoreo" class="hover:text-slate-900 dark:hover:text-white">Rangos</a>
-        <a href="#guia" data-scroll="#guia" class="hover:text-slate-900 dark:hover:text-white">Guía de cultivo</a>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -129,7 +128,7 @@
           <p class="text-sm font-medium text-emerald-700 dark:text-emerald-300">Proyecto en integración y validación para piloto.</p>
           <div class="flex flex-wrap items-center gap-3">
             <a href="#funciona" class="rounded-xl bg-slate-50 px-4 py-2 text-sm ring-1 ring-slate-200 hover:bg-slate-100 transition dark:bg-white/10 dark:ring-white/15 dark:hover:bg-white/15">¿Cómo funciona?</a>
-            <a href="#guia" class="rounded-xl bg-gradient-to-tr from-emerald-400 to-sky-600 px-4 py-2 text-sm font-semibold shadow-lg shadow-emerald-900/20 hover:brightness-110 transition text-slate-900">Guía de cultivo</a>
+            <a href="#arquitectura" class="rounded-xl bg-gradient-to-tr from-emerald-400 to-sky-600 px-4 py-2 text-sm font-semibold shadow-lg shadow-emerald-900/20 hover:brightness-110 transition text-slate-900">Ver arquitectura</a>
           </div>
         </div>
 
@@ -165,7 +164,7 @@
   </section>
 
   <!-- Cómo funciona -->
-  <section id="funciona" class="py-14 scroll-mt-24">
+  <section id="funciona" class="landing-section landing-section-muted py-14 scroll-mt-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
       <div class="mb-8">
         <h2 class="text-3xl font-bold">¿Cómo funciona el sistema?</h2>
@@ -200,7 +199,7 @@
   </section>
 
   <!-- Arquitectura -->
-  <section id="arquitectura" class="py-14 section-alt scroll-mt-24">
+  <section id="arquitectura" class="landing-section py-14 scroll-mt-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
       <div class="grid lg:grid-cols-2 gap-8 items-stretch">
         <!-- Izquierda -->
@@ -267,7 +266,7 @@
   </section>
 
   <!-- Servidor -->
-  <section id="servidor" class="py-14 scroll-mt-24">
+  <section id="servidor" class="landing-section landing-section-muted py-14 scroll-mt-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
       <div class="grid lg:grid-cols-2 gap-8 items-center">
         <div class="min-w-0">
@@ -313,7 +312,7 @@
   </section>
 
   <!-- Rutinas de operación -->
-  <section id="rutinas" class="py-14 scroll-mt-24">
+  <section id="rutinas" class="landing-section py-14 scroll-mt-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
       <div class="mb-8">
         <h2 class="text-3xl font-bold">Control y rutinas configurables</h2>
@@ -364,7 +363,7 @@
   </section>
 
   <!-- Monitoreo -->
-  <section id="monitoreo" class="py-14 section-dark scroll-mt-24">
+  <section id="monitoreo" class="landing-section landing-section-muted py-14 scroll-mt-24">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
       <div class="mb-4 text-center">
         <h2 class="text-3xl font-bold">Rangos de referencia del cultivo</h2>
@@ -504,33 +503,8 @@
     </div>
   </section>
 
-  <!-- Guía de cultivo -->
-  <section id="guia" class="py-16 scroll-mt-24">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="mb-8 text-center">
-        <h2 class="text-3xl font-bold">Hortalizas del catálogo</h2>
-        <p class="muted mt-2">Referencias de configuración para los cultivos contemplados por HydroBox.</p>
-      </div>
-      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @forelse($crops as $crop)
-          <article class="card min-w-0">
-            <h3 class="font-semibold flex items-center gap-2"><i class="ri-leaf-line text-emerald-600 dark:text-emerald-300" aria-hidden="true"></i>{{ $crop->nombre }}</h3>
-            <dl class="mt-4 space-y-3 text-sm">
-              <div class="flex flex-wrap justify-between gap-2"><dt class="muted">pH del agua</dt><dd class="font-medium">{{ $guide[$crop->value]['ph'] ?? 'Por configurar' }}</dd></div>
-              <div class="flex flex-wrap justify-between gap-2"><dt class="muted">Temperatura del agua</dt><dd class="font-medium">{{ $guide[$crop->value]['temp_agua'] ?? 'Por configurar' }}</dd></div>
-              <div class="flex flex-wrap justify-between gap-2"><dt class="muted">ORP</dt><dd class="font-medium">{{ $guide[$crop->value]['orp'] ?? 'Por configurar' }}</dd></div>
-            </dl>
-          </article>
-        @empty
-          <p class="muted md:col-span-2 lg:col-span-3">El catálogo de hortalizas se mostrará cuando esté configurado.</p>
-        @endforelse
-      </div>
-      <p class="mt-6 text-sm muted text-center">Los horarios y la dosificación se ajustan al cultivo y se validan durante la puesta en marcha.</p>
-    </div>
-  </section>
-
   <!-- Footer -->
-  <footer class="border-t border-slate-200 dark:border-white/5 py-8">
+  <footer class="border-t border-slate-300 bg-white dark:border-white/15 dark:bg-slate-950 py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 text-sm text-slate-600 dark:text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-3">
       <p>&copy; <span id="y"></span> HydroBox. Todos los derechos reservados.</p>
       <div class="flex items-center gap-4">

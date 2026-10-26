@@ -18,12 +18,6 @@ class WelcomeController extends Controller
         'water_level' => 'ultrasonico',
     ];
 
-    private const GUIDE_KEYS = [
-        'ph' => 'ph',
-        'orp' => 'orp',
-        'water_temperature' => 'temp_agua',
-    ];
-
     public function __construct(
         private readonly CropManagementDataSource $dataSource,
     ) {}
@@ -52,27 +46,6 @@ class WelcomeController extends Controller
                 ])
                 ->all();
 
-        $guide = $crops->mapWithKeys(function (object $crop): array {
-            $ranges = ['ph' => null, 'orp' => null, 'temp_agua' => null];
-            foreach ($crop->config_sensores as $range) {
-                $key = self::GUIDE_KEYS[$range->sensor_key] ?? null;
-                if ($key !== null) {
-                    $ranges[$key] = $this->formatRange($range);
-                }
-            }
-
-            return [$crop->value => $ranges];
-        })->all();
-
-        return view('welcome', compact('selectedCrop', 'ranges', 'guide', 'crops'));
-    }
-
-    private function formatRange(object $range): string
-    {
-        $minimum = rtrim(rtrim(number_format((float) $range->valor_min_acept, 2, '.', ''), '0'), '.');
-        $maximum = rtrim(rtrim(number_format((float) $range->valor_max_acept, 2, '.', ''), '0'), '.');
-        $unit = $range->unit_symbol === 'pH' ? '' : ' '.$range->unit_symbol;
-
-        return "{$minimum}–{$maximum}{$unit}";
+        return view('welcome', compact('selectedCrop', 'ranges'));
     }
 }
