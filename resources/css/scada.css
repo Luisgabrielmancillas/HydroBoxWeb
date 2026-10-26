@@ -129,45 +129,44 @@
   height:218px
 }
 .hb-scada .reservoir {
-  /* Las boquillas sobre la tapa empatan con x=580 y x=644 del SVG hidráulico. */
-  left:calc(var(--core-left) + 354px);
+  left:calc(var(--core-left) + 314px);
   top:490px;
   width:360px;
   height:227px
 }
 .hb-scada .tank-fg {
   left:16px;
-  top:129px;
+  top:145px;
   width:75px;
   height:93px
 }
 .hb-scada .tank-fb {
   left:16px;
-  top:235px;
+  top:250px;
   width:75px;
   height:92px
 }
 .hb-scada .tank-fm {
   left:16px;
-  top:343px;
+  top:358px;
   width:75px;
   height:100px
 }
 .hb-scada .peri-fg {
   left:172px;
-  top:143px;
+  top:158px;
   width:74px;
   height:74px
 }
 .hb-scada .peri-fb {
   left:172px;
-  top:251px;
+  top:266px;
   width:74px;
   height:74px
 }
 .hb-scada .peri-fm {
   left:172px;
-  top:357px;
+  top:372px;
   width:74px;
   height:75px
 }
@@ -203,10 +202,6 @@
   stroke-width:4.1;
   stroke-linecap:round;
   stroke-linejoin:round
-}
-.hb-scada .flow {
-  fill:#168eea;
-  opacity:.96
 }
 .hb-scada .ctrl-line {
   fill:none;
@@ -271,20 +266,20 @@
   top:154px
 }
 .hb-scada .pump-tag {
-  left:calc(var(--core-left) + 480px);
+  left:calc(var(--core-left) + 440px);
   top:714px
 }
 .hb-scada .bd3-tag {
   left:170px;
-  top:212px
+  top:227px
 }
 .hb-scada .bd2-tag {
   left:170px;
-  top:320px
+  top:335px
 }
 .hb-scada .bd1-tag {
   left:170px;
-  top:428px
+  top:443px
 }
 .hb-scada .sensor-tag.amb {
   left:calc(var(--core-left) + 400px);

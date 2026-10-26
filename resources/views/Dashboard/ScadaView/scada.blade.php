@@ -1195,6 +1195,26 @@
     const height = stage.clientHeight;
     wiringLayer.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
+    // Puertos de la ilustración actual, incluidos sus márgenes transparentes.
+    // Recalcular en el mismo lienzo mantiene la unión al escalar la vista.
+    const hydraulicLayer = stage.querySelector('.pipes');
+    if (hydraulicLayer) {
+      const origin = getComputedStyle(hydraulicLayer);
+      const port = (x, y) => [
+        b.reservoir.x + b.reservoir.width * x - parseFloat(origin.left),
+        b.reservoir.y + b.reservoir.height * y - parseFloat(origin.top)
+      ];
+      const supply = port(.772, .05);
+      const waterReturn = port(.827, .15);
+      const waterPaths = {
+        supply: [[414, 235], [371, 235], [371, 419], [supply[0], 419], supply],
+        return: [[835, 235], [865, 235], [865, 419], [waterReturn[0], 419], waterReturn]
+      };
+      for (const [key, points] of Object.entries(waterPaths)) {
+        hydraulicLayer.querySelectorAll(`[data-water-line="${key}"]`).forEach(path => path.setAttribute('d', roundedOrthogonal(points)));
+      }
+    }
+
     // Salidas hacia el extremo IZQUIERDO del Arduino Nano (no al borde del panel).
     const controlIn = b.arduino.x + 3;
     const lampLaneX = b.arduino.x - 102;
@@ -1244,14 +1264,12 @@
     // Así no se desplazan al cambiar el SVG del depósito.
     const greenCornerX = b.rack.x - 141;
     const greenLaneY = b.reservoir.y - 42;
-    // Los SVG de las bombas incorporan boquillas a diferentes alturas.
-    // Un trazo independiente por cada lado evita que el cable visual cruce la
-    // bomba por un punto incorrecto: depósito -> entrada y salida -> Arduino.
-    // Offset en píxeles del recurso original (altura del SVG sin escalado).
+    // Altura real de las boquillas en los SVG transparentes actuales.
+    // Cada unión entra ligeramente en la imagen para evitar huecos al escalar.
     const specs = [
-      { id: 'fg', tankPortY: 47, leftPortY: 33, rightPortY: 45, cornerX: greenCornerX,      railY: greenLaneY,      inputY: b.arduino.y + 23, approachX: b.arduino.x - 43 },
-      { id: 'fb', tankPortY: 46, leftPortY: 30, rightPortY: 41, cornerX: greenCornerX - 11, railY: greenLaneY + 11, inputY: b.arduino.y + 30, approachX: b.arduino.x - 34 },
-      { id: 'fm', tankPortY: 52, leftPortY: 38, rightPortY: 46, cornerX: greenCornerX - 23, railY: greenLaneY + 23, inputY: b.arduino.y + 37, approachX: b.arduino.x - 25 }
+      { id: 'fg', tankPortY: 44, leftPortY: 31, rightPortY: 31, cornerX: greenCornerX,      railY: greenLaneY,      inputY: b.arduino.y + 23, approachX: b.arduino.x - 43 },
+      { id: 'fb', tankPortY: 46, leftPortY: 30, rightPortY: 30, cornerX: greenCornerX - 11, railY: greenLaneY + 11, inputY: b.arduino.y + 30, approachX: b.arduino.x - 34 },
+      { id: 'fm', tankPortY: 50, leftPortY: 36, rightPortY: 36, cornerX: greenCornerX - 23, railY: greenLaneY + 23, inputY: b.arduino.y + 37, approachX: b.arduino.x - 25 }
     ];
     for (const s of specs) {
       const tank = b[`tank-${s.id}`];
@@ -1262,7 +1280,7 @@
       // Entrada ligeramente compensada para encajar con la salida del
       // contenedor; la bomba tapa el pequeño extremo final del trazado.
       wirePaths[`${s.id}-in`] = [
-        [tank.right - 3, tankPort],
+        [tank.right - 8, tankPort],
         [peri.x - 17, tankPort],
         [peri.x - 17, periInput],
         [peri.x + 4, periInput]

@@ -7,16 +7,11 @@
               </defs>
 
               <!-- circuito NFT / retorno -->
-              <path class="pipe-outline" d="M414 235 H387 C378 235 371 242 371 251 V406 C371 414 377 419 385 419 H566 C575 419 580 425 580 433 V486"/>
-              <path class="pipe-water" data-actuator-visual="water_pump" d="M414 235 H387 C378 235 371 242 371 251 V406 C371 414 377 419 385 419 H566 C575 419 580 425 580 433 V486"/>
+              <path class="pipe-outline" data-water-line="supply"/>
+              <path class="pipe-water" data-water-line="supply" data-actuator-visual="water_pump"/>
 
-              <path class="pipe-outline" d="M835 235 H849 C858 235 865 242 865 251 V405 C865 414 859 419 849 419 H659 C650 419 644 425 644 434 V486"/>
-              <path class="pipe-water" data-actuator-visual="water_pump" d="M835 235 H849 C858 235 865 242 865 251 V405 C865 414 859 419 849 419 H659 C650 419 644 425 644 434 V486"/>
-
-
-              <!-- flechas de flujo, integradas sobre la tubería -->
-              <path class="flow" d="M355 282 l-6 12 h4 v18 h4 v-18 h4z"/>
-              <path class="flow" d="M869 282 l-6 12 h4 v18 h4 v-18 h4z"/>
+              <path class="pipe-outline" data-water-line="return"/>
+              <path class="pipe-water" data-water-line="return" data-actuator-visual="water_pump"/>
 
             </svg>
 
@@ -27,7 +22,7 @@
             -->
             <svg class="control-pipes" viewBox="0 0 1200 760" preserveAspectRatio="none" aria-hidden="true">
               <defs>
-                <filter id="controlShadow" x="-15%" y="-15%" width="130%" height="130%">
+                <filter id="controlShadow" filterUnits="userSpaceOnUse" x="-20" y="-20" width="1090" height="800">
                   <feDropShadow dx="0" dy="1.4" stdDeviation="1.05" flood-color="#18324f" flood-opacity=".25"/>
                 </filter>
               </defs>

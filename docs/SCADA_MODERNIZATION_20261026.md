@@ -7,6 +7,18 @@ independiente ni se añadieron dependencias, traducción, cuentas o servicios.
 
 ## Corrección actual de recortes, distribución y feedback
 
+Revisión de alineación posterior (2026-10-26): depósitos/peristálticas bajados
+15–16 px y puertos corregidos según las ilustraciones actuales. Las entradas
+horizontales quedaban invisibles por el filtro SVG con bounding box de altura
+cero; `controlShadow` ahora usa `userSpaceOnUse`. El depósito de agua se mueve
+40 px a la izquierda y los dos recorridos hidráulicos recalculan su unión a las
+boquillas usando la posición del recurso. Se retiran las dos flechas azules
+ascendentes, conservando la animación de flujo del encendido confirmado.
+Build, 9 pruebas SCADA/112 aserciones y 30 pruebas frontend relacionadas pasan.
+Revisión en ambos temas y 1920/1366/768/390 px sin desbordamiento; cinco uniones
+dibujadas y recursos completos. Evidencias privadas en
+`.artifacts/scada-alignment-20261026/`. Sin nuevas imágenes, DBwrites ni hardware.
+
 El usuario señaló halos y fondos blancos mal recortados en el tema oscuro.
 Se regeneraron con imagegen once componentes con transparencia real:
 `fan`, `lamp`, `nft-rack`, `reservoir`, `peristaltic-fg`, `peristaltic-fb`,
