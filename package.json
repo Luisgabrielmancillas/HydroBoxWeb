@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:camera": "node --test tests/js/camera-media-security.test.js tests/js/scada-camera-lifecycle.test.js",
+    "test:camera": "node --test tests/js/camera-media-security.test.js tests/js/scada-camera-lifecycle.test.js tests/js/app-startup.test.js",
     "test:styles": "node --test tests/js/frontend-style-build.test.js",
     "build": "vite build",
     "dev": "vite"

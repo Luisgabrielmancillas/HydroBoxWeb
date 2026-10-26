@@ -353,7 +353,9 @@
     </div>
 
     {{-- Chart.js --}}
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    @push('chart-library')
+        <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+    @endpush
 
     @push('scripts')
         <script>

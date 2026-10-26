@@ -1,5 +1,5 @@
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
   const sensorSelect = document.getElementById('sensorSelect');
   const rangeSelect  = document.getElementById('rangeSelect');
   const host         = document.getElementById('chartsHost');
@@ -238,5 +238,5 @@
   setInterval(() => {
     loadData();
   }, CHARTS_REFRESH_MS);
-})();
+}, { once: true });
 </script>

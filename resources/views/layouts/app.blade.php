@@ -22,8 +22,6 @@
         <!-- (Opcional) Compatibilidad extra -->
         <link rel="shortcut icon" href="{{ asset('favicon.ico') }}" type="image/x-icon">
 
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
         <title>{{ $title }}</title>
 
         <!-- Anti-FOUC: fija el tema antes de pintar -->
@@ -44,6 +42,7 @@
         @stack('styles')
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @stack('chart-library')
     </head>
     <body class="font-sans antialiased bg-white text-gray-900 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-200">
         <div class="min-h-screen bg-gray-100 dark:bg-gray-900 transition-colors duration-200">

@@ -4,7 +4,9 @@ import Alpine from 'alpinejs';
 import * as cameraMediaSecurity from './camera-media-security';
 import { initializeThemeToggle } from './theme-toggle';
 
-window.HydroBoxCameraMedia = Object.freeze(cameraMediaSecurity);
+// A native ES module namespace cannot be frozen (Vite dev serves native ESM).
+// Freeze a plain copy so camera helpers stay immutable without aborting the UI.
+window.HydroBoxCameraMedia = Object.freeze({ ...cameraMediaSecurity });
 
 window.Alpine = Alpine;
 
