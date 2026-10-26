@@ -40,6 +40,13 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 - No crear un cuarto repo API por defecto; la API central v1 aceptada pertenece
   a este backend Web.
 - No leer/publicar `.env`, tokens, passwords o claves. Usar placeholders abstractos.
+- Entorno local unificado (solicitud 2026-10-25): `DB_CONNECTION=hydrobox_web`
+  reutiliza la configuración MariaDB de `hydrobox_core`, misma base `hydrobox`,
+  con tablas Laravel `web_*`. Core sigue sin prefijo. Dos cuentas y una membresía
+  trasladadas desde SQLite con IDs/UUID/hashes intactos. SQLite original queda
+  como respaldo inactivo; no es la conexión local normal. Ver
+  `docs/LOCAL_SHARED_MARIADB.md`. Nunca usar migrate:fresh/db:wipe sobre esta
+  base compartida; tests continúan aislados en SQLite memoria/MariaDB efímera.
 - Las guardas de origen local requieren Core v8 antes de desplegar esta revisión
   sobre una DB existente. SQL canónico en Desktop/database; sin auto-migración ni
   despliegue real. El endpoint Edge de registro importa hechos sin despacho;

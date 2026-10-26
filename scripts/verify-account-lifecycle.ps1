@@ -32,7 +32,7 @@ try {
     }
     $env:HYDROBOX_ACCOUNT_TEST_PORT = $Matches[1]
     $env:HYDROBOX_ACCOUNT_TEST_MARKER = $marker
-    & $PhpPath vendor/bin/pest tests/Integration/AccountLifecycleTest.php --compact
+    & $PhpPath vendor/bin/pest tests/Integration/AccountLifecycleTest.php tests/Integration/SharedMariaDbDatabaseTest.php --compact
     if ($LASTEXITCODE -ne 0) { throw 'Account lifecycle integration tests failed.' }
 } finally {
     if ($created) {
