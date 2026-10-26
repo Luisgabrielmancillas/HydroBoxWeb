@@ -154,6 +154,9 @@ function bridgeSnapshot(): array
         'authority_changes' => DB::table('control_authority_changes')->count(),
         'fan_authority' => DB::table('control_authority_heads')->where('actuator_id', 3)->value('change_uuid'),
         'command_count' => DB::table('actuator_commands')->count(),
+        'command_states' => DB::table('actuator_commands')->pluck('status_key', 'command_uuid')->all(),
+        'command_errors' => DB::table('actuator_commands')->pluck('error_message', 'command_uuid')->all(),
+        'command_acknowledged_at' => DB::table('actuator_commands')->pluck('acknowledged_at', 'command_uuid')->all(),
         'mqtt_outbox_count' => DB::table('sync_outbox')->count(),
         'fan_desired_state' => DB::table('actuator_states')->where('actuator_id', 3)->value('desired_state'),
         'command_status' => DB::table('actuator_commands')

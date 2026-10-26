@@ -36,6 +36,9 @@ route identity/scope, original snapshots/time, physical contradictions, terminal
 preservation, duplicates and infrastructure rollback. Three additional canonical
 MariaDB cases cover projection/response-loss retries and real rollback. Fresh10
 and upgrade from the actual old v9 CHECK are tested by Desktop's temporary DB
-verifier. Edge rejection production/recovery is still pending in this checkpoint;
-the existing cross-repository harness remains a regression, not evidence of the
-new producer. No writer, timer, offline WRITE or physical v2 handoff is activated.
+verifier. The next Desktop checkpoint implements durable production/recovery in
+the existing inbox/outbox/Sync. The shared Laravel harness now checks the central
+failed state after a pre-dispatch rejection, then loss of response/restart and
+the exact duplicate event with no second projection. Its snapshot is test-only,
+not another HTTP operation. No writer, timer, offline WRITE or physical v2 handoff
+is activated. Deployment still requires the compatible receiver/Core10 first.
