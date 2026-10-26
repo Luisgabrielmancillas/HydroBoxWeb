@@ -98,6 +98,7 @@ Invoke-Checked -Label 'Auditar dependencias frontend' -Executable $npm -Argument
 Invoke-Checked -Label 'Build Vite' -Executable $npm -Arguments @('run', 'build')
 Invoke-Checked -Label 'Camera media boundary' -Executable $npm -Arguments @('run', 'test:camera')
 Invoke-Checked -Label 'Style compatibility boundary' -Executable $npm -Arguments @('run', 'test:styles')
+Invoke-Checked -Label 'Dashboard chart data' -Executable $npm -Arguments @('run', 'test:dashboard')
 Invoke-Checked -Label 'Confirmar locks sin cambios' -Executable 'git' -Arguments @(
     'diff', '--exit-code', '--', 'composer.lock', 'package-lock.json'
 )

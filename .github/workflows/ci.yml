@@ -80,3 +80,6 @@ jobs:
 
       - name: Verify compiled style compatibility and dependency boundary
         run: npm run test:styles
+
+      - name: Verify dashboard chart data
+        run: npm run test:dashboard

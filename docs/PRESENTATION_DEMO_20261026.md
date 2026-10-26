@@ -1,5 +1,19 @@
 # Datos y landing para la presentación — 2026-10-26
 
+## ORP del Resumen — corrección posterior
+
+La barra del promedio y la serie temporal buscaban `ce`, aunque tanto Core como
+el adapter legacy presentan ese sensor con la clave `orp`. Corregidas ambas
+referencias en la vista; API, datos y unidades permanecen intactos.
+Regresión ejecuta las funciones reales del gráfico con el contrato `orp` y
+comprueba carga inicial/actualización (incluido cero válido), en ambos temas:
+dos fallos antes del cambio, dos PASS después. `npm run test:dashboard` añadido
+a CI y verificador local. Prueba Laravel de carga de Chart.js PASS/5aserciones.
+Blade real, usuario QA no persistido, lecturas existentes de MariaDB y servidor
+localhost de solo GET: barra y línea ORP visibles, sin errores de consola.
+Evidencia privada `dashboard-orp-fixed.png`; servidor y pestaña QA cerrados.
+Sin escrituras a la DB, hardware ni push.
+
 ## Guía anterior recuperada y degradados — última revisión
 
 A petición del usuario se recuperó la «Guía de cultivo por especie» anterior

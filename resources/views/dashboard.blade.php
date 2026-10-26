@@ -698,7 +698,7 @@
 
             const barValues = [
                 chartNumber(averages.ph),
-                chartNumber(averages.ce),
+                chartNumber(averages.orp),
                 chartNumber(averages.tempAgua),
                 chartNumber(averages.tempAire),
                 chartNumber(averages.humAire),
@@ -788,7 +788,7 @@
                     },
                     {
                         label: 'ORP',
-                        data: datasets.ce || [],
+                        data: datasets.orp || [],
                         borderColor: '#d946ef',
                         backgroundColor: '#d946ef',
                         borderWidth: 2,

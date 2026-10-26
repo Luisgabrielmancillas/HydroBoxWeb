@@ -5,6 +5,7 @@
   "scripts": {
     "test:camera": "node --test tests/js/camera-media-security.test.js tests/js/scada-camera-lifecycle.test.js tests/js/app-startup.test.js",
     "test:styles": "node --test tests/js/frontend-style-build.test.js",
+    "test:dashboard": "node --test tests/js/dashboard-charts.test.js",
     "build": "vite build",
     "dev": "vite"
   },
