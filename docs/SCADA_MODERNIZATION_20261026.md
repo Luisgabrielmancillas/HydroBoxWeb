@@ -5,6 +5,58 @@ la presentación del SCADA conservando sus funciones. La maqueta se adaptó a
 Blade/Tailwind y al layout autenticado existente; no se ejecutó como aplicación
 independiente ni se añadieron dependencias, traducción, cuentas o servicios.
 
+## Corrección actual de recortes, distribución y feedback
+
+El usuario señaló halos y fondos blancos mal recortados en el tema oscuro.
+Se regeneraron con imagegen once componentes con transparencia real:
+`fan`, `lamp`, `nft-rack`, `reservoir`, `peristaltic-fg`, `peristaltic-fb`,
+`peristaltic-fm`, `tank-fg`, `tank-fb`, `tank-fm` y `water-pump`.
+Cada SVG mantiene su ruta pública y contiene ahora un WebP con canal alfa
+idéntico al PNG generado; no se simula transparencia mezclando con el fondo.
+Los [prompts y la procedencia de los recursos](SCADA_ASSET_PROMPTS_20261026.md)
+quedan documentados junto a esta implementación.
+
+La distribución actual tiene dos columnas: variables y **SCADA**. Se retiró
+la columna derecha de actuadores. El visor de cámara pertenece al panel SCADA,
+acoplado dentro del área central en escritorio y colocado después del lienzo
+cuando el ancho no permite mantenerlo sin invadir componentes.
+
+Seleccionar un componente abre sus detalles en un diálogo nativo, con los
+controles existentes y sus valores deseado/reportado/disponibilidad. Los usuarios
+de consulta pueden inspeccionar detalles, pero las acciones físicas continúan
+deshabilitadas y protegidas por los permisos existentes. La dosificación mantiene
+sus rutas, límites y UUID; no aparece otro scheduler, escritor ni cola.
+
+Ventilador y peristálticas vibran, el circuito de agua muestra flujo y la lámpara
+brilla solamente cuando `reported_state=1` y la disponibilidad es `online` o
+`legacy`. Apagado, estado desconocido, desconexión o dato desactualizado detienen
+el movimiento. Una orden distinta de lo reportado se identifica como **Pendiente**;
+el clic o un HTTP202 no fabrican confirmación física. `prefers-reduced-motion`
+desactiva el movimiento conservando texto y estados visibles.
+
+Pruebas: suite completa **615 pruebas Laravel / 5002 aserciones**. Tras el último
+ajuste se repitió la focal SCADA (**9 pruebas / 112 aserciones**) y pasaron
+**32 pruebas frontend** en total (23 de cámara/arranque/SCADA, 7 de estilos y 2
+de gráficas). Vite y Pint sobre el PHP modificado también pasan. La revisión
+Pint global detecta diferencias de formato en archivos ajenos a este cambio;
+no se reformatea esa superficie durante la corrección visual del SCADA.
+Se verificaron estados ON, OFF y pendientes con fixtures: solo ON disponible
+activa las animaciones. La cámara no invade el depósito y no hay desbordamiento
+horizontal a 1920, 1366, 768 y 390 px; los recursos cargan en ambos temas.
+En dosificación, los rechazos se muestran dentro del modal, Tab/Shift+Tab
+conservan el foco dentro de los controles visibles y Escape devuelve el foco
+al componente. También se verificaron una solicitud aceptada simulada y los
+seis controles deshabilitados para un usuario de consulta.
+Evidencias privadas: `.artifacts/scada-cleanup-20261026/` contiene capturas
+`scada-dark.png`/`scada-light.png`, verificaciones UI/alfa y originales generados.
+La revisión UI usa Blade real, lecturas existentes de MariaDB y usuarios QA no
+persistidos; los POST se interceptan con respuestas simuladas. No hay órdenes
+físicas ni escrituras en la base del usuario. Desktop/offline y #27 permanecen
+pausados en su checkpoint; no se adelanta A19–A21 ni se autoriza push/despliegue.
+
+Los apartados siguientes registran la primera integración, anterior a esta
+corrección, y conservan sus evidencias históricas.
+
 ## Presentación e integración
 
 - Panel izquierdo con las seis variables, rangos, estados alto/bajo/límite/

@@ -59,6 +59,137 @@ function harness({ location = '/resource/1', apiGate, mediaGate } = {}) {
         close: () => vm.runInContext('closeCameraSession()', context) };
 }
 
+function motionHarness() {
+    const tagText = { textContent: '' };
+    const tag = { dataset: { diagramActuator: 'fan', diagramLabel: 'FAN' }, querySelector: () => tagText };
+    const visual = { dataset: { actuatorVisual: 'fan' } };
+    const context = vm.createContext({
+        document: {
+            querySelectorAll(selector) {
+                if (selector === '[data-diagram-actuator]') return [tag];
+                if (selector === '[data-actuator-visual]') return [visual];
+                return [];
+            },
+            getElementById() { return null; },
+        },
+    });
+    const blade = readFileSync(new URL('../../resources/views/Dashboard/ScadaView/scada.blade.php', import.meta.url), 'utf8');
+    const source = blade.slice(blade.indexOf('function scadaActuatorPresentation'), blade.indexOf('const componentDialog'));
+    vm.runInContext(source, context);
+    return {
+        tag, visual, tagText,
+        sync(state) { context.states = state === undefined ? {} : { fan: state }; vm.runInContext('syncScadaDiagramStates(states)', context); },
+    };
+}
+
+test('control feedback is visible inside the open component dialog and late responses cannot overwrite another component', () => {
+    const classes = () => {
+        const names = new Set(['hidden']);
+        return { add: (...values) => values.forEach(v => names.add(v)), remove: (...values) => values.forEach(v => names.delete(v)), contains: name => names.has(name) };
+    };
+    const dialog = { open: true };
+    const page = { textContent: '', classList: classes() };
+    const feedback = { textContent: '', dataset: { actuatorKey: 'fan' }, classList: classes(), closest: () => dialog };
+    const overlay = { classList: classes() };
+    const doseFeedback = { textContent: '', classList: classes(), closest: () => overlay };
+    const context = vm.createContext({ controlFeedback: page, document: { querySelectorAll: selector => selector === '[data-dose-feedback]' ? [doseFeedback] : [feedback] } });
+    const blade = readFileSync(new URL('../../resources/views/Dashboard/ScadaView/scada.blade.php', import.meta.url), 'utf8');
+    vm.runInContext(blade.slice(blade.indexOf('function showControlFeedback'), blade.indexOf('async function sendActuatorToggleToServer')), context);
+    vm.runInContext("showControlFeedback('Comando pendiente', false, 'fan')", context);
+    assert.equal(page.textContent, 'Comando pendiente');
+    assert.equal(feedback.textContent, 'Comando pendiente');
+    assert.equal(feedback.classList.contains('hidden'), false);
+    vm.runInContext("showControlFeedback('No fue posible registrar', true, 'fan')", context);
+    assert.equal(feedback.classList.contains('border-rose-200'), true);
+    feedback.dataset.actuatorKey = 'led_lamp';
+    feedback.textContent = '';
+    feedback.classList.add('hidden');
+    vm.runInContext("showControlFeedback('Respuesta tardía FAN', true, 'fan')", context);
+    assert.equal(feedback.textContent, '');
+    assert.equal(feedback.classList.contains('hidden'), true);
+    dialog.open = false;
+    vm.runInContext("showControlFeedback('Dosis pendiente')", context);
+    assert.equal(page.textContent, 'Dosis pendiente');
+    assert.equal(feedback.textContent, '');
+    assert.equal(doseFeedback.textContent, '');
+    overlay.classList.remove('hidden');
+    vm.runInContext("showControlFeedback('Dosis rechazada', true)", context);
+    assert.equal(doseFeedback.textContent, 'Dosis rechazada');
+    assert.equal(doseFeedback.classList.contains('hidden'), false);
+    assert.equal(doseFeedback.classList.contains('border-rose-200'), true);
+    vm.runInContext("showControlFeedback('Respuesta tardía FAN', true, 'fan')", context);
+    assert.equal(doseFeedback.textContent, 'Dosis rechazada');
+});
+
+test('dosing keeps keyboard focus inside the visible modal and ignores hidden tab panels', () => {
+    const document = { activeElement: null };
+    const element = visible => ({ getClientRects: () => visible ? [{}] : [], focus() { document.activeElement = this; } });
+    const first = element(true), hidden = element(false), last = element(true);
+    let visible = true, closed = 0;
+    const doseOverlay = { classList: { contains: () => !visible }, querySelectorAll: () => [first, hidden, last], contains: target => [first, hidden, last].includes(target) };
+    const context = vm.createContext({ document, doseOverlay, closeDoseModal: () => { closed++; } });
+    const blade = readFileSync(new URL('../../resources/views/Dashboard/ScadaView/scada.blade.php', import.meta.url), 'utf8');
+    const start = blade.indexOf('function handleDoseModalKeydown');
+    vm.runInContext(blade.slice(start, blade.indexOf('\n            if (doseOverlay)', start)), context);
+    const press = (key, shiftKey = false) => {
+        const event = { key, shiftKey, prevented: false, preventDefault() { this.prevented = true; } };
+        context.event = event;
+        vm.runInContext('handleDoseModalKeydown(event)', context);
+        return event;
+    };
+    document.activeElement = last;
+    assert.equal(press('Tab').prevented, true);
+    assert.equal(document.activeElement, first);
+    press('Tab', true);
+    assert.equal(document.activeElement, last);
+    document.activeElement = {};
+    press('Tab');
+    assert.equal(document.activeElement, first);
+    assert.equal(press('Escape').prevented, true);
+    assert.equal(closed, 1);
+    visible = false;
+    assert.equal(press('Tab').prevented, false);
+    press('Escape');
+    assert.equal(closed, 1);
+});
+
+test('an unconfirmed ON request is pending and never animates an unreported actuator', () => {
+    const h = motionHarness();
+    h.sync({ desired_state: 1, reported_state: null, desired_changed_at: '2026-10-26T12:00:00Z', availability_key: 'online' });
+    assert.equal(h.tag.dataset.state, 'unknown');
+    assert.equal(h.tag.dataset.pending, 'true');
+    assert.equal(h.visual.dataset.motion, 'inactive');
+    assert.match(h.tagText.textContent, /Sin dato.*Pendiente/);
+});
+
+test('reported ON animates while an OFF request stays pending until physical confirmation', () => {
+    const h = motionHarness();
+    h.sync({ desired_state: 0, reported_state: 1, availability_key: 'online' });
+    assert.equal(h.visual.dataset.motion, 'active');
+    assert.equal(h.tag.dataset.pending, 'true');
+    h.sync({ desired_state: 0, reported_state: 0, availability_key: 'online' });
+    assert.equal(h.visual.dataset.motion, 'inactive');
+    assert.equal(h.tag.dataset.pending, 'false');
+    assert.equal(h.tag.dataset.state, 'off');
+});
+
+for (const availability of ['offline', 'stale', 'unknown']) {
+    test(`last reported ON cannot animate a device whose availability is ${availability}`, () => {
+        const h = motionHarness();
+        h.sync({ desired_state: 1, reported_state: 1, availability_key: availability });
+        assert.equal(h.visual.dataset.motion, 'inactive');
+    });
+}
+
+test('an empty initial snapshot is unknown rather than a fabricated pending command', () => {
+    const h = motionHarness();
+    h.sync({ desired_state: 0, reported_state: null, desired_changed_at: null, availability_key: 'unknown' });
+    assert.equal(h.visual.dataset.motion, 'inactive');
+    assert.equal(h.tag.dataset.pending, 'false');
+    h.sync(undefined);
+    assert.equal(h.tag.dataset.state, 'unknown');
+});
+
 test('actual SCADA script rejects an adversarial Location without leaking its media bearer', async () => {
     const h = harness({ location: 'https://evil.invalid/steal' });
     await h.connect();

@@ -259,6 +259,21 @@ test('modern SCADA keeps viewer controls disabled and uses the canonical lamp ke
     expect($xpath->query('//*[@data-diagram-actuator="led_lamp"]')->length)->toBe(1);
 });
 
+test('SCADA places the camera in the central panel and exposes controls through component details', function () {
+    bindScadaSnapshot(scadaSnapshot());
+    bindScadaControl();
+    $html = $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/scada')->assertOk()->getContent();
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    $xpath = new DOMXPath($dom);
+    expect($xpath->query('//aside[contains(@class,"scada-control-panel")]')->length)->toBe(0)
+        ->and($xpath->query('//section[contains(@class,"scada-diagram-panel")]//*[@id="cameraToggle"]')->length)->toBe(1)
+        ->and($xpath->query('//section[contains(@class,"scada-diagram-panel")]//h2[text()="SCADA"]')->length)->toBe(1)
+        ->and($xpath->query('//dialog[@id="scadaComponentDialog"]//*[@data-actuator-summary="fan"]')->length)->toBe(1)
+        ->and($xpath->query('//*[@data-actuator-visual="fan"]')->length)->toBe(1)
+        ->and($xpath->query('//*[@data-actuator-visual="water_pump"]')->length)->toBe(2);
+});
+
 test('Core SCADA mutations accept logical idempotent intents without legacy ids', function () {
     bindScadaSnapshot(scadaSnapshot());
     $gateway = bindScadaControl();

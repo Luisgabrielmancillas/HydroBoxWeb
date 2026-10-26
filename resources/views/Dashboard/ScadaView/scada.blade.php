@@ -28,6 +28,8 @@
             </div>
 
             <div class="p-6">
+                <p data-dose-feedback role="status" aria-live="polite"
+                   class="hidden mb-5 rounded-2xl border px-4 py-3 text-sm font-semibold"></p>
                 <div class="mb-5 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
                     <button id="doseTabAuto"
                             type="button"
@@ -407,21 +409,28 @@
                 return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
             }
 
-            function showControlFeedback(message, isError = false) {
-                if (!controlFeedback) return;
-
-                controlFeedback.textContent = message;
-                controlFeedback.classList.remove(
-                    'hidden',
-                    'border-cyan-200', 'bg-cyan-50', 'text-cyan-800',
-                    'dark:border-cyan-800', 'dark:bg-cyan-950/40', 'dark:text-cyan-200',
-                    'border-rose-200', 'bg-rose-50', 'text-rose-800',
-                    'dark:border-rose-800', 'dark:bg-rose-950/40', 'dark:text-rose-200'
-                );
-                controlFeedback.classList.add(...(isError
-                    ? ['border-rose-200', 'bg-rose-50', 'text-rose-800', 'dark:border-rose-800', 'dark:bg-rose-950/40', 'dark:text-rose-200']
-                    : ['border-cyan-200', 'bg-cyan-50', 'text-cyan-800', 'dark:border-cyan-800', 'dark:bg-cyan-950/40', 'dark:text-cyan-200']
-                ));
+            function showControlFeedback(message, isError = false, actuatorKey = null) {
+                const targets = controlFeedback ? [controlFeedback] : [];
+                document.querySelectorAll('[data-control-feedback]').forEach(feedback => {
+                    if (feedback.closest('dialog')?.open && (!actuatorKey || feedback.dataset.actuatorKey === actuatorKey)) targets.push(feedback);
+                });
+                if (!actuatorKey) document.querySelectorAll('[data-dose-feedback]').forEach(feedback => {
+                    if (!feedback.closest('#doseModalOverlay')?.classList.contains('hidden')) targets.push(feedback);
+                });
+                targets.forEach(feedback => {
+                    feedback.textContent = message;
+                    feedback.classList.remove(
+                        'hidden',
+                        'border-cyan-200', 'bg-cyan-50', 'text-cyan-800',
+                        'dark:border-cyan-800', 'dark:bg-cyan-950/40', 'dark:text-cyan-200',
+                        'border-rose-200', 'bg-rose-50', 'text-rose-800',
+                        'dark:border-rose-800', 'dark:bg-rose-950/40', 'dark:text-rose-200'
+                    );
+                    feedback.classList.add(...(isError
+                        ? ['border-rose-200', 'bg-rose-50', 'text-rose-800', 'dark:border-rose-800', 'dark:bg-rose-950/40', 'dark:text-rose-200']
+                        : ['border-cyan-200', 'bg-cyan-50', 'text-cyan-800', 'dark:border-cyan-800', 'dark:bg-cyan-950/40', 'dark:text-cyan-200']
+                    ));
+                });
             }
 
             async function sendActuatorToggleToServer(actuatorId, actuatorKey, isOn) {
@@ -450,7 +459,7 @@
                     });
                     const result = await response.json().catch(() => ({}));
                     if (!response.ok || !result.ok) {
-                        showControlFeedback(result.message || 'No fue posible registrar el comando.', true);
+                        showControlFeedback(result.message || 'No fue posible registrar el comando.', true, actuatorKey);
                         await refreshActuatorStates();
                         return false;
                     }
@@ -459,12 +468,14 @@
                         result.message || (controlMode === 'core'
                             ? 'Comando registrado como pendiente; todavía no existe ACK físico.'
                             : 'Comando enviado mediante el control legacy.'),
+                        false,
+                        actuatorKey,
                     );
                     await refreshActuatorStates();
                     return true;
                 } catch (e) {
                     console.error('Error enviando toggle actuador:', e);
-                    showControlFeedback('No fue posible registrar el comando.', true);
+                    showControlFeedback('No fue posible registrar el comando.', true, actuatorKey);
                     await refreshActuatorStates();
                     return false;
                 }
@@ -621,6 +632,11 @@
 
                 clearDoseMlError();
 
+                doseOverlay?.querySelectorAll('[data-dose-feedback]').forEach(feedback => {
+                    feedback.textContent = '';
+                    feedback.classList.add('hidden');
+                });
+
                 if (doseAutoInfo) {
                     doseAutoInfo.textContent = 'La programación se gestiona con las automatizaciones del sistema. Esta vista no confirma una próxima ejecución.';
                 }
@@ -647,8 +663,29 @@
                 }
 
                 if (doseOverlay) {
+                    const wasVisible = !doseOverlay.classList.contains('hidden');
                     doseOverlay.classList.add('hidden');
                     doseOverlay.classList.remove('flex');
+                    if (wasVisible) componentTrigger?.focus({ preventScroll: true });
+                }
+            }
+
+            function handleDoseModalKeydown(event) {
+                if (!doseOverlay || doseOverlay.classList.contains('hidden')) return;
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeDoseModal();
+                    return;
+                }
+                if (event.key !== 'Tab') return;
+                const focusable = Array.from(doseOverlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]'))
+                    .filter(element => element.getClientRects().length > 0);
+                if (!focusable.length) { event.preventDefault(); return; }
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                if (!doseOverlay.contains(document.activeElement) || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+                    event.preventDefault();
+                    (event.shiftKey ? last : first).focus();
                 }
             }
 
@@ -1033,16 +1070,34 @@
                 });
             }
 
+            function scadaActuatorPresentation(state) {
+                const reported = state?.reported_state;
+                const desired = state?.desired_state;
+                const known = reported === 0 || reported === 1;
+                const desiredKnown = desired === 0 || desired === 1;
+                const available = ['online', 'legacy'].includes(state?.availability_key);
+                return {
+                    state: !known ? 'unknown' : reported === 1 ? 'on' : 'off',
+                    label: !known ? 'Sin dato' : reported === 1 ? 'On' : 'Off',
+                    pending: desiredKnown && desired !== reported && (known || !!state?.desired_changed_at),
+                    motion: reported === 1 && available ? 'active' : 'inactive',
+                };
+            }
+
             function syncScadaDiagramStates(states) {
                 document.querySelectorAll('[data-diagram-actuator]').forEach(tag => {
-                    const reported = states[tag.dataset.diagramActuator]?.reported_state;
-                    const known = reported === 0 || reported === 1;
-                    tag.dataset.state = !known ? 'unknown' : reported === 1 ? 'on' : 'off';
-                    tag.querySelector('span').textContent = `${tag.dataset.diagramLabel}: ${!known ? 'Sin dato' : reported === 1 ? 'On' : 'Off'}`;
+                    const presentation = scadaActuatorPresentation(states[tag.dataset.diagramActuator]);
+                    tag.dataset.state = presentation.state;
+                    tag.dataset.pending = String(presentation.pending);
+                    tag.querySelector('span').textContent = `${tag.dataset.diagramLabel}: ${presentation.label}${presentation.pending ? ' · Pendiente' : ''}`;
+                });
+                document.querySelectorAll('[data-actuator-visual]').forEach(visual => {
+                    visual.dataset.motion = scadaActuatorPresentation(states[visual.dataset.actuatorVisual]).motion;
                 });
                 document.querySelectorAll('[data-scada-target]').forEach(button => {
                     const target = document.getElementById(button.dataset.scadaTarget);
-                    button.disabled = !target || target.disabled || !canControlActuators;
+                    // Viewing component details is allowed; its action still enforces its role.
+                    button.disabled = !target;
                 });
                 const equipment = document.getElementById('scadaEquipmentStatus');
                 const list = Object.values(states);
@@ -1050,15 +1105,39 @@
                 if (equipment) equipment.textContent = online > 0 ? `${online} actuadores en línea` : list.some(s => s.availability_key === 'offline') ? 'Equipo fuera de línea' : 'Equipo: sin confirmar';
             }
 
+            const componentDialog = document.getElementById('scadaComponentDialog');
+            let componentTrigger = null;
             document.querySelectorAll('[data-scada-target]').forEach(button => button.addEventListener('click', () => {
+                if (doseOverlay && !doseOverlay.classList.contains('hidden')) return;
                 const target = document.getElementById(button.dataset.scadaTarget);
-                if (canControlActuators && target && !target.disabled) target.click();
+                if (!target || !componentDialog) return;
+                componentTrigger = button;
+                const controls = componentDialog.querySelectorAll('[data-component-control]');
+                controls.forEach(control => control.hidden = control.dataset.componentControl !== button.dataset.scadaTarget);
+                const selected = componentDialog.querySelector(`[data-component-control="${button.dataset.scadaTarget}"]`);
+                componentDialog.querySelectorAll('[data-control-feedback]').forEach(feedback => {
+                    feedback.textContent = '';
+                    feedback.classList.add('hidden');
+                    feedback.dataset.actuatorKey = target.dataset.actuatorKey || lampActuatorKey;
+                });
+                document.getElementById('scadaComponentTitle').textContent = selected?.dataset.componentName || 'Componente';
+                componentDialog.showModal();
+                if (!target.disabled) target.focus();
+            }));
+            document.querySelector('[data-close-component]')?.addEventListener('click', () => componentDialog?.close());
+            componentDialog?.addEventListener('click', event => { if (event.target === componentDialog) componentDialog.close(); });
+            componentDialog?.addEventListener('close', () => {
+                if (doseOverlay?.classList.contains('hidden')) componentTrigger?.focus({ preventScroll: true });
+            });
+            [bd1Toggle, bd2Toggle, bd3Toggle].forEach(button => button?.addEventListener('click', () => {
+                if (componentDialog?.open) componentDialog.close();
+                if (!doseOverlay?.classList.contains('hidden')) doseTabAuto?.focus();
             }));
             document.querySelectorAll('[data-open-camera]').forEach(button => button.addEventListener('click', () => {
                 document.getElementById('cameraToggle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 cameraConnect?.focus({ preventScroll: true });
             }));
-            document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDoseModal(); });
+            document.addEventListener('keydown', handleDoseModalKeydown);
             if (cameraText) new MutationObserver(() => {
                 document.querySelectorAll('[data-camera-diagram]').forEach(el => el.textContent = cameraText.textContent);
             }).observe(cameraText, { childList: true });

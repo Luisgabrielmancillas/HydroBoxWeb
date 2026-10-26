@@ -8,10 +8,10 @@
 
               <!-- circuito NFT / retorno -->
               <path class="pipe-outline" d="M414 235 H387 C378 235 371 242 371 251 V406 C371 414 377 419 385 419 H566 C575 419 580 425 580 433 V486"/>
-              <path class="pipe-water" d="M414 235 H387 C378 235 371 242 371 251 V406 C371 414 377 419 385 419 H566 C575 419 580 425 580 433 V486"/>
+              <path class="pipe-water" data-actuator-visual="water_pump" d="M414 235 H387 C378 235 371 242 371 251 V406 C371 414 377 419 385 419 H566 C575 419 580 425 580 433 V486"/>
 
               <path class="pipe-outline" d="M835 235 H849 C858 235 865 242 865 251 V405 C865 414 859 419 849 419 H659 C650 419 644 425 644 434 V486"/>
-              <path class="pipe-water" d="M835 235 H849 C858 235 865 242 865 251 V405 C865 414 859 419 849 419 H659 C650 419 644 425 644 434 V486"/>
+              <path class="pipe-water" data-actuator-visual="water_pump" d="M835 235 H849 C858 235 865 242 865 251 V405 C865 414 859 419 849 419 H659 C650 419 644 425 644 434 V486"/>
 
 
               <!-- flechas de flujo, integradas sobre la tubería -->
@@ -43,8 +43,8 @@
               <path class="ctrl-line purple" data-wire="fm"/>
             </svg>
 
-            <img class="asset fan" src="{{ asset('images/scada-modern/fan.svg') }}" alt="Ventilador">
-            <img class="asset lamp" src="{{ asset('images/scada-modern/lamp.svg') }}" alt="Lámpara de cultivo">
+            <img class="asset fan" data-actuator-visual="fan" src="{{ asset('images/scada-modern/fan.svg') }}" alt="Ventilador">
+            <img class="asset lamp" data-actuator-visual="{{ $lampKey }}" src="{{ asset('images/scada-modern/lamp.svg') }}" alt="Lámpara de cultivo">
             <img class="asset camera" src="{{ asset('images/scada-modern/camera-real.png') }}" alt="Cámara Logitech">
             <img class="asset jetson" src="{{ asset('images/scada-modern/jetson-nano.png') }}" alt="Jetson · Edge">
             <img class="asset arduino" src="{{ asset('images/scada-modern/arduino-nano-real.png') }}" alt="Arduino · I/O">
@@ -54,9 +54,9 @@
             <img class="asset tank tank-fg" src="{{ asset('images/scada-modern/tank-fg.svg') }}" alt="FloraGro">
             <img class="asset tank tank-fb" src="{{ asset('images/scada-modern/tank-fb.svg') }}" alt="FloraBloom">
             <img class="asset tank tank-fm" src="{{ asset('images/scada-modern/tank-fm.svg') }}" alt="FloraMicro">
-            <img class="asset peri peri-fg" src="{{ asset('images/scada-modern/peristaltic-fg.svg') }}" alt="Bomba dosificadora BD3">
-            <img class="asset peri peri-fb" src="{{ asset('images/scada-modern/peristaltic-fb.svg') }}" alt="Bomba dosificadora BD2">
-            <img class="asset peri peri-fm" src="{{ asset('images/scada-modern/peristaltic-fm.svg') }}" alt="Bomba dosificadora BD1">
+            <img class="asset peri peri-fg" data-actuator-visual="flora_grow_pump" src="{{ asset('images/scada-modern/peristaltic-fg.svg') }}" alt="Bomba dosificadora BD3">
+            <img class="asset peri peri-fb" data-actuator-visual="flora_bloom_pump" src="{{ asset('images/scada-modern/peristaltic-fb.svg') }}" alt="Bomba dosificadora BD2">
+            <img class="asset peri peri-fm" data-actuator-visual="flora_micro_pump" src="{{ asset('images/scada-modern/peristaltic-fm.svg') }}" alt="Bomba dosificadora BD1">
 
             <button type="button" class="tag fan-tag" data-scada-target="fanToggle" data-diagram-actuator="fan" data-diagram-label="FAN"><i></i><span>FAN: Sin dato</span></button>
             <button type="button" class="tag lamp-tag" data-scada-target="lampToggle" data-diagram-actuator="{{ $lampKey }}" data-diagram-label="Lámpara"><i></i><span>Lámpara: Sin dato</span></button>
@@ -80,7 +80,7 @@
             <div class="tag water-tag orp" data-scada-sensor="orp">Sin datos</div>
             <div class="tag water-tag level" data-scada-sensor="ultrasonico">Sin datos</div>
 
-<div id="lighting" class="scada-lamp-glow hidden"></div>
+<div id="lighting" class="scada-lamp-glow hidden" data-actuator-visual="{{ $lampKey }}"></div>
 <button type="button" class="scada-hit fan" data-scada-target="fanToggle" aria-label="Ventilador"></button>
 <button type="button" class="scada-hit lamp" data-scada-target="lampToggle" aria-label="Lámpara"></button>
 <button type="button" class="scada-hit reservoir" data-scada-target="baToggle" aria-label="Bomba de agua"></button>

@@ -28,29 +28,29 @@
             @include('Dashboard.ScadaView._sensors-block', ['scadaSnapshot' => $scadaSnapshot])
         </div>
         <section class="scada-diagram-panel" aria-label="Diagrama SCADA hidropónico">
-            <div class="scada-diagram-heading"><h2>El cultivo y sus componentes</h2><span>Estado reportado por el equipo</span></div>
-            <div class="scada-diagram-viewport">
-                @include('Dashboard.ScadaView._diagram')
+            <div class="scada-diagram-heading"><h2>SCADA</h2><span>Estado reportado por el equipo</span></div>
+            <div class="scada-central-content">
+                <div class="scada-diagram-viewport">
+                    @include('Dashboard.ScadaView._diagram')
+                </div>
+                <div class="scada-camera-dock">
+                    @include('Dashboard.ScadaView._camera-panel')
+                </div>
             </div>
-            <p class="scada-diagram-note">Selecciona un actuador en el diagrama o en el panel lateral. Los colores indican su estado reportado.</p>
+            <p class="scada-diagram-note">Selecciona un componente para consultar su estado o utilizar sus controles. La animación indica un encendido reportado por un equipo disponible; «Pendiente» es una orden aún sin confirmar.</p>
         </section>
-        <aside class="scada-control-panel" aria-label="Actuadores y cámara">
-            <h2>Actuadores <i class="ri-settings-3-line" aria-hidden="true"></i></h2>
-            <p class="scada-control-caption">{{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control mediante intents Core' }}</p>
-            <div class="scada-actuator-list">
-                @foreach($devices as $device)
-                    @include('Dashboard.ScadaView._actuator-control', ['device' => $device])
-                @endforeach
-                <button type="button" class="scada-camera-row" data-open-camera><img src="{{ asset('images/scada-modern/camera-real.png') }}" alt=""><span><b>Cámara del cultivo</b><small>Ver transmisión</small></span><i class="ri-arrow-right-s-line" aria-hidden="true"></i></button>
-            </div>
-            <section class="scada-dosing-panel" aria-label="Dosificación">
-                <h3>Dosificación <small>Peristálticas</small></h3>
-                @foreach($dosers as $device)
-                    @include('Dashboard.ScadaView._actuator-control', ['device' => $device])
-                @endforeach
-            </section>
-            <p class="scada-state-note">Deseado es la orden solicitada. Reportado es la última respuesta del equipo; una solicitud pendiente no confirma ejecución.</p>
-            @include('Dashboard.ScadaView._camera-panel')
-        </aside>
     </div>
+    <dialog id="scadaComponentDialog" class="scada-component-dialog" aria-labelledby="scadaComponentTitle">
+        <div class="scada-component-heading"><h2 id="scadaComponentTitle">Componente</h2><button type="button" data-close-component aria-label="Cerrar controles del componente">✕</button></div>
+        <p class="scada-control-caption">{{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control mediante intents Core' }}</p>
+        <div class="scada-component-content">
+            <div data-control-feedback role="status" aria-live="polite" aria-atomic="true" class="hidden scada-feedback"></div>
+            @foreach(array_merge($devices, $dosers) as $device)
+                <div hidden data-component-control="{{ $device['id'] }}Toggle" data-component-name="{{ $device['name'] }}">
+                    @include('Dashboard.ScadaView._actuator-control', ['device' => $device])
+                </div>
+            @endforeach
+        </div>
+        <p class="scada-state-note">Deseado es la orden solicitada. Reportado es la última respuesta del equipo; una solicitud pendiente no confirma ejecución.</p>
+    </dialog>
 </div>
