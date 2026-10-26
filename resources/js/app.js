@@ -2,6 +2,7 @@ import './bootstrap';
 
 import Alpine from 'alpinejs';
 import * as cameraMediaSecurity from './camera-media-security';
+import { initializeThemeToggle } from './theme-toggle';
 
 window.HydroBoxCameraMedia = Object.freeze(cameraMediaSecurity);
 
@@ -13,26 +14,11 @@ Alpine.start();
 // Año en footer (opcional)
 document.getElementById('y') && (document.getElementById('y').textContent = new Date().getFullYear());
 
-// Conector del theme-toggle (si usas botones con data-theme-toggle)
-(function () {
-function syncIcon(btn) {
-    const isDark = document.documentElement.classList.contains('dark');
-    btn.querySelector('[data-theme-sun]')?.classList.toggle('hidden', isDark);
-    btn.querySelector('[data-theme-moon]')?.classList.toggle('hidden', !isDark);
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeThemeToggle, { once: true });
+} else {
+    initializeThemeToggle();
 }
-function bindToggle(btn) {
-    syncIcon(btn);
-    btn.addEventListener('click', () => {
-    const el = document.documentElement;
-    const nowDark = el.classList.toggle('dark');
-    localStorage.setItem('theme', nowDark ? 'dark' : 'light');
-    document.querySelectorAll('[data-theme-toggle]').forEach(syncIcon);
-    });
-}
-document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-theme-toggle]').forEach(bindToggle);
-});
-})();
 
 (function () {
 const btn = document.getElementById('scrollTopBtn');

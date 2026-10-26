@@ -4,7 +4,7 @@
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16 items-center">
-            <div class="flex items-center gap-6">
+            <div class="flex min-w-0 items-center gap-6">
                 @php
                     $user = auth()->user();
 
@@ -28,7 +28,7 @@
 
                 <!-- Tabs (Desktop) -->
                 @auth
-                <div class="hidden sm:flex items-center">
+                <div class="hidden xl:flex items-center">
                     <div class="flex items-center gap-2 bg-gray-100/70 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl p-1">
                         <a href="{{ route('scada.index') }}"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
@@ -131,40 +131,8 @@
             
 
             <!-- Right side (Desktop) -->
-            <div class="hidden sm:flex sm:items-center sm:space-x-3 relative">
+            <div class="hidden shrink-0 xl:flex xl:items-center xl:space-x-3 relative">
                 @auth
-                <!-- 🌐 Selector de idioma (escritorio) -->
-                <div class="relative">
-                    <button id="btn-traducir"
-                            class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
-                        🌐 <span id="btn-traducir-text" class="text-sm"></span>
-                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 011.08 1.04l-4.25 4.25a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                        </svg>
-                    </button>
-
-                    <!-- Menú de idiomas (escritorio) -->
-                    <div id="menu-idiomas"
-                         class="absolute right-0 mt-2 w-40 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-2 hidden">
-                        <button data-lang="es"
-                                class="block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
-                            Español 🇪🇸
-                        </button>
-                        <button data-lang="en"
-                                class="block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
-                            English 🇬🇧
-                        </button>
-                        <button data-lang="fr"
-                                class="block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
-                            Français 🇫🇷
-                        </button>
-                        <button data-lang="de"
-                                class="block w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
-                            Deutsch 🇩🇪
-                        </button>
-                    </div>
-                </div>
-
                 <!-- 🔔 Botón de notificaciones -->
                 <div class="relative" id="noti-container">
                     <button id="btn-notificaciones"
@@ -186,9 +154,9 @@
                 <x-theme-toggle />
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
-                        <button
+                        <button type="button" aria-haspopup="true" :aria-expanded="open.toString()"
                             class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-600 dark:text-gray-300 bg-white/60 dark:bg-gray-800/60 hover:text-gray-900 dark:hover:text-white focus:outline-hidden transition">
-                            <div>{{ Auth::user()->name }}</div>
+                            <div class="max-w-40 truncate">{{ Auth::user()->name }}</div>
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd"
@@ -202,10 +170,10 @@
                         <x-dropdown-link :href="route('profile.edit')">Perfil</x-dropdown-link>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
-                            <x-dropdown-link :href="route('logout')"
-                                             onclick="event.preventDefault(); this.closest('form').submit();">
+                            <button type="submit"
+                                    class="block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-hidden focus:bg-gray-100 dark:focus:bg-gray-800 transition duration-150 ease-in-out">
                                 Cerrar sesión
-                            </x-dropdown-link>
+                            </button>
                         </form>
                     </x-slot>
                 </x-dropdown>
@@ -213,8 +181,10 @@
             </div>
 
             <!-- Botón menú móvil -->
-            <div class="-me-2 flex items-center sm:hidden">
-                <button @click="open = !open"
+            <div class="-me-2 flex shrink-0 items-center gap-2 xl:hidden">
+                <x-theme-toggle />
+                <button type="button" @click="open = !open" aria-label="Abrir menú de navegación"
+                        :aria-expanded="open.toString()" aria-controls="responsive-navigation"
                         class="inline-flex items-center justify-center p-2 rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-hidden transition">
                     <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
                         <path :class="{ 'hidden': open, 'inline-flex': !open }"
@@ -230,7 +200,7 @@
     </div>
 
     <!-- Menú móvil -->
-    <div :class="{ 'block': open, 'hidden': !open }" class="hidden sm:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
+    <div id="responsive-navigation" :class="{ 'block': open, 'hidden': !open }" class="hidden xl:hidden bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
         <div class="pt-2 pb-3 space-y-1">
             <a href="{{ route('scada.index') }}"
             class="block pl-3 pr-4 py-2 border-l-4 text-base font-medium 
@@ -266,19 +236,6 @@
             @endif
         </div>
 
-        <!-- Selector de idioma en móvil -->
-        <div class="px-4 py-2 border-t border-gray-200 dark:border-gray-700">
-            <div class="flex items-center justify-between">
-                <div class="text-sm font-medium text-gray-700 dark:text-gray-200">Idioma</div>
-                <div class="flex items-center gap-2">
-                    <button data-lang="es" class="px-2 py-1 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700">ES 🇪🇸</button>
-                    <button data-lang="en" class="px-2 py-1 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700">EN 🇬🇧</button>
-                    <button data-lang="fr" class="px-2 py-1 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700">FR 🇫🇷</button>
-                    <button data-lang="de" class="px-2 py-1 rounded-md text-sm hover:bg-gray-100 dark:hover:bg-gray-700">DE 🇩🇪</button>
-                </div>
-            </div>
-        </div>
-
         <!-- Menú usuario en móvil -->
         @auth
         <div class="pt-4 pb-1 border-t border-gray-200 dark:border-gray-700">
@@ -292,19 +249,15 @@
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <x-responsive-nav-link :href="route('logout')"
-                                           onclick="event.preventDefault(); this.closest('form').submit();">
+                    <button type="submit"
+                            class="block w-full pl-3 pr-4 py-2 border-l-4 border-transparent text-start text-base font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-hidden transition duration-150 ease-in-out">
                         Cerrar sesión
-                    </x-responsive-nav-link>
+                    </button>
                 </form>
             </div>
         </div>
         @endauth
 
-        <!-- Theme toggle in mobile (reuse your component) -->
-        <div class="px-4 py-3 border-t border-gray-200 dark:border-gray-700">
-            <x-theme-toggle />
-        </div>
     </div>
 
 

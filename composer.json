@@ -8,7 +8,6 @@
     "require": {
         "php": "^8.2",
         "barryvdh/laravel-dompdf": "^3.1",
-        "google/cloud-translate": "^2.1",
         "kitloong/laravel-migrations-generator": "^7.2",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
@@ -16,8 +15,7 @@
         "munafio/chatify": "^1.6",
         "php-mqtt/client": "^2.3",
         "pusher/pusher-php-server": "^7.2",
-        "reliese/laravel": "^1.4",
-        "stichoza/google-translate-php": "^5.3"
+        "reliese/laravel": "^1.4"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

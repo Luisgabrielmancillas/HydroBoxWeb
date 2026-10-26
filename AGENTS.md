@@ -12,7 +12,9 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 ## Stack real auditado
 
 - PHP `^8.2`, Laravel `^12`, Blade, Tailwind, Alpine y Vite.
-- Sanctum, Chatify, Google Translate, DomPDF y `php-mqtt/client` están declarados.
+- Sanctum, Chatify, DomPDF y `php-mqtt/client` están declarados. Traducción externa
+  retirada por solicitud del usuario (2026-10-25), incluyendo selector, observador,
+  endpoint y dependencias exclusivas; conservar las traducciones internas de Laravel.
 - Pest/PHPUnit en `tests/`; scripts Composer `dev` y `test`; scripts npm `dev` y `build`.
 - Modelos y 23 migraciones actuales usan esquema legacy (`actuadores`, `sensores`, `config_sensores`, `registro_mediciones`, `seleccion_hortalizas`, etc.).
 - Hay rutas API/MQTT legacy **TRANSITIONAL** y una API central `/api/v1`

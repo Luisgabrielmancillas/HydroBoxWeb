@@ -9,7 +9,6 @@ use App\Http\Controllers\HortalizasController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScadaController;
-use App\Http\Controllers\TranslateController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -46,9 +45,6 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
     Route::get('/comparacion', [ComparacionController::class, 'index'])->name('comparacion');
     Route::get('/comparacion/block', [ComparacionController::class, 'block'])->name('comparacion.block');
 
-    Route::post('/traducir', [TranslateController::class, 'traducir'])
-        ->middleware('throttle:web-utility')
-        ->name('traducir');
     Route::get('/notificaciones', [NotificacionController::class, 'obtenerNotificaciones'])
         ->middleware('throttle:web-utility')
         ->name('notificaciones.obtener');

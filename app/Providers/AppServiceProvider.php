@@ -27,10 +27,8 @@ use App\Services\Scada\LegacyScadaControlGateway;
 use App\Services\Scada\LegacyScadaDataSource;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -137,11 +135,6 @@ class AppServiceProvider extends ServiceProvider
             if (! empty($to)) {
                 Mail::alwaysTo($to);
             }
-        }
-
-        // 🔁 Mantener el idioma seleccionado en toda la sesión
-        if (Session::has('idioma')) {
-            App::setLocale(Session::get('idioma'));
         }
     }
 

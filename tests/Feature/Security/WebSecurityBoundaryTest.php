@@ -24,30 +24,16 @@ test('secure responses include HSTS', function () {
 
 test('legacy web utilities require an active verified session', function () {
     $this->getJson('/notificaciones')->assertUnauthorized();
-    $this->postJson('/traducir', [
-        'textos' => ['HydroBox'],
-        'idioma' => 'es',
-    ])->assertUnauthorized();
 });
 
-test('translation input is bounded before invoking the external provider', function () {
+test('removed translation module exposes no route for guests or authenticated users', function () {
+    expect(app('router')->has('traducir'))->toBeFalse();
+    $this->postJson('/traducir', ['textos' => ['HydroBox'], 'idioma' => 'en'])
+        ->assertStatus(405);
     $user = User::factory()->create();
-
     $this->actingAs($user)
-        ->postJson('/traducir', [
-            'textos' => array_fill(0, 51, 'bounded'),
-            'idioma' => 'es',
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['textos']);
-
-    $this->actingAs($user)
-        ->postJson('/traducir', [
-            'textos' => ['HydroBox'],
-            'idioma' => 'unsupported',
-        ])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['idioma']);
+        ->postJson('/traducir', ['textos' => ['HydroBox'], 'idioma' => 'en'])
+        ->assertStatus(405);
 });
 
 test('api routes use the rate bucket matching their risk', function () {
