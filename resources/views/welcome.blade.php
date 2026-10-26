@@ -66,6 +66,7 @@
         <a href="#servidor" data-scroll="#servidor" class="hover:text-slate-900 dark:hover:text-white">Servidor</a>
         <a href="#rutinas" data-scroll="#rutinas" class="hover:text-slate-900 dark:hover:text-white">Rutinas</a>
         <a href="#monitoreo" data-scroll="#monitoreo" class="hover:text-slate-900 dark:hover:text-white">Rangos</a>
+        <a href="#guia" data-scroll="#guia" class="hover:text-slate-900 dark:hover:text-white">Guía de cultivo</a>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -500,6 +501,134 @@
           </div>
         </article>
       </div>
+    </div>
+  </section>
+
+  <!-- Guía de cultivo -->
+  <section id="guia" class="landing-section py-16 scroll-mt-24">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="mb-8 text-center">
+        <h2 class="text-3xl font-bold">Guía de cultivo por especie</h2>
+        <p class="muted mt-2">Rangos de configuración y referencias orientativas por hortaliza. Los tiempos varían según las condiciones del cultivo.</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {{-- Lechuga (id 1) --}}
+        <article class="card">
+          <header class="flex items-center justify-between">
+            <h3 class="font-semibold">Lechuga</h3>
+            <span class="pill pill-emerald">Fácil</span>
+          </header>
+          <ul class="mt-3 text-sm muted space-y-2">
+            <li>• <b>Germinación:</b> 2–4 días en esponja.</li>
+            <li>• <b>Trasplante:</b> raíz 1–2 cm.</li>
+            <li>
+              • <b>pH:</b> {{ $guide['lettuce']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['lettuce']['temp_agua'] ?? 'Sin datos' }}
+            </li>
+            <li>• <b>ORP:</b> {{ $guide['lettuce']['orp'] ?? 'Sin datos' }}</li>
+            <li>• <b>Luz:</b> 12–16 h · LED medio</li>
+            <li>• <b>Nutrientes:</b> Micro/Grow/Bloom según el plan de cultivo</li>
+            <li>• <b>Cosecha:</b> 30–45 días</li>
+          </ul>
+        </article>
+
+        {{-- Espinaca (id 2) --}}
+        <article class="card">
+          <header class="flex items-center justify-between">
+            <h3 class="font-semibold">Espinaca</h3>
+            <span class="pill pill-sky">Follaje</span>
+          </header>
+          <ul class="mt-3 text-sm muted space-y-2">
+            <li>• <b>Germinación:</b> 5–8 días (remojo previo opcional).</li>
+            <li>
+              • <b>pH:</b> {{ $guide['spinach']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['spinach']['temp_agua'] ?? 'Sin datos' }}
+            </li>
+            <li>• <b>ORP:</b> {{ $guide['spinach']['orp'] ?? 'Sin datos' }}</li>
+            <li>• <b>Luz:</b> 12–14 h · ambiente fresco</li>
+            <li>• <b>Nutrientes:</b> Micro/Grow/Bloom según el plan de cultivo</li>
+            <li>• <b>Cosecha:</b> 35–50 días (corte por hojas)</li>
+          </ul>
+        </article>
+
+        {{-- Acelga (id 3) --}}
+        <article class="card">
+          <header class="flex items-center justify-between">
+            <h3 class="font-semibold">Acelga</h3>
+            <span class="pill pill-emerald">Rústica</span>
+          </header>
+          <ul class="mt-3 text-sm muted space-y-2">
+            <li>• <b>Germinación:</b> 5–7 días.</li>
+            <li>
+              • <b>pH:</b> {{ $guide['chard']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['chard']['temp_agua'] ?? 'Sin datos' }}
+            </li>
+            <li>• <b>ORP:</b> {{ $guide['chard']['orp'] ?? 'Sin datos' }}</li>
+            <li>• <b>Luz:</b> 12–14 h · tolera ligeros calores</li>
+            <li>• <b>Nutrientes:</b> Micro/Grow/Bloom según el plan de cultivo</li>
+            <li>• <b>Cosecha:</b> 45–60 días (cortes sucesivos)</li>
+          </ul>
+        </article>
+
+        {{-- Rúcula / Arúgula (id 4) --}}
+        <article class="card">
+          <header class="flex items-center justify-between">
+            <h3 class="font-semibold">Rúcula</h3>
+            <span class="pill pill-indigo">Rápida</span>
+          </header>
+          <ul class="mt-3 text-sm muted space-y-2">
+            <li>• <b>Germinación:</b> 2–3 días.</li>
+            <li>
+              • <b>pH:</b> {{ $guide['arugula']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['arugula']['temp_agua'] ?? 'Sin datos' }}
+            </li>
+            <li>• <b>ORP:</b> {{ $guide['arugula']['orp'] ?? 'Sin datos' }}</li>
+            <li>• <b>Luz:</b> 12–16 h</li>
+            <li>• <b>Nutrientes:</b> Micro/Grow/Bloom según el plan de cultivo</li>
+            <li>• <b>Cosecha:</b> 25–35 días</li>
+          </ul>
+        </article>
+
+        {{-- Albahaca (id 5) --}}
+        <article class="card">
+          <header class="flex items-center justify-between">
+            <h3 class="font-semibold">Albahaca</h3>
+            <span class="pill pill-emerald">Aromática</span>
+          </header>
+          <ul class="mt-3 text-sm muted space-y-2">
+            <li>• <b>Germinación:</b> 4–7 días.</li>
+            <li>
+              • <b>pH:</b> {{ $guide['basil']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['basil']['temp_agua'] ?? 'Sin datos' }}
+            </li>
+            <li>• <b>ORP:</b> {{ $guide['basil']['orp'] ?? 'Sin datos' }}</li>
+            <li>• <b>Luz:</b> 14–16 h · luz alta</li>
+            <li>• <b>Nutrientes:</b> Micro/Grow/Bloom según el plan de cultivo</li>
+            <li>• <b>Cosecha:</b> 35–50 días (poda apical)</li>
+          </ul>
+        </article>
+
+        {{-- Mostaza (id 6) --}}
+        <article class="card">
+          <header class="flex items-center justify-between">
+            <h3 class="font-semibold">Mostaza</h3>
+            <span class="pill pill-sky">Picante</span>
+          </header>
+          <ul class="mt-3 text-sm muted space-y-2">
+            <li>• <b>Germinación:</b> 2–4 días.</li>
+            <li>
+              • <b>pH:</b> {{ $guide['mustard']['ph'] ?? 'Sin datos' }}
+              · <b>Temp agua:</b> {{ $guide['mustard']['temp_agua'] ?? 'Sin datos' }}
+            </li>
+            <li>• <b>ORP:</b> {{ $guide['mustard']['orp'] ?? 'Sin datos' }}</li>
+            <li>• <b>Luz:</b> 12–14 h</li>
+            <li>• <b>Nutrientes:</b> Micro/Grow/Bloom según el plan de cultivo</li>
+            <li>• <b>Cosecha:</b> 25–40 días (cortes sucesivos)</li>
+          </ul>
+        </article>
+      </div>
+
     </div>
   </section>
 

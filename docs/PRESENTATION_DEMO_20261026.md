@@ -1,5 +1,20 @@
 # Datos y landing para la presentación — 2026-10-26
 
+## Guía anterior recuperada y degradados — última revisión
+
+A petición del usuario se recuperó la «Guía de cultivo por especie» anterior
+al rediseño del catálogo, inmediatamente después de los rangos de la hortaliza
+seleccionada. Conserva seis tarjetas con etiquetas y referencias orientativas;
+pH/temperatura/ORP proceden de la configuración actual. Los tiempos se presentan
+como orientativos y nutrientes remite al plan de cultivo, sin imponer una dosis
+semanal. Se recuperó el enlace Guía de cultivo en la navegación.
+Los fondos ahora tienen degradados diagonales suaves en tonos esmeralda/cielo,
+adaptados al tema oscuro, alternando bloques y conservando sus divisores.
+Build, siete pruebas de estilos, render landing y Pint/diff PASS. Herd claro/
+oscuro y390px: seis tarjetas, una columna móvil, sin overflow/enlaces rotos ni
+errores de consola. Capturas landing-guide-gradients-{dark,light}.png privadas.
+Sin DB, hardware, cambios en los videos o push.
+
 ## Ajuste visual posterior solicitado por el usuario
 
 Se retiró la sección «Hortalizas del catálogo», sus enlaces de navegación y

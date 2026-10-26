@@ -65,12 +65,13 @@
     @apply dark:text-slate-400;
   }
 
-  /* Límites y fondos alternados de la landing, en ambos temas. */
+  /* Degradados suaves alternados, con límites visibles en ambos temas. */
   .landing-section {
-    @apply border-t border-slate-300 bg-white;
-    @apply dark:border-white/15 dark:bg-slate-950;
+    @apply border-t border-slate-300/80 bg-gradient-to-br from-white via-slate-50 to-emerald-50/70;
+    @apply dark:border-white/15 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/35;
   }
   .landing-section-muted {
-    @apply bg-slate-50 dark:bg-slate-900;
+    @apply from-sky-50 via-slate-50 to-emerald-50;
+    @apply dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/50;
   }
 }
