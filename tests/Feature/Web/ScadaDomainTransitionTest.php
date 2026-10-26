@@ -227,6 +227,38 @@ test('SCADA page polling and sensor block consume the injected canonical snapsho
         ->assertSee('pH: 0.00');
 });
 
+test('modern SCADA uses real snapshot values and never advertises mock hardware connectivity', function () {
+    bindScadaSnapshot(scadaSnapshot());
+    bindScadaControl();
+    $this->actingAs(User::factory()->create(['role' => 'admin']))
+        ->get('/scada')->assertOk()
+        ->assertSee('Variables en vivo')
+        ->assertSee('images/scada-modern/nft-rack.svg', false)
+        ->assertSee('data-reading-text="pH: 0.00"', false)
+        ->assertSee('data-scada-sensor="orp"', false)
+        ->assertSee('data-scada-target="bd1Toggle"', false)
+        ->assertDontSee('Arduino conectado')
+        ->assertDontSee('Lectura serial activa')
+        ->assertDontSee('Próxima dosis programada para lunes');
+});
+
+test('modern SCADA keeps viewer controls disabled and uses the canonical lamp key when present', function () {
+    $snapshot = scadaSnapshot();
+    $snapshot['actuators']['led_lamp'] = array_replace($snapshot['actuators']['light'], ['actuator_key' => 'led_lamp']);
+    unset($snapshot['actuators']['light']);
+    bindScadaSnapshot($snapshot);
+    bindScadaControl();
+    $html = $this->actingAs(User::factory()->create(['role' => 'usuario']))->get('/scada')->assertOk()->getContent();
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    $xpath = new DOMXPath($dom);
+    expect($dom->getElementById('lampControlGroup')->getAttribute('data-actuator-key'))->toBe('led_lamp');
+    foreach (['lampToggle', 'fanToggle', 'baToggle', 'bd1Toggle', 'bd2Toggle', 'bd3Toggle'] as $id) {
+        expect($dom->getElementById($id)->hasAttribute('disabled'))->toBeTrue();
+    }
+    expect($xpath->query('//*[@data-diagram-actuator="led_lamp"]')->length)->toBe(1);
+});
+
 test('Core SCADA mutations accept logical idempotent intents without legacy ids', function () {
     bindScadaSnapshot(scadaSnapshot());
     $gateway = bindScadaControl();

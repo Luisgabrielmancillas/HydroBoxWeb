@@ -1,334 +1,10 @@
 <x-app-layout title="Scada | HydroBox">
-    <x-slot name="header">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
-                    HydroBox
-                </p>
-                <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                    Interfaz SCADA
-                </h2>
-            </div>
-
-            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                Hortaliza seleccionada:
-                @if(!empty($selectedCrop))
-                    <b>{{ $selectedCrop->nombre }}</b>
-                @else
-                    <b>No hay</b>
-                @endif
-            </span>
-        </div>
-    </x-slot>
-
-    {{-- Móvil --}}
-    <div class="block md:hidden min-h-screen bg-slate-50 px-4 py-8 dark:bg-slate-950">
-        <div class="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-100 text-3xl dark:bg-cyan-500/15">
-                🖥️
-            </div>
-
-            <h3 class="text-xl font-black text-slate-900 dark:text-white">
-                Interfaz SCADA disponible en escritorio
-            </h3>
-
-            <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Esta vista requiere una pantalla amplia para conservar la posición de sensores, actuadores,
-                cámara y elementos del sistema hidropónico.
-            </p>
-        </div>
-    </div>
-
-    {{-- Desktop --}}
-    <div class="hidden min-h-screen overflow-x-hidden bg-white py-6 dark:bg-slate-950 md:block">
-
-        {{-- Card superior con ancho igual al resto de vistas --}}
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="relative p-6 lg:p-8">
-                    <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/10 via-transparent to-emerald-500/10"></div>
-
-                    <div class="relative grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-                        <div>
-                            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300">
-                                <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-500"></span>
-                                Monitoreo activo
-                            </div>
-
-                            <h1 class="max-w-2xl text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                                Supervisión y control SCADA
-                            </h1>
-
-                            <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-                                Visualiza sensores en tiempo real, estado de actuadores, cámara del cultivo y controles de dosificación del sistema.
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-3">
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-2xl font-black text-cyan-600 dark:text-cyan-300">6</p>
-                                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Sensores</p>
-                            </div>
-
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-2xl font-black text-emerald-600 dark:text-emerald-300">{{ count($actuatorStates) }}</p>
-                                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Actuadores</p>
-                            </div>
-
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-2xl font-black {{ $canControlActuators ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400' }}">
-                                    {{ $canControlActuators ? 'Admin' : 'Vista' }}
-                                </p>
-                                <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Control</p>
-                            </div>
-
-                            <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                                    Estado de la interfaz
-                                </p>
-                                <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                    Lectura de sensores cada 10s · Actuadores cada 5s ·
-                                    {{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control mediante intents Core' }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
-                            Estado {{ $legacyControlEnabled ? 'legacy' : 'Core' }}
-                        </p>
-                        <h3 class="text-lg font-black text-slate-900 dark:text-white">Actuadores</h3>
-                    </div>
-                    <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        Deseado no equivale a reportado. Disponibilidad desconocida no se interpreta como encendido o apagado.
-                    </p>
-                </div>
-
-                <div id="scadaControlFeedback"
-                     role="status"
-                     aria-live="polite"
-                     class="mb-4 hidden rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-bold text-cyan-800 dark:border-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">
-                </div>
-
-                <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    @forelse($actuatorStates as $actuatorKey => $state)
-                        @php
-                            $desiredLabel = (int) $state['desired_state'] === 1 ? 'Encendido' : 'Apagado';
-                            $reportedLabel = $state['reported_state'] === null
-                                ? 'Sin dato'
-                                : ((int) $state['reported_state'] === 1 ? 'Encendido' : 'Apagado');
-                            $availabilityLabels = [
-                                'online' => 'En línea',
-                                'offline' => 'Fuera de línea',
-                                'stale' => 'Desactualizado',
-                                'unknown' => 'Desconocida',
-                                'legacy' => 'Legacy',
-                            ];
-                            $availabilityLabel = $availabilityLabels[$state['availability_key']] ?? $state['availability_key'];
-                        @endphp
-                        <article data-actuator-summary="{{ $actuatorKey }}"
-                                 class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/50">
-                            <p class="text-sm font-black text-slate-900 dark:text-white">{{ $state['name'] }}</p>
-                            <p class="mt-1 font-mono text-[11px] text-slate-400">{{ $actuatorKey }}</p>
-                            <dl class="mt-3 grid grid-cols-3 gap-2 text-xs">
-                                <div><dt class="font-bold text-slate-400">Deseado</dt><dd data-state-field="desired" class="mt-1 font-black text-slate-700 dark:text-slate-200">{{ $desiredLabel }}</dd></div>
-                                <div><dt class="font-bold text-slate-400">Reportado</dt><dd data-state-field="reported" class="mt-1 font-black text-slate-700 dark:text-slate-200">{{ $reportedLabel }}</dd></div>
-                                <div><dt class="font-bold text-slate-400">Disponibilidad</dt><dd data-state-field="availability" class="mt-1 font-black text-slate-700 dark:text-slate-200">{{ $availabilityLabel }}</dd></div>
-                            </dl>
-                        </article>
-                    @empty
-                        <p class="col-span-full rounded-2xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                            No hay actuadores habilitados en el catálogo Core.
-                        </p>
-                    @endforelse
-                </div>
-            </section>
-        </div>
-
-        {{-- Escenario SCADA libre, sin card, sin fondo extra y sin scroll horizontal --}}
-        <div class="scada-stage">
-            <div class="bg-container">
-
-                {{-- Efecto de luz --}}
-                <img id="lighting"
-                     src="{{ asset('images/Iluminacion1.png') }}"
-                     alt="Efecto de luz"
-                     class="absolute lighting-image hidden transition-opacity duration-500">
-
-                {{-- LÁMPARA --}}
-                <div id="lampControlGroup"
-                     data-actuator-id="5"
-                     data-actuator-key="light"
-                     class="absolute lamp-container left-[63%] -translate-x-1/2 z-20 flex flex-col items-center
-                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-
-                    <button id="lampToggle"
-                            class="border-none bg-transparent p-0 transition duration-300 hover:scale-105 focus:outline-hidden">
-                        <img id="lampImage"
-                             src="{{ asset('images/lampara.png') }}"
-                             alt="Lámpara"
-                             class="w-96 h-auto drop-shadow-xl">
-                    </button>
-
-                    <span id="lampStatus"
-                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="lampDot" class="scada-dot bg-gray-500"></div>
-                        <span id="lampText">Lámpara: Off</span>
-                    </span>
-                </div>
-
-                {{-- VENTILADOR --}}
-                <div id="fanToggle"
-                     data-actuator-id="6"
-                     data-actuator-key="fan"
-                     class="absolute top-[55px] left-[37%] z-30 flex flex-col items-center
-                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-                    <img id="fanImage"
-                         src="{{ asset('images/fan_off.png') }}"
-                         alt="Ventilador"
-                         class="w-24 h-auto drop-shadow-lg transition duration-300 hover:scale-105">
-
-                    <span id="fanStatus"
-                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="fanDot" class="scada-dot bg-gray-500"></div>
-                        <span id="fanText">FAN: Off</span>
-                    </span>
-                </div>
-
-                {{-- CÁMARA --}}
-                <div id="cameraToggle" class="absolute top-[200px] left-[80%] z-30 flex flex-col items-center">
-                    <div class="scada-camera-shell">
-                        <div class="scada-camera-header">
-                            <span>Cámara del cultivo</span>
-                            <span id="cameraLiveBadge" class="scada-camera-live hidden">LIVE</span>
-                        </div>
-
-                        <div id="cameraFrame" class="camera-frame">
-                            <video
-                                id="cameraStream"
-                                aria-label="Cámara HydroBox"
-                                autoplay
-                                muted
-                                playsinline
-                                hidden
-                            ></video>
-                            <div id="cameraEmptyState" class="camera-empty-state">
-                                <span id="cameraEmptyText">{{ $canViewCamera ? 'Cámara lista para conectar' : 'Cámara no disponible' }}</span>
-                                @if ($canViewCamera)
-                                    <button id="cameraConnect" type="button" class="camera-connect-button">Conectar</button>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-
-                    <span id="cameraStatus"
-                          class="scada-status mt-2 bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="cameraDot" class="scada-dot bg-gray-500"></div>
-                        <span id="cameraText">Cámara: Off</span>
-                    </span>
-                </div>
-
-                {{-- SENSORES --}}
-                <div id="scada-sensors">
-                    @include('Dashboard.ScadaView._sensors-block', ['scadaSnapshot' => $scadaSnapshot])
-                </div>
-
-                {{-- BD1 --}}
-                <div id="bd1Toggle"
-                     data-actuator-id="2"
-                     data-actuator-key="flora_micro_pump"
-                     data-nutrient-key="flora_micro"
-                     class="absolute top-[45%] left-[20.7%] z-30 flex flex-col items-center
-                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-                    <img id="bd1Image"
-                         src="{{ asset('images/bomba_dosificadora.png') }}"
-                         alt="Bomba dosificadora 1"
-                         class="w-10 h-auto drop-shadow-lg transition duration-300 hover:scale-110">
-
-                    <span id="bd1Status"
-                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="bd1Dot" class="scada-dot bg-gray-500"></div>
-                        <span id="bd1Text">BD1: Off</span>
-                    </span>
-                </div>
-
-                {{-- BD2 --}}
-                <div id="bd2Toggle"
-                     data-actuator-id="3"
-                     data-actuator-key="flora_bloom_pump"
-                     data-nutrient-key="flora_bloom"
-                     class="absolute top-[37%] left-[25.8%] z-30 flex flex-col items-center
-                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-                    <img id="bd2Image"
-                         src="{{ asset('images/bomba_dosificadora.png') }}"
-                         alt="Bomba dosificadora 2"
-                         class="w-10 h-auto drop-shadow-lg transition duration-300 hover:scale-110">
-
-                    <span id="bd2Status"
-                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="bd2Dot" class="scada-dot bg-gray-500"></div>
-                        <span id="bd2Text">BD2: Off</span>
-                    </span>
-                </div>
-
-                {{-- BD3 --}}
-                <div id="bd3Toggle"
-                     data-actuator-id="1"
-                     data-actuator-key="flora_grow_pump"
-                     data-nutrient-key="flora_grow"
-                     class="absolute top-[30%] left-[31.6%] z-30 flex flex-col items-center
-                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-                    <img id="bd3Image"
-                         src="{{ asset('images/bomba_dosificadora.png') }}"
-                         alt="Bomba dosificadora 3"
-                         class="w-10 h-auto drop-shadow-lg transition duration-300 hover:scale-110">
-
-                    <span id="bd3Status"
-                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="bd3Dot" class="scada-dot bg-gray-500"></div>
-                        <span id="bd3Text">BD3: Off</span>
-                    </span>
-                </div>
-
-                {{-- BOMBA DE AGUA --}}
-                <div id="baToggle"
-                     data-actuator-id="4"
-                     data-actuator-key="water_pump"
-                     class="absolute top-[83.5%] left-[47.8%] z-30 flex flex-col items-center
-                            {{ $canControlActuators ? 'cursor-pointer' : 'cursor-default pointer-events-none' }}">
-                    <img id="baImage"
-                         src="{{ asset('images/bomba_agua.png') }}"
-                         alt="Bomba de agua"
-                         class="w-20 h-auto drop-shadow-lg transition duration-300 hover:scale-105">
-
-                    <span id="baStatus"
-                          class="scada-status bg-gray-50 border-gray-300 text-slate-800">
-                        <div id="baDot" class="scada-dot bg-gray-500"></div>
-                        <span id="baText">BA: Off</span>
-                    </span>
-                </div>
-
-                {{-- TERMINOLOGÍA --}}
-                <div class="absolute bottom-8 right-16 z-20">
-                    <img id="terminologiaImage"
-                         src="{{ asset('images/terminologia.jpeg') }}"
-                         alt="Terminología"
-                         class="w-96 h-auto border border-black shadow-xs">
-                </div>
-            </div>
-        </div>
-    </div>
+    @include('Dashboard.ScadaView._modern-layout')
 
     {{-- MODAL DOSIFICACIÓN --}}
     <div id="doseModalOverlay"
          class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
-        <div class="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <div role="dialog" aria-modal="true" aria-labelledby="doseTitle" class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
 
             <div class="border-b border-slate-200 p-6 dark:border-slate-800">
                 <div class="flex items-start justify-between gap-4">
@@ -336,7 +12,7 @@
                         <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
                             Dosificación
                         </p>
-                        <h3 class="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+                        <h3 id="doseTitle" class="mt-1 text-2xl font-black text-slate-900 dark:text-white">
                             Dosificar — <span id="doseDeviceName">Peristáltica</span>
                         </h3>
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -345,7 +21,7 @@
                     </div>
 
                     <button type="button"
-                            class="dose-cancel-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-300 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                            aria-label="Cerrar dosificación" class="dose-cancel-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-300 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
                         ✕
                     </button>
                 </div>
@@ -372,7 +48,7 @@
                             Programa automático
                         </p>
                         <p id="doseAutoInfo" class="mt-2 text-sm font-semibold leading-6 text-slate-700 dark:text-slate-200">
-                            Próxima dosis programada para lunes a las 10:00 a.m.
+                            Consulta la programación de automatizaciones del sistema.
                         </p>
                     </div>
 
@@ -393,7 +69,7 @@
                         <input
                             id="doseMlInput"
                             type="number"
-                            min="0"
+                            min="0.1" step="0.1"
                             max="10"
                             class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-cyan-400 focus:ring-cyan-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
@@ -404,7 +80,7 @@
                     </p>
 
                     <p class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
-                        Mientras se dosifica, esta ventana permanecerá bloqueada hasta terminar.
+                        La solicitud se registra antes de la actuación. Espera la confirmación del equipo para conocer su estado físico.
                     </p>
 
                     <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
@@ -857,57 +533,19 @@
             let doseTimer = null;
             let doseErrorTimeout = null;
 
-            function computeNextMondayText() {
-                const now = new Date();
-                const day = now.getDay();
-                const targetHour = 10;
-                const targetMinute = 0;
-
-                let target = new Date(now);
-                let labelToday = false;
-
-                if (day === 1) {
-                    const beforeTarget =
-                        now.getHours() < targetHour ||
-                        (now.getHours() === targetHour && now.getMinutes() < targetMinute);
-                    if (beforeTarget) {
-                        labelToday = true;
-                    }
-                }
-
-                if (!labelToday) {
-                    let diff = (1 - day + 7) % 7;
-                    if (diff === 0) {
-                        diff = 7;
-                    }
-                    target.setDate(now.getDate() + diff);
-                }
-
-                const dateStr = target.toLocaleDateString('es-MX', {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                });
-
-                if (labelToday) {
-                    return 'Próxima dosis programada para hoy a las 10:00 a.m.';
-                }
-
-                return `Próxima dosis programada para ${dateStr} a las 10:00 a.m.`;
-            }
-
             function selectDoseTab(mode) {
                 const isAuto = (mode === 'auto');
                 if (!doseTabAuto || !doseTabManual || !doseAutoSection || !doseManualSection) return;
 
                 doseTabAuto.classList.toggle('bg-slate-700', isAuto);
                 doseTabAuto.classList.toggle('text-slate-50', isAuto);
-                doseTabAuto.classList.toggle('text-slate-300', !isAuto);
+                doseTabAuto.classList.toggle('text-slate-600', !isAuto);
+                doseTabAuto.classList.toggle('dark:text-slate-300', !isAuto);
 
                 doseTabManual.classList.toggle('bg-slate-700', !isAuto);
                 doseTabManual.classList.toggle('text-slate-50', !isAuto);
-                doseTabManual.classList.toggle('text-slate-300', isAuto);
+                doseTabManual.classList.toggle('text-slate-600', isAuto);
+                doseTabManual.classList.toggle('dark:text-slate-300', isAuto);
 
                 doseAutoSection.classList.toggle('hidden', !isAuto);
                 doseManualSection.classList.toggle('hidden', isAuto);
@@ -984,7 +622,7 @@
                 clearDoseMlError();
 
                 if (doseAutoInfo) {
-                    doseAutoInfo.textContent = computeNextMondayText();
+                    doseAutoInfo.textContent = 'La programación se gestiona con las automatizaciones del sistema. Esta vista no confirma una próxima ejecución.';
                 }
 
                 selectDoseTab('auto');
@@ -1043,7 +681,7 @@
                     if (!currentDoseActuatorId || !currentDoseNutrientKey || !manualDoseStartUrl) return;
 
                     const raw = doseMlInput?.value ?? '0';
-                    const ml  = parseInt(raw, 10);
+                    const ml = controlMode === 'core' ? Number(raw) : parseInt(raw, 10);
 
                     if (!Number.isFinite(ml) || ml <= 0) {
                         showDoseMlError('Ingresa una cantidad mayor a 0 ml.');
@@ -1148,15 +786,10 @@
                 const isOn = reportedState === 1 || reportedState === true;
                 isLampOn = isOn;
 
-                const lampContainerStyle = window.getComputedStyle(lampControlGroup);
-                const lampLeft = lampContainerStyle.getPropertyValue('left');
-                const lampTop  = lampContainerStyle.getPropertyValue('top');
 
                 if (isOn) {
                     lampText.textContent = 'Lámpara: On';
                     lightingImage.classList.remove('hidden');
-                    lightingImage.style.left = lampLeft;
-                    lightingImage.style.top  = lampTop;
 
                     lampStatus.classList.remove(...statusClassesOff);
                     lampStatus.classList.add(...statusClassesOn);
@@ -1214,8 +847,8 @@
                 fanText,
                 'FAN',
                 isFanOn,
-                '{{ asset('images/fan.gif') }}',
-                '{{ asset('images/fan_off.png') }}',
+                '{{ asset('images/scada-modern/fan.svg') }}',
+                '{{ asset('images/scada-modern/fan.svg') }}',
                 false
             );
 
@@ -1271,6 +904,7 @@
 
                     const html = await response.text();
                     scadaSensorsContainer.innerHTML = html;
+                    syncScadaReadings();
                 } catch (e) {
                     console.error('Error al actualizar sensores SCADA:', e);
                 }
@@ -1289,6 +923,7 @@
                     const data = await resp.json();
                     Object.assign(actuatorStates, data);
                     updateActuatorSummaries(data);
+                    syncScadaDiagramStates(data);
 
                     if (data.flora_micro_pump !== undefined) {
                         const reported = data.flora_micro_pump.reported_state;
@@ -1322,8 +957,8 @@
                         paintActuator(baToggle, baImage, baDot, baText, 'BA', reported);
                     }
 
-                    if (data.light !== undefined) {
-                        applyLampUi(data.light.reported_state);
+                    if (data[lampActuatorKey] !== undefined) {
+                        applyLampUi(data[lampActuatorKey].reported_state);
                     }
 
                     if (data.fan !== undefined) {
@@ -1338,8 +973,8 @@
                             fanText,
                             'FAN',
                             reported,
-                            '{{ asset('images/fan.gif') }}',
-                            '{{ asset('images/fan_off.png') }}',
+                            '{{ asset('images/scada-modern/fan.svg') }}',
+                            '{{ asset('images/scada-modern/fan.svg') }}',
                             false
                         );
                     }
@@ -1377,277 +1012,224 @@
                 });
             }
 
+            syncScadaReadings();
+            syncScadaDiagramStates(actuatorStates);
             refreshSensors();
             refreshActuatorStates();
 
             setInterval(refreshSensors, 10000);
             setInterval(refreshActuatorStates, 5000);
+            function syncScadaReadings() {
+                const snapshot = document.querySelector('[data-scada-snapshot]');
+                if (!snapshot) return;
+                document.querySelectorAll('[data-scada-crop]').forEach(el => el.textContent = snapshot.dataset.crop);
+                document.querySelectorAll('[data-scada-time]').forEach(el => el.textContent = snapshot.dataset.captured);
+                document.querySelectorAll('[data-scada-alerts]').forEach(el => el.textContent = snapshot.dataset.alertText);
+                snapshot.querySelectorAll('[data-reading]').forEach(row => {
+                    document.querySelectorAll(`[data-scada-sensor="${row.dataset.reading}"]`).forEach(tag => {
+                        tag.textContent = row.dataset.readingText;
+                        tag.dataset.readingState = row.dataset.readingState;
+                    });
+                });
+            }
+
+            function syncScadaDiagramStates(states) {
+                document.querySelectorAll('[data-diagram-actuator]').forEach(tag => {
+                    const reported = states[tag.dataset.diagramActuator]?.reported_state;
+                    const known = reported === 0 || reported === 1;
+                    tag.dataset.state = !known ? 'unknown' : reported === 1 ? 'on' : 'off';
+                    tag.querySelector('span').textContent = `${tag.dataset.diagramLabel}: ${!known ? 'Sin dato' : reported === 1 ? 'On' : 'Off'}`;
+                });
+                document.querySelectorAll('[data-scada-target]').forEach(button => {
+                    const target = document.getElementById(button.dataset.scadaTarget);
+                    button.disabled = !target || target.disabled || !canControlActuators;
+                });
+                const equipment = document.getElementById('scadaEquipmentStatus');
+                const list = Object.values(states);
+                const online = list.filter(s => s.availability_key === 'online').length;
+                if (equipment) equipment.textContent = online > 0 ? `${online} actuadores en línea` : list.some(s => s.availability_key === 'offline') ? 'Equipo fuera de línea' : 'Equipo: sin confirmar';
+            }
+
+            document.querySelectorAll('[data-scada-target]').forEach(button => button.addEventListener('click', () => {
+                const target = document.getElementById(button.dataset.scadaTarget);
+                if (canControlActuators && target && !target.disabled) target.click();
+            }));
+            document.querySelectorAll('[data-open-camera]').forEach(button => button.addEventListener('click', () => {
+                document.getElementById('cameraToggle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                cameraConnect?.focus({ preventScroll: true });
+            }));
+            document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDoseModal(); });
+            if (cameraText) new MutationObserver(() => {
+                document.querySelectorAll('[data-camera-diagram]').forEach(el => el.textContent = cameraText.textContent);
+            }).observe(cameraText, { childList: true });
+
+  const stage = document.querySelector('.hb-scada .scada-canvas');
+  const wiringLayer = stage?.querySelector('.control-pipes');
+  const nodes = Object.fromEntries(
+    ['fan', 'lamp', 'camera', 'jetson', 'arduino', 'rack', 'reservoir',
+     'tank-fg', 'tank-fb', 'tank-fm', 'peri-fg', 'peri-fb', 'peri-fm']
+      .map((name) => [name, stage?.querySelector(`.${name}`)])
+  );
+
+  const getBox = (name) => {
+    const node = nodes[name];
+    if (!node) return null;
+    return {
+      x: node.offsetLeft,
+      y: node.offsetTop,
+      width: node.offsetWidth,
+      height: node.offsetHeight,
+      right: node.offsetLeft + node.offsetWidth,
+      bottom: node.offsetTop + node.offsetHeight
+    };
+  };
+
+  const roundedOrthogonal = (points, radius = 9) => {
+    const fmt = (value) => Number(value.toFixed(2));
+    const [first, ...rest] = points;
+    if (!first || rest.length === 0) return '';
+    let path = `M ${fmt(first[0])} ${fmt(first[1])}`;
+    for (let i = 1; i < points.length - 1; i++) {
+      const prev = points[i - 1];
+      const p = points[i];
+      const next = points[i + 1];
+      const incoming = Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+      const outgoing = Math.hypot(next[0] - p[0], next[1] - p[1]);
+      if (incoming < .01 || outgoing < .01) continue;
+      const r = Math.min(radius, incoming / 2, outgoing / 2);
+      const entry = [p[0] + (prev[0] - p[0]) / incoming * r,
+                     p[1] + (prev[1] - p[1]) / incoming * r];
+      const exit  = [p[0] + (next[0] - p[0]) / outgoing * r,
+                     p[1] + (next[1] - p[1]) / outgoing * r];
+      path += ` L ${fmt(entry[0])} ${fmt(entry[1])}`;
+      path += ` Q ${fmt(p[0])} ${fmt(p[1])} ${fmt(exit[0])} ${fmt(exit[1])}`;
+    }
+    const last = points[points.length - 1];
+    return `${path} L ${fmt(last[0])} ${fmt(last[1])}`;
+  };
+
+  const drawControlWiring = () => {
+    if (!stage || !wiringLayer) return;
+    const b = Object.fromEntries(Object.keys(nodes).map((key) => [key, getBox(key)]));
+    if (Object.values(b).some((value) => !value)) return;
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    wiringLayer.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    // Salidas hacia el extremo IZQUIERDO del Arduino Nano (no al borde del panel).
+    const controlIn = b.arduino.x + 3;
+    const lampLaneX = b.arduino.x - 102;
+    const fanLaneX = b.arduino.x - 115;
+    const secondaryLaneX = b.arduino.x - 34;
+    const primaryLaneX = b.arduino.x - 44;
+    const redHighwayY = b.rack.y - 18;
+    const upperJoinY = b.rack.y + 37;
+
+    const wirePaths = {
+      // FAN y luminaria: desvíos ortogonales por la parte superior/derecha
+      // del cultivo, y entrada lateral a la placa Arduino.
+      fan: [
+        [b.fan.right - 5, b.fan.y + 59],
+        [b.fan.right + 29, b.fan.y + 59],
+        [b.fan.right + 29, redHighwayY],
+        [fanLaneX, redHighwayY],
+        [fanLaneX, upperJoinY],
+        [primaryLaneX, upperJoinY],
+        [primaryLaneX, b.arduino.y + 16],
+        [controlIn, b.arduino.y + 16]
+      ],
+      lamp: [
+        [b.lamp.x + b.lamp.width * .62, b.lamp.y + 109],
+        [lampLaneX, b.lamp.y + 109],
+        [lampLaneX, upperJoinY - 12],
+        [secondaryLaneX, upperJoinY - 12],
+        [secondaryLaneX, b.arduino.y + 9],
+        [controlIn, b.arduino.y + 9]
+      ],
+      // Cámara conectada únicamente a la Jetson; Jetson hacia Arduino.
+      camera: [
+        [b.camera.x + 8, b.camera.y + b.camera.height * .55],
+        [b.camera.x - 39, b.camera.y + b.camera.height * .55],
+        [b.camera.x - 39, b.jetson.y + b.jetson.height * .53],
+        [b.jetson.x + 3, b.jetson.y + b.jetson.height * .53]
+      ],
+      jetson: [
+        [b.jetson.x + b.jetson.width * .5, b.jetson.bottom - 3],
+        [b.jetson.x + b.jetson.width * .5, b.arduino.y + 4]
+      ]
+    };
+
+    // Las mangueras de dosificación recorren carriles diferentes,
+    // paralelos y separados, sin cruzar por el cuerpo del depósito.
+    // Los carriles de nutrientes dependen del rack, no del ancho del tanque.
+    // Así no se desplazan al cambiar el SVG del depósito.
+    const greenCornerX = b.rack.x - 141;
+    const greenLaneY = b.reservoir.y - 42;
+    // Los SVG de las bombas incorporan boquillas a diferentes alturas.
+    // Un trazo independiente por cada lado evita que el cable visual cruce la
+    // bomba por un punto incorrecto: depósito -> entrada y salida -> Arduino.
+    // Offset en píxeles del recurso original (altura del SVG sin escalado).
+    const specs = [
+      { id: 'fg', tankPortY: 47, leftPortY: 33, rightPortY: 45, cornerX: greenCornerX,      railY: greenLaneY,      inputY: b.arduino.y + 23, approachX: b.arduino.x - 43 },
+      { id: 'fb', tankPortY: 46, leftPortY: 30, rightPortY: 41, cornerX: greenCornerX - 11, railY: greenLaneY + 11, inputY: b.arduino.y + 30, approachX: b.arduino.x - 34 },
+      { id: 'fm', tankPortY: 52, leftPortY: 38, rightPortY: 46, cornerX: greenCornerX - 23, railY: greenLaneY + 23, inputY: b.arduino.y + 37, approachX: b.arduino.x - 25 }
+    ];
+    for (const s of specs) {
+      const tank = b[`tank-${s.id}`];
+      const peri = b[`peri-${s.id}`];
+      const tankPort = tank.y + s.tankPortY;
+      const periInput = peri.y + s.leftPortY;
+      const periOutput = peri.y + s.rightPortY;
+      // Entrada ligeramente compensada para encajar con la salida del
+      // contenedor; la bomba tapa el pequeño extremo final del trazado.
+      wirePaths[`${s.id}-in`] = [
+        [tank.right - 3, tankPort],
+        [peri.x - 17, tankPort],
+        [peri.x - 17, periInput],
+        [peri.x + 4, periInput]
+      ];
+      wirePaths[s.id] = [
+        [peri.right - 4, periOutput],
+        [s.cornerX, periOutput],
+        [s.cornerX, s.railY],
+        [s.approachX - 14, s.railY],
+        [s.approachX, s.inputY],
+        [controlIn, s.inputY]
+      ];
+    }
+
+    for (const [key, points] of Object.entries(wirePaths)) {
+      const path = wiringLayer.querySelector(`[data-wire="${key}"]`);
+      if (path) path.setAttribute('d', roundedOrthogonal(points, key === 'jetson' ? 0 : 9));
+    }
+  };
+
+  // Espera a que las imágenes obtengan su tamaño intrínseco; reajusta si se
+  // ensancha el panel central, si gira la pantalla o si cambian los recursos.
+  drawControlWiring();
+  window.addEventListener('load', drawControlWiring);
+  window.addEventListener('resize', () => requestAnimationFrame(drawControlWiring));
+  if (typeof ResizeObserver !== 'undefined' && stage) {
+    const wiringObserver = new ResizeObserver(drawControlWiring);
+    wiringObserver.observe(stage);
+  }
+  Object.values(nodes).forEach((node) => {
+    if (node && !node.complete) node.addEventListener('load', drawControlWiring, { once: true });
+  });
+
+
+            const diagramViewport = document.querySelector('.scada-diagram-viewport');
+            const diagramCanvas = document.querySelector('.scada-canvas');
+            function fitScadaDiagram() {
+                if (!diagramViewport || !diagramCanvas) return;
+                const scale = Math.min(1.3, diagramViewport.clientWidth / 1050);
+                diagramCanvas.style.transform = `scale(${scale})`;
+                diagramViewport.style.height = `${760 * scale}px`;
+            }
+            fitScadaDiagram();
+            if (diagramViewport) new ResizeObserver(fitScadaDiagram).observe(diagramViewport);
+
         </script>
     @endpush
 
-    @push('styles')
-        <style>
-            :root {
-                --image-lift: 35px;
-                --scada-shift-x: -120px;
-            }
-
-            .scada-stage {
-                position: relative;
-                width: 100%;
-                min-height: calc(100vh + 70px);
-                overflow-x: hidden;
-                overflow-y: visible;
-                background: transparent;
-                margin-top: 0;
-            }
-
-            .bg-container {
-                background-image: url('{{ asset('images/Fondo_W.png') }}');
-                margin-top: 0;
-                min-height: calc(100vh + 70px);
-                position: relative;
-                width: 100%;
-                background-size: 100% auto;
-                background-position: calc(50% - 5px) calc(50% - var(--image-lift));
-                background-repeat: no-repeat;
-                overflow: visible;
-                transform: translateX(var(--scada-shift-x));
-            }
-
-            .dark .bg-container {
-                background-image: url('{{ asset('images/Fondo_B.png') }}');
-            }
-
-            .lamp-container {
-                top: 0px;
-            }
-
-            .lighting-image {
-                width: 320px;
-                margin-top: 30px;
-                margin-left: 5px;
-                opacity: 0.8;
-                position: absolute;
-                z-index: 10;
-                transform: translateX(-50%);
-                pointer-events: none;
-            }
-
-            .scada-status {
-                display: inline-flex;
-                align-items: center;
-                gap: 0.5rem;
-                margin-top: 0.35rem;
-                padding: 0.38rem 0.8rem;
-                border-width: 2px;
-                border-style: solid;
-                border-radius: 999px;
-                font-size: 0.78rem;
-                font-weight: 900;
-                line-height: 1;
-                white-space: nowrap;
-                box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
-                backdrop-filter: blur(8px);
-            }
-
-            .scada-dot {
-                width: 0.55rem;
-                height: 0.55rem;
-                border-radius: 999px;
-                box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
-            }
-
-            .scada-sensor-chip {
-                min-width: 145px;
-                border-width: 2px;
-                border-style: solid;
-                border-radius: 1rem;
-                padding: 0.45rem 0.7rem;
-                box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
-                backdrop-filter: blur(10px);
-            }
-
-            .scada-sensor-meta {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 0.55rem;
-            }
-
-            .scada-sensor-label {
-                font-size: 0.68rem;
-                font-weight: 900;
-                letter-spacing: 0.08em;
-                text-transform: uppercase;
-                opacity: 0.78;
-            }
-
-            .scada-sensor-status {
-                font-size: 0.62rem;
-                font-weight: 900;
-                border-radius: 999px;
-                padding: 0.12rem 0.38rem;
-                background: rgba(255, 255, 255, 0.55);
-            }
-
-            .scada-sensor-value {
-                margin-top: 0.12rem;
-                font-size: 1.05rem;
-                font-weight: 1000;
-                line-height: 1.1;
-            }
-
-            .scada-sensor-value span {
-                margin-left: 0.12rem;
-                font-size: 0.75rem;
-                font-weight: 900;
-            }
-
-            .scada-sensor-ok {
-                background: rgba(209, 250, 229, 0.92);
-                border-color: #10b981;
-                color: #065f46;
-            }
-
-            .scada-sensor-warn {
-                background: rgba(254, 243, 199, 0.94);
-                border-color: #f59e0b;
-                color: #92400e;
-            }
-
-            .scada-sensor-bad {
-                background: rgba(255, 228, 230, 0.95);
-                border-color: #fb7185;
-                color: #9f1239;
-            }
-
-            .scada-sensor-na {
-                background: rgba(248, 250, 252, 0.94);
-                border-color: #cbd5e1;
-                color: #334155;
-            }
-
-            .scada-camera-shell {
-                width: 330px;
-                border-radius: 1.25rem;
-                border: 1px solid rgba(203, 213, 225, 0.9);
-                background: rgba(255, 255, 255, 0.85);
-                box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
-                padding: 0.6rem;
-                backdrop-filter: blur(10px);
-            }
-
-            .dark .scada-camera-shell {
-                border-color: rgba(51, 65, 85, 0.9);
-                background: rgba(15, 23, 42, 0.9);
-            }
-
-            .scada-camera-header {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 0.1rem 0.2rem 0.55rem;
-                font-size: 0.72rem;
-                font-weight: 900;
-                color: #334155;
-            }
-
-            .dark .scada-camera-header {
-                color: #cbd5e1;
-            }
-
-            .scada-camera-live {
-                border-radius: 999px;
-                background: #fee2e2;
-                color: #be123c;
-                padding: 0.12rem 0.45rem;
-                font-size: 0.62rem;
-                letter-spacing: 0.08em;
-            }
-
-            .camera-frame {
-                position: relative;
-                width: 100%;
-                height: 215px;
-                overflow: hidden;
-                border-radius: 1rem;
-                background: #020617;
-                transform-origin: center center;
-                transition: transform 0.25s ease, box-shadow 0.25s ease;
-            }
-
-            .camera-frame video {
-                display: block;
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-            }
-
-            .camera-empty-state {
-                position: absolute;
-                inset: 0;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 0.75rem;
-                padding: 1rem;
-                text-align: center;
-                color: #475569;
-                background: #f8fafc;
-            }
-
-            .camera-empty-state[hidden] { display: none; }
-
-            .dark .camera-empty-state {
-                color: #cbd5e1;
-                background: #111827;
-            }
-
-            .camera-connect-button {
-                border: 1px solid #0f766e;
-                border-radius: 0.5rem;
-                padding: 0.45rem 0.9rem;
-                color: white;
-                background: #0f766e;
-                font-weight: 700;
-            }
-
-            .camera-connect-button:hover { background: #115e59; }
-            .camera-connect-button:disabled { cursor: wait; opacity: 0.65; }
-
-            .camera-frame.camera-online:hover {
-                transform: scale(1.18);
-                box-shadow: 0 24px 55px rgba(0, 0, 0, 0.4);
-                z-index: 60;
-            }
-
-            @keyframes shake {
-                0% { transform: translateX(0); }
-                25% { transform: translateX(-1px); }
-                50% { transform: translateX(1px); }
-                75% { transform: translateX(-1px); }
-                100% { transform: translateX(0); }
-            }
-
-            .animate-shake {
-                animation: shake 0.2s infinite;
-            }
-
-            @media (max-width: 1535px) {
-                :root {
-                    --scada-shift-x: -90px;
-                }
-
-                .scada-camera-shell {
-                    width: 300px;
-                }
-
-                .camera-frame {
-                    height: 195px;
-                }
-            }
-        </style>
-    @endpush
 </x-app-layout>
