@@ -1,0 +1,82 @@
+# Datos y landing para la presentación — 2026-10-26
+
+Petición del usuario: terminar la revisión visual de las tres aplicaciones con
+datos locales ilustrativos y videos del invernadero/servidor en la landing.
+No reanuda el bloque Desktop/offline de #27 ni adelanta A19–A21.
+
+## Base local existente
+
+Se conservó la misma MariaDB Docker `hydrobox-mariadb-dev`, base `hydrobox`,
+Core10 sin prefijo y autenticación Laravel `web_*`. Sin reset, migraciones,
+cuentas nuevas ni cambios de cultivo seleccionado. Respaldo completo previo:
+`../.artifacts/presentation-demo-20261026/hydrobox-before-presentation.sql`
+(privado, fuera del repositorio; no publicar su contenido).
+
+`PresentationDemoSeeder` se ejecutó expresamente contra esa DB DEV y añadió:
+
+| Información sintética | Filas añadidas |
+| --- | ---: |
+| Capturas, para los seis cultivos | 2 663 |
+| Valores de los seis sensores | 15 978 |
+| Automatizaciones DEMO pausadas | 4 |
+| Reglas inteligentes DEMO pausadas | 3 |
+| Registros ilustrativos de automatización, `skipped` | 10 |
+
+Las mediciones cubren aproximadamente 31 días cada dos horas y seis horas
+recientes cada cinco minutos. El cultivo activo conserva el dato más reciente;
+solo las capturas compatibles con el inicio del ciclo se vinculan a él.
+Origen explícito `presentation_demo`, UUID determinista por cultivo/fecha.
+No representan lecturas del equipo ni resultados agronómicos.
+
+Las definiciones se identifican por `DEMO · ` y UUID reservado
+`00000027-0000-4026-8026-*`. Permanecen deshabilitadas, sin próxima ejecución.
+Su historial dice expresamente que no hubo envío ni ejecución física.
+No se insertaron commands, outbox, solicitudes/aplicaciones de nutrientes ni
+estados de actuadores. Cuentas, membresías y ciclos existentes se conservaron.
+
+La ejecución exige entorno `local`, MariaDB localhost, base `hydrobox`, Core10
+y MQTT v1 deshabilitado. No está conectada al seeder predeterminado.
+Repetirla con el mismo instante no duplica filas; una ejecución posterior
+añade los puntos temporales nuevos y conserva los anteriores.
+Rechaza una definición DEMO que haya sido habilitada o renombrada.
+
+Para refrescar los valores sintéticos justo antes de presentar, desde Web:
+
+```powershell
+php artisan db:seed --class=PresentationDemoSeeder
+```
+
+No usar `migrate:fresh`, `db:wipe` ni el seeder general sobre esta base.
+No se instala un simulador continuo: los datos envejecen normalmente y las
+indicaciones de conexión/frescura de la aplicación conservan su significado.
+Los clientes que consultan este backend local reciben los mismos registros;
+una APK de demostración aislada no cambia por modificar MariaDB.
+
+## Landing
+
+- Arquitectura usa `public/videos/Invernadero.mp4` y, justo después, la sección
+  Servidor usa `public/videos/Servidor.mp4`. Respetar mayúsculas en Linux.
+- Ambos videos originales: 1280 × 720, unos 10 segundos; reproducción muda,
+  automática, en bucle y dentro de la página, controles para pausar y descarga
+  alternativa. Contenedor 16:9, sin recortar contenido; metadatos precargados.
+- La reproducción automática puede pausarse fuera de pantalla según el navegador.
+- Servidor: Dell Vostro470, i7-3770, 16GB, SSD480GB; Proxmox y VM Debian13,
+  4vCPU/6GB/120GB. Infraestructura base preparada; despliegue de servicios
+  e integración de campo todavía pendientes.
+- Texto actualizado al proyecto en integración para piloto. Rangos y seis
+  hortalizas proceden del catálogo, identificados como referencias de
+  configuración. Se retiraron promesas de cosecha y horarios/dosis fijos.
+
+## Verificación
+
+- 612 pruebas Laravel / 4 977 aserciones, 22 pruebas frontend, Vite y Pint PASS.
+- MariaDB real: segunda invocación al mismo instante idempotente, cuentas/
+  membresías/ciclos/estados físicos intactos y sin nuevas órdenes.
+- Dashboard: 20 puntos de gráfica; Historial del cultivo activo: 327 capturas
+  del periodo mensual. Blade real con usuario de QA no persistido, solo GET;
+  gráficas renderizadas y sin errores de consola.
+- Herd real: videos reproducidos, temas claro/oscuro, controles y proporción
+  16:9. Sin desbordamiento horizontal a 320/390/768/1366px.
+- Evidencias privadas en `../.artifacts/presentation-demo-20261026/`.
+
+Sin push, deployment, pruebas físicas ni cambios en Mobile/Desktop funcional.

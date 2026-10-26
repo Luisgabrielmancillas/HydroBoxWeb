@@ -64,7 +64,7 @@ class WelcomeController extends Controller
             return [$crop->value => $ranges];
         })->all();
 
-        return view('welcome', compact('selectedCrop', 'ranges', 'guide'));
+        return view('welcome', compact('selectedCrop', 'ranges', 'guide', 'crops'));
     }
 
     private function formatRange(object $range): string
