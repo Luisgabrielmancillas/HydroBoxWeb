@@ -1,5 +1,24 @@
 # SEC-WEB-01 — Tailwind 4, corte publicado y verificado
 
+## Seguimiento2026-11-03 — avisos nuevos en el checkpoint publicado
+
+Push autorizado e17a867 publicado a feature-valencia. Su CI41601066318 falló
+en las auditorías previas a las pruebas: symfony/mime7.4.19
+(CVE-2026-45070/PKSA-wtxr-p26d-nn42) y follow-redirects1.16.1
+(GHSA-mrwp-f3q8-3g9p). No fue un error de cuota ni se deshabilitó el gate.
+
+Parche local limitado a symfony/mime7.4.22 y follow-redirects1.16.2 en sus
+locks, manteniendo manifests, rangos y todas las demás versiones. La prueba
+que fija el baseline de seguridad ahora exige exactamente1.16.2. Avisos y
+parches contrastados con https://symfony.com/cve-2026-45070 y
+https://github.com/advisories/GHSA-mrwp-f3q8-3g9p.
+
+Composer validate/audit PASS, npm ci y audit0 PASS, Vite PASS y32 Node PASS;
+615 Laravel/5002 aserciones PASS25.67s con SQLite en memoria. Pest no pudo abrir
+su bootstrap existente dentro del sandbox; la corrida efectiva con permiso
+de ejecución fuera de sandbox pasó sin modificar tests, DB ni configuración.
+Publicación/CI propia del parche todavía pendientes. Sin migración o despliegue.
+
 ## Seguimiento2026-10-20 — parches compatibles de CI
 
 Run39512254928 sobre2256351: backend SUCCESS (262 Laravel/2736 aserciones,
