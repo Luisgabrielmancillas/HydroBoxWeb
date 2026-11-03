@@ -26,7 +26,7 @@ test('accepted OpenAPI v1 design is valid JSON with an additive versioned surfac
     expect($document['openapi'])->toBe('3.1.0')
         ->and($document['x-hydrobox-status'])->toBe('ACCEPTED_DESIGN_ONLY')
         ->and($document['info']['version'])->toBe('1.0.0-draft')
-        ->and($document['paths'])->toHaveCount(41);
+        ->and($document['paths'])->toHaveCount(42);
 
     foreach (array_keys($document['paths']) as $path) {
         expect($path)->toStartWith('/api/v1/');
@@ -326,6 +326,7 @@ test('protected operations declare scopes and Edge routes use service identity',
 
     expect($edgeOperations)->toBe([
         'GET /api/v1/sites/{site_key}/camera/demand',
+        'GET /api/v1/sites/{site_key}/sync/automations',
         'GET /api/v1/sites/{site_key}/sync/commands',
         'GET /api/v1/sites/{site_key}/sync/smart-rules',
         'POST /api/v1/sites/{site_key}/sync/control-authority',
@@ -382,4 +383,15 @@ test('crop selection adds one atomic administrative operation without replacing 
         ->and($schema['properties'])->toHaveCount(1)
         ->and($document['paths']['/api/v1/sites/{site_key}/cycles'])->toHaveKeys(['get', 'post'])
         ->and($document['paths']['/api/v1/sites/{site_key}/cycles/{cycle_uuid}'])->toHaveKeys(['get', 'patch']);
+});
+
+test('calendar feed uses Edge read scope and excludes Core execution cursors and identities', function () {
+    $document = openApiV1Document();
+    $operation = $document['paths']['/api/v1/sites/{site_key}/sync/automations']['get'];
+    $definition = $document['components']['schemas']['AutomationFeedDefinition'];
+    expect($operation['security'])->toBe([['edgeBearer' => []]])
+        ->and($operation['x-required-scopes'])->toBe(['sync:read'])
+        ->and($definition['additionalProperties'])->toBeFalse()
+        ->and($definition['properties']['is_enabled']['const'])->toBeTrue()
+        ->and($definition['properties'])->not->toHaveKeys(['automation_rule_id', 'created_by_user_id', 'deleted_at', 'next_run_at']);
 });

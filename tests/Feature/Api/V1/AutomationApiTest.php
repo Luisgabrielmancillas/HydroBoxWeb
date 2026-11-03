@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\EdgePrincipal;
 use App\Models\User;
+use App\Repositories\Core\AutomationRepository;
+use App\Support\ApiV1\CursorCodec;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -301,3 +304,108 @@ it('validates explicit history options without relaxing read scope or site acces
     DB::table('api_site_memberships')->where('user_id', $user->id)->update(['is_active' => false]);
     $this->getJson($base.'?projection=history')->assertNotFound();
 });
+
+function seedEdgeAutomationDefinitions(): array
+{
+    $definitions = json_decode(file_get_contents(base_path('docs/sync/automation/v1/golden_definitions.json')), true, 512, JSON_THROW_ON_ERROR)['definitions'];
+    DB::table('actuators')->insert(['actuator_id' => 3, 'actuator_key' => 'water_pump', 'actuator_type' => 'water_pump', 'is_active' => true]);
+    foreach ($definitions as $definition) {
+        app(AutomationRepository::class)->create(array_intersect_key($definition, array_flip(['rule_uuid', 'name', 'action', 'schedule'])));
+        DB::table('automation_rules')->where('rule_uuid', $definition['rule_uuid'])->update([
+            'is_enabled' => true, 'version' => $definition['version'], 'updated_at' => '2026-11-03 12:00:00.000000',
+        ]);
+    }
+    DB::table('automation_schedules')->update(['next_run_at' => '2026-11-04 12:00:00.000000']);
+
+    return $definitions;
+}
+
+function edgeAutomationReader(array $abilities = ['sync:read']): EdgePrincipal
+{
+    $edge = EdgePrincipal::firstOrCreate(
+        ['site_key' => 'university-lab', 'device_key' => 'edge_main'],
+        ['principal_uuid' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'name' => 'Synthetic Edge reader', 'is_active' => true],
+    );
+    Sanctum::actingAs($edge, $abilities);
+    config()->set('hydrobox.core_device_key', 'edge_main');
+
+    return $edge;
+}
+
+it('serves exact versioned automation definitions to Edge without changing cursors or commands', function () {
+    $definitions = seedEdgeAutomationDefinitions();
+    edgeAutomationReader();
+    $before = DB::table('automation_schedules')->pluck('next_run_at')->all();
+    $this->getJson('/api/v1/sites/university-lab/sync/automations')->assertOk()
+        ->assertJsonPath('data', $definitions)->assertJsonPath('meta.has_more', false);
+    expect(DB::table('automation_schedules')->pluck('next_run_at')->all())->toBe($before)
+        ->and(DB::table('automation_executions')->count())->toBe(0)
+        ->and(DB::table('actuator_commands')->count())->toBe(0);
+});
+
+it('paginates an automation snapshot with ETag and complete sorted weekdays', function () {
+    $definitions = seedEdgeAutomationDefinitions();
+    edgeAutomationReader();
+    $first = $this->getJson('/api/v1/sites/university-lab/sync/automations?limit=1')->assertOk();
+    $revision = $first->json('meta.revision');
+    expect($revision)->toMatch('/^[0-9a-f]{64}$/');
+    $first->assertHeader('ETag', '"'.$revision.'"')->assertJsonPath('data', [$definitions[0]]);
+    $second = $this->getJson('/api/v1/sites/university-lab/sync/automations?limit=1&cursor='.urlencode($first->json('meta.next_cursor')))
+        ->assertOk()->assertJsonPath('data', [$definitions[1]])->assertJsonPath('meta.revision', $revision);
+    $this->getJson('/api/v1/sites/university-lab/sync/automations?limit=1&cursor='.urlencode($second->json('meta.next_cursor')))
+        ->assertOk()->assertJsonPath('data', [$definitions[2]])->assertJsonPath('meta.next_cursor', null);
+    $this->withHeader('If-None-Match', '"'.$revision.'"')->getJson('/api/v1/sites/university-lab/sync/automations')
+        ->assertStatus(304)->assertContent('');
+});
+
+it('changes automation revision for weekday edits pause and deletion without exposing old definitions', function () {
+    seedEdgeAutomationDefinitions();
+    edgeAutomationReader();
+    $url = '/api/v1/sites/university-lab/sync/automations';
+    $first = $this->getJson($url.'?limit=1')->assertOk();
+    DB::table('automation_schedule_weekdays')->where('iso_weekday', 5)->update(['iso_weekday' => 7]);
+    $this->getJson($url.'?cursor='.urlencode($first->json('meta.next_cursor')))
+        ->assertConflict()->assertJsonPath('code', 'sync.snapshot_changed');
+    $second = $this->getJson($url)->assertOk();
+    expect($second->json('meta.revision'))->not->toBe($first->json('meta.revision'));
+    DB::table('automation_rules')->where('version', 1)->update(['is_enabled' => false]);
+    DB::table('automation_rules')->where('version', 2)->update(['deleted_at' => '2026-11-03 12:00:00']);
+    $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.schedule.iso_weekdays', [1, 3, 7]);
+    DB::table('automation_rules')->update(['is_enabled' => false]);
+    $this->getJson($url)->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.next_cursor', null);
+});
+
+it('rejects foreign automation cursor scope site device extra fields and stale revision', function () {
+    seedEdgeAutomationDefinitions();
+    edgeAutomationReader();
+    $url = '/api/v1/sites/university-lab/sync/automations';
+    $cursor = $this->getJson($url.'?limit=1')->assertOk()->json('meta.next_cursor');
+    foreach (['scope' => 'sync.smart-rules.v1', 'site_key' => 'other-site', 'device_key' => 'edge_other', 'extra' => true, 'v' => 2] as $key => $value) {
+        $changed = CursorCodec::encode(array_replace(CursorCodec::decode($cursor), [$key => $value]));
+        $this->getJson($url.'?cursor='.urlencode($changed))->assertUnprocessable();
+    }
+    DB::table('automation_rules')->where('version', 1)->update(['version' => 4]);
+    $this->getJson($url.'?cursor='.urlencode($cursor))->assertConflict();
+});
+
+it('protects automation feed using Edge scope identity device site and current active status', function () {
+    $url = '/api/v1/sites/university-lab/sync/automations';
+    $this->getJson($url)->assertUnauthorized();
+    authorizeAutomationApi();
+    $this->getJson($url)->assertForbidden();
+    edgeAutomationReader(['sync:write']);
+    $this->getJson($url)->assertForbidden();
+    $edge = edgeAutomationReader();
+    $this->getJson($url)->assertOk();
+    $this->getJson('/api/v1/sites/other-site/sync/automations')->assertNotFound();
+    config()->set('hydrobox.core_device_key', 'edge_other');
+    $this->getJson($url)->assertNotFound();
+    config()->set('hydrobox.core_device_key', 'edge_main');
+    $edge->update(['is_active' => false]);
+    $this->getJson($url)->assertNotFound();
+});
+
+it('rejects invalid automation feed pagination before querying definitions', function (string $query) {
+    edgeAutomationReader();
+    $this->getJson('/api/v1/sites/university-lab/sync/automations?'.$query)->assertUnprocessable();
+})->with(['limit=0', 'limit=101', 'limit=wrong', 'cursor=not-a-cursor']);

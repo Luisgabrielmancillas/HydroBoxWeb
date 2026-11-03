@@ -1260,6 +1260,82 @@
           "503": { "$ref": "#/components/responses/ServiceUnavailable" }
         }
       }
+    },
+    "/api/v1/sites/{site_key}/sync/automations": {
+      "get": {
+        "tags": [
+          "Sync",
+          "Automation"
+        ],
+        "operationId": "pullEdgeAutomations",
+        "security": [
+          {
+            "edgeBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "sync:read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteKey"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Strong snapshot revision from a previous first-page response",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\\"[0-9a-f]{64}\\\"$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only enabled calendar definitions; downloading never executes an occurrence",
+            "headers": {
+              "ETag": {
+                "description": "Strong revision for the complete enabled snapshot",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationSnapshotEnvelope"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "First page snapshot has not changed"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2731,6 +2807,67 @@
           "has_more": { "type": "boolean" },
           "next_cursor": { "type": ["string", "null"] },
           "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      },
+      "AutomationFeedDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_uuid",
+          "version",
+          "name",
+          "action",
+          "schedule",
+          "is_enabled",
+          "updated_at"
+        ],
+        "properties": {
+          "rule_uuid": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "action": {
+            "$ref": "#/components/schemas/AutomationAction"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "is_enabled": {
+            "type": "boolean",
+            "const": true
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/UtcTimestamp"
+          }
+        }
+      },
+      "AutomationSnapshotEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/AutomationFeedDefinition"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SmartRuleSnapshotMeta"
+          }
         }
       },
       "SmartRuleSnapshotEnvelope": {

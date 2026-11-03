@@ -90,6 +90,8 @@ Route::prefix('v1/sites/{site_key}')
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:read', 'api.v1.core-device']);
         Route::get('/sync/smart-rules', [SyncController::class, 'smartRules'])
             ->middleware(['throttle:api-edge', 'api.v1.edge:sync:read', 'api.v1.core-device']);
+        Route::get('/sync/automations', [SyncController::class, 'automations'])
+            ->middleware(['throttle:api-edge', 'api.v1.edge:sync:read', 'api.v1.core-device']);
 
         Route::get('/commands', [ControlController::class, 'commands'])
             ->middleware(['throttle:api-read', 'api.v1.access:command:read']);

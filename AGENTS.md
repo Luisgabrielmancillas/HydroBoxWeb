@@ -67,6 +67,13 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
   del rechazo al servidor: completar esos límites y excluir bypass legacy antes de activar
   DEC-095. No otro worker/cola/servicio ni flag de activación.
 
+- Feed de calendarios Edge preparado localmente: GET sync/automations exige
+  sync:read de Edge y binding Core de sitio/dispositivo. Snapshot habilitado,
+  orden/revisión/ETag/cursor propios, sin next_run_at/IDs Core ni ejecución.
+  Una consulta SQL incluye weekdays. No activar otro scheduler ni hacer pasar
+  calendarios por actores smart_rule/external. Core10 sin cambios; ver
+  docs/sync/automation/v1/SPEC.md y continuidad Desktop para publicación/CI.
+
 ## Flujo y verificación
 
 ```text
