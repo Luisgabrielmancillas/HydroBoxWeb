@@ -31,12 +31,14 @@ afterEach(function () {
 
 it('projects exact calendar definitions from canonical MariaDB without changing commands or scheduler cursor', function () {
     $before = $this->db->table('automation_schedules')->pluck('next_run_at')->all();
+    $executions = $this->db->table('automation_executions')->orderBy('execution_uuid')->get()->toJson();
+    $commands = $this->db->table('actuator_commands')->orderBy('command_uuid')->get()->toJson();
     $page = app(AutomationFeedRepository::class)->page('university-lab', 'edge_main', 100, null);
     expect($page['items'])->toBe($this->definitions)
         ->and($page['has_more'])->toBeFalse()
         ->and($this->db->table('automation_schedules')->pluck('next_run_at')->all())->toBe($before)
-        ->and($this->db->table('automation_executions')->count())->toBe(0)
-        ->and($this->db->table('actuator_commands')->count())->toBe(0);
+        ->and($this->db->table('automation_executions')->orderBy('execution_uuid')->get()->toJson())->toBe($executions)
+        ->and($this->db->table('actuator_commands')->orderBy('command_uuid')->get()->toJson())->toBe($commands);
 });
 
 it('obtains all rule and weekday fields in a single MariaDB statement rather than per-rule queries', function () {
