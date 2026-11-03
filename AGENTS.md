@@ -74,6 +74,13 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
   calendarios por actores smart_rule/external. Core10 sin cambios; ver
   docs/sync/automation/v1/SPEC.md y continuidad Desktop para publicación/CI.
 
+- Calendarios: local-command-registration.v2 y AutomationRegistration preparan
+  SOLO contrato puro set_state para tres actuadores reversibles, con calendario/
+  versión/ocurrencia/hash y autoridad originales. V1 sigue intacto; el endpoint
+  operativo aún rechaza v2 y el productor no lo consume. No confundir validar
+  formato con permiso, registro SQL o ACK. Ver docs/sync/local-command/v2/README.md
+  y Desktop DESKTOP_AUTOMATION_ADMISSION_DESIGN.md. Core10 sin cambios nuevos.
+
 ## Flujo y verificación
 
 ```text

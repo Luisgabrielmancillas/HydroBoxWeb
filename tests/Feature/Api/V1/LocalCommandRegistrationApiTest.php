@@ -48,6 +48,20 @@ function postLocalRegistration($test, ?array $intent = null)
     return $test->postJson(LOCAL_REGISTRATION_URL, $intent, ['Idempotency-Key' => $intent['command_uuid']]);
 }
 
+it('keeps calendar v2 facts outside the operational v1 endpoint until its receiver is implemented', function () {
+    localRegistrationEdge();
+    $intent = json_decode(file_get_contents(__DIR__.'/../../../../docs/sync/local-command/v2/golden_registrations.json'),
+        true, flags: JSON_THROW_ON_ERROR)['valid'][0]['registration'];
+    $before = [];
+    foreach (['actuator_states', 'actuator_commands', 'local_command_registrations', 'sync_outbox'] as $table) {
+        $before[$table] = DB::table($table)->get()->toArray();
+    }
+    postLocalRegistration($this, $intent)->assertUnprocessable()->assertJsonPath('code', 'sync.local_command_invalid');
+    foreach ($before as $table => $rows) {
+        expect(DB::table($table)->get()->toArray())->toEqual($rows);
+    }
+});
+
 it('binds only the registration route to the existing Edge authorization and device boundary', function () {
     $route = collect(Route::getRoutes()->getRoutes())->first(fn ($route) => $route->uri() === 'api/v1/sites/{site_key}/sync/local-commands');
     expect($route->methods())->toBe(['POST'])
