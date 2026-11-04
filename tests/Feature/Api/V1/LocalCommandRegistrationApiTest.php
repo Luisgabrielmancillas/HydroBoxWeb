@@ -48,10 +48,11 @@ function postLocalRegistration($test, ?array $intent = null)
     return $test->postJson(LOCAL_REGISTRATION_URL, $intent, ['Idempotency-Key' => $intent['command_uuid']]);
 }
 
-it('keeps calendar v2 facts outside the operational v1 endpoint until its receiver is implemented', function () {
+it('rejects unknown registration schemas without modifying operational records', function () {
     localRegistrationEdge();
     $intent = json_decode(file_get_contents(__DIR__.'/../../../../docs/sync/local-command/v2/golden_registrations.json'),
         true, flags: JSON_THROW_ON_ERROR)['valid'][0]['registration'];
+    $intent['schema'] = 'hydrobox.local-command-registration.v3';
     $before = [];
     foreach (['actuator_states', 'actuator_commands', 'local_command_registrations', 'sync_outbox'] as $table) {
         $before[$table] = DB::table($table)->get()->toArray();

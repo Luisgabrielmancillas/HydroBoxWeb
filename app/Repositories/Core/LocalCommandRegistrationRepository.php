@@ -3,8 +3,11 @@
 namespace App\Repositories\Core;
 
 use App\Exceptions\ApiV1Exception;
+use App\Support\SyncV1\AutomationRegistration;
+use App\Support\SyncV1\ControlAuthority;
 use App\Support\SyncV1\LocalCommandRegistration;
 use App\Support\SyncV1\SyncBatch;
+use App\Support\SyncV1\SyncContractException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -15,13 +18,18 @@ final class LocalCommandRegistrationRepository
 {
     public function register(string $siteKey, string $deviceKey, array $intent): array
     {
-        LocalCommandRegistration::validate($intent, $deviceKey);
+        $calendar = ($intent['schema'] ?? null) === AutomationRegistration::SCHEMA;
+        if ($calendar) {
+            AutomationRegistration::validate($intent, $deviceKey);
+        } else {
+            LocalCommandRegistration::validate($intent, $deviceKey);
+        }
         $body = SyncBatch::canonicalJson($intent);
         $hash = hash('sha256', $body);
         $connection = DB::connection(config('hydrobox.core_connection'));
         $existing = $this->find($connection, $intent['command_uuid']);
         if ($existing !== null) {
-            return $this->duplicate($existing, $siteKey, $deviceKey, $body, $hash);
+            return $this->duplicate($existing, $siteKey, $deviceKey, $body, $hash, $calendar ? $intent : null);
         }
 
         $now = CarbonImmutable::now('UTC');
@@ -45,7 +53,8 @@ final class LocalCommandRegistrationRepository
         }
 
         try {
-            return $connection->transaction(function () use ($connection, $intent, $siteKey, $deviceKey, $body, $hash, $now, $admitted, $expires, $actuatorId): array {
+            return $connection->transaction(function () use ($connection, $intent, $siteKey, $deviceKey, $body, $hash, $now, $admitted, $expires, $actuatorId, $calendar): array {
+                $ruleId = $calendar ? $this->calendarHistory($connection, $intent, $siteKey, $deviceKey, $actuatorId) : null;
                 $id = $connection->table('actuator_commands')->insertGetId([
                     'command_uuid' => $intent['command_uuid'],
                     'actuator_id' => $actuatorId,
@@ -63,6 +72,22 @@ final class LocalCommandRegistrationRepository
                     'device_key' => $deviceKey, 'intent_hash' => $hash,
                     'intent_payload' => $body, 'registered_at' => $now->format('Y-m-d H:i:s.v'),
                 ]);
+                if ($calendar) {
+                    // DEC-028: logical admission/handoff, never physical ACK.
+                    // Both the occurrence and the pending intent import together.
+                    $connection->table('automation_executions')->insert([
+                        'execution_uuid' => $intent['actor']['execution_uuid'],
+                        'automation_rule_id' => $ruleId,
+                        'scheduled_for' => CarbonImmutable::parse($intent['actor']['scheduled_for'])->utc()->format('Y-m-d H:i:s.u'),
+                        'actuator_id' => $actuatorId, 'nutrient_id' => null,
+                        'action_key' => 'set_state', 'target_state' => $intent['target_state'],
+                        'duration_seconds' => null, 'amount_ml' => null,
+                        'status_key' => 'dispatched', 'actuator_command_id' => $id,
+                        'error_message' => null, 'started_at' => $admitted->format('Y-m-d H:i:s.u'),
+                        'finished_at' => $admitted->format('Y-m-d H:i:s.u'),
+                        'created_at' => $now->format('Y-m-d H:i:s.u'),
+                    ]);
+                }
 
                 return [
                     'command_uuid' => $intent['command_uuid'], 'status' => 'registered',
@@ -74,7 +99,10 @@ final class LocalCommandRegistrationRepository
             // only AFTER rollback, not from a stale transaction snapshot.
             $winner = $this->find($connection, $intent['command_uuid']);
             if ($winner !== null) {
-                return $this->duplicate($winner, $siteKey, $deviceKey, $body, $hash);
+                return $this->duplicate($winner, $siteKey, $deviceKey, $body, $hash, $calendar ? $intent : null);
+            }
+            if ($calendar) {
+                $this->occurrenceConflict();
             }
             throw $exception;
         }
@@ -85,11 +113,11 @@ final class LocalCommandRegistrationRepository
         return $connection->table('actuator_commands as ac')
             ->leftJoin('local_command_registrations as r', 'r.actuator_command_id', '=', 'ac.actuator_command_id')
             ->where('ac.command_uuid', $uuid)
-            ->first(['ac.command_uuid', 'ac.origin_key', 'r.site_key', 'r.device_key',
+            ->first(['ac.actuator_command_id', 'ac.actuator_id', 'ac.command_uuid', 'ac.origin_key', 'r.site_key', 'r.device_key',
                 'r.intent_hash', 'r.intent_payload', 'r.registered_at']);
     }
 
-    private function duplicate(object $row, string $siteKey, string $deviceKey, string $body, string $hash): array
+    private function duplicate(object $row, string $siteKey, string $deviceKey, string $body, string $hash, ?array $calendar = null): array
     {
         if ($row->origin_key !== 'edge_local' || $row->site_key !== $siteKey
             || $row->device_key !== $deviceKey || $row->intent_hash !== $hash
@@ -97,11 +125,76 @@ final class LocalCommandRegistrationRepository
             throw new ApiV1Exception(409, 'request.idempotency_conflict', 'Idempotency conflict',
                 'The command UUID already belongs to another intent or origin.');
         }
+        if ($calendar !== null) {
+            $this->validateStoredOccurrence($row, $calendar);
+        }
 
         return [
             'command_uuid' => $row->command_uuid, 'status' => 'duplicate',
             'intent_hash' => $row->intent_hash,
             'registered_at' => CarbonImmutable::parse($row->registered_at, 'UTC')->format('Y-m-d\TH:i:s.v\Z'),
         ];
+    }
+
+    private function calendarHistory(ConnectionInterface $db, array $intent, string $site, string $device, int $actuatorId): int
+    {
+        // Match the catalog-first lock order of the existing authority writer.
+        $db->table('actuators')->where('actuator_id', $actuatorId)->lockForUpdate()->first();
+        $rule = $db->table('automation_rules')->where('rule_uuid', $intent['actor']['rule_uuid'])->lockForUpdate()->first();
+        if ($rule === null || (int) $rule->version < $intent['actor']['rule_version']) {
+            $this->occurrenceConflict();
+        }
+        // A paused/edited/deleted definition can still own historical evidence.
+        // Never use its current action, version hash or enabled flag as snapshot.
+        $row = $db->table('control_authority_changes')->where('change_uuid', $intent['authority_change_uuid'])->first();
+        if ($row === null || $row->site_key !== $site || $row->device_key !== $device
+            || (int) $row->actuator_id !== $actuatorId || $row->mode_key !== 'automatic') {
+            $this->authorityConflict();
+        }
+        try {
+            $change = json_decode($row->change_payload, true, flags: JSON_THROW_ON_ERROR);
+            if (ControlAuthority::changeHash($change) !== $row->change_hash
+                || SyncBatch::canonicalJson($change) !== $row->change_payload
+                || $change['change_uuid'] !== $intent['authority_change_uuid']
+                || $change['site_key'] !== $site || $change['device_key'] !== $device
+                || $change['actuator_key'] !== $intent['actuator_key'] || $change['mode'] !== 'automatic'
+                || CarbonImmutable::parse($change['occurred_at'])->gt(CarbonImmutable::parse($intent['admitted_at']))) {
+                $this->authorityConflict();
+            }
+        } catch (\JsonException|SyncContractException) {
+            $this->authorityConflict();
+        }
+
+        return (int) $rule->automation_rule_id;
+    }
+
+    private function validateStoredOccurrence(object $command, array $intent): void
+    {
+        $db = DB::connection(config('hydrobox.core_connection'));
+        $row = $db->table('automation_executions as e')
+            ->join('automation_rules as r', 'r.automation_rule_id', '=', 'e.automation_rule_id')
+            ->where('e.execution_uuid', $intent['actor']['execution_uuid'])
+            ->first(['e.*', 'r.rule_uuid']);
+        if ($row === null || $row->rule_uuid !== $intent['actor']['rule_uuid']
+            || (int) $row->actuator_command_id !== (int) $command->actuator_command_id
+            || (int) $row->actuator_id !== (int) $command->actuator_id
+            || $row->action_key !== 'set_state' || $row->target_state === null
+            || (int) $row->target_state !== $intent['target_state']
+            || $row->nutrient_id !== null || $row->duration_seconds !== null || $row->amount_ml !== null
+            || CoreValue::utc($row->scheduled_for) !== $intent['actor']['scheduled_for']) {
+            $this->occurrenceConflict();
+        }
+    }
+
+    private function authorityConflict(): never
+    {
+        throw new ApiV1Exception(409, 'sync.authority_conflict', 'Authority conflict',
+            'The original historical authority does not match this calendar fact.');
+    }
+
+    private function occurrenceConflict(): never
+    {
+        throw new ApiV1Exception(409, 'request.idempotency_conflict', 'Occurrence conflict',
+            'The calendar occurrence already belongs to different evidence or is not known in Core.');
     }
 }

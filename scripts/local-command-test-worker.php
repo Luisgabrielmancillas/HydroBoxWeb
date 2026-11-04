@@ -5,6 +5,7 @@ use App\Repositories\Core\ControlAuthorityRepository;
 use App\Repositories\Core\ControlRepository;
 use App\Repositories\Core\LocalCommandRegistrationRepository;
 use App\Support\SyncV1\SyncContractException;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Tests\Support\LocalCommandMariaDbFixture;
 
@@ -22,7 +23,7 @@ try {
     $db->listen(function ($event) use (&$paused, $mode): void {
         // Pause AFTER the real empty lookup so another connection can win.
         // No sleeps, metadata lock detector, simulated SQL or timing assumption.
-        if (! in_array($mode, ['authority', 'authority_command'], true) && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
+        if (! in_array($mode, ['authority', 'authority_command', 'calendar'], true) && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
             $paused = true;
             echo "READY\n";
             fflush(STDOUT);
@@ -31,14 +32,18 @@ try {
             }
         }
     });
-    if (in_array($input['mode'], ['authority', 'authority_command'], true)) {
+    if (in_array($input['mode'], ['authority', 'authority_command', 'calendar'], true)) {
         echo 'THREAD:'.$db->selectOne('SELECT CONNECTION_ID() AS id')->id."\n";
         echo "READY\n";
         fflush(STDOUT);
         if (trim((string) fgets(STDIN)) !== 'continue') {
             throw new RuntimeException('Fixture barrier was not released.');
         }
-        if ($mode === 'authority_command') {
+        if ($mode === 'calendar') {
+            CarbonImmutable::setTestNow('2026-11-04T12:00:00.000Z');
+            $receipt = app(LocalCommandRegistrationRepository::class)->register($input['site_key'], 'edge_main', $input['intent']);
+            $result = ['status' => $receipt['status'] === 'registered' ? 201 : 200, 'receipt' => $receipt];
+        } elseif ($mode === 'authority_command') {
             config(['hydrobox.core_site_key' => $input['site_key']]);
             app(ControlRepository::class)->createAuthorityCommand($input['command']);
             $result = ['status' => 202];

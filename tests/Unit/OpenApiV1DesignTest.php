@@ -97,9 +97,14 @@ test('local command registration is an Edge fact endpoint with a strict shared s
         ->and($operation['description'])->toContain('never execute', 'never publishes MQTT', 'not a central user');
     $schemaPath = __DIR__.'/../../docs/sync/local-command/v1/contract.schema.json';
     $schema = json_decode(file_get_contents($schemaPath), true, flags: JSON_THROW_ON_ERROR);
-    $requestRef = $operation['requestBody']['content']['application/json']['schema']['$ref'];
-    expect($requestRef)->toBe('../sync/local-command/v1/contract.schema.json#/$defs/registration')
-        ->and($schema['$ref'])->toBe('#/$defs/registration');
+    $requestRefs = $operation['requestBody']['content']['application/json']['schema']['oneOf'];
+    expect($requestRefs)->toBe([
+        ['$ref' => '../sync/local-command/v1/contract.schema.json#/$defs/registration'],
+        ['$ref' => '../sync/local-command/v2/contract.schema.json#/$defs/registration'],
+    ])->and($schema['$ref'])->toBe('#/$defs/registration');
+    $calendar = json_decode(file_get_contents(__DIR__.'/../../docs/sync/local-command/v2/contract.schema.json'), true, flags: JSON_THROW_ON_ERROR);
+    expect($calendar['$defs']['registration']['additionalProperties'])->toBeFalse()
+        ->and($calendar['$defs']['calendarActor']['additionalProperties'])->toBeFalse();
     foreach (['registration', 'physicalSession', 'recoveryActor', 'ruleActor', 'receipt'] as $name) {
         expect($schema['$defs'][$name]['additionalProperties'])->toBeFalse();
     }

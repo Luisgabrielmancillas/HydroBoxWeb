@@ -1,9 +1,10 @@
 # Calendar intent facts: local command registration v2
 
-2026-11-03. CONTRACT ONLY. Validadores puros PHP/Python y fixtures compartidos.
-El endpoint actual sync/local-commands sigue admitiendo exclusivamente v1.
-Ninguna ruta, productor, registro SQL, despacho, worker o permiso nuevo se activa.
-No hacer fallback a v1 ni etiquetar calendario como smart_rule/external.
+Contrato puro preparado2026-11-03; receptor LOCAL implementado2026-11-04 en el
+MISMO endpoint sync/local-commands, con selección explícita v1/v2. V1 intacto.
+No productor Edge, worker/despacho físico ni deployment nuevos. Nunca hacer
+fallback a v1 o etiquetar calendario como smart_rule/external. Detalle de
+transacción/evidencia en RECEIVER.md; validar forma sola no autoriza actuación.
 
 ## Superficie exacta
 
@@ -49,15 +50,15 @@ campos: command_uuid, status registered|duplicate, intent_hash, registered_at
 UTC con tres decimales. No acepta accepted/acknowledged/estado físico. Validar
 recibo contra los bytes originales; nunca recapturar actor/generación al reintentar.
 
-La siguiente unidad ampliará el MISMO endpoint con selección explícita por schema,
-misma identidad/scopes Edge y binding de sitio/dispositivo. Guardará intención,
+El receptor local amplía el MISMO endpoint con selección explícita por schema,
+misma identidad/scopes Edge y binding de sitio/dispositivo. Guarda intención,
 procedencia y enlace de ocurrencia atómicamente usando tablas existentes. Duplicado
 resuelve historial original aun tras pausa/edición/baja; no modifica desired_state,
 no entra al feed/MQTT de órdenes centrales y no genera ACK. Publicar receptor
 compatible antes del productor. El rollback debe dejar cero importación parcial.
 
-Esta preparación NO cambia Core10/SQLite12 ni OpenAPI de la ruta operativa, y no
-implica que el endpoint ya acepte v2. Run_for/nutrient_dose/calibración y registro
+El receptor no cambia Core10/SQLite12 ni sus tablas. OpenAPI de la ruta actual
+anuncia oneOf v1/v2; no se modifica schema v1 ni se abre otra ruta. Run_for/nutrient_dose/calibración y registro
 de ocurrencias omitidas requieren sus siguientes tramos antes de cerrar A17/#27;
 no inferirlos de este contrato set_state ni dejar un segundo ejecutor activo.
 

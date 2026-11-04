@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiV1Response;
 use App\Models\EdgePrincipal;
 use App\Repositories\Core\LocalCommandRegistrationRepository;
+use App\Support\SyncV1\AutomationRegistration;
 use App\Support\SyncV1\LocalCommandRegistration;
 use App\Support\SyncV1\SyncContractException;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +34,11 @@ final class LocalCommandRegistrationController extends Controller
                 throw new SyncContractException('sync.local_command_invalid', 'A JSON registration is required.');
             }
             $intent = json_decode($request->getContent(), true, 32, JSON_THROW_ON_ERROR);
-            LocalCommandRegistration::validate($intent, $principal->device_key);
+            if (is_array($intent) && ($intent['schema'] ?? null) === AutomationRegistration::SCHEMA) {
+                AutomationRegistration::validate($intent, $principal->device_key);
+            } else {
+                LocalCommandRegistration::validate($intent, $principal->device_key);
+            }
             $key = (string) $request->header('Idempotency-Key');
             if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D', $key) !== 1) {
                 throw new ApiV1Exception(422, 'request.validation_failed', 'Validation failed',
