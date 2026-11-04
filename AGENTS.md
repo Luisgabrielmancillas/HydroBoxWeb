@@ -1,5 +1,20 @@
 # HydroBox Web/Backend — Continuidad para agentes
 
+## Autonomía vigente — autorización2026-11-04
+
+El usuario autorizó trabajo continuo y push ordinario sin confirmar cada
+checkpoint: Desktop origin/feature/db-v2; Web/Mobile origin/feature-valencia,
+solo dentro de la tarea vigente y con pruebas/revisión/contexto por publicación.
+Consultar cuota real5h/semanal y parar si alguna queda en10% o menos. La orden
+«para» exige checkpoint seguro y pausa hasta nueva instrucción de continuar.
+No detenerse solo por terminar subfase/CI o tener un push ordinario listo.
+Detalles y excepciones: Desktop/docs/project/CODEX_AUTONOMOUS_POLICY.md desde
+la raíz del workspace (en Desktop: docs/project/CODEX_AUTONOMOUS_POLICY.md).
+Esta autorización satisface las menciones genéricas de «push con autorización»
+de este archivo; no autoriza force push, merge/deploy, secretos, hardware o
+cambios incompatibles fuera de su gate. No crear agentes/threads adicionales
+por esta política ni prometer ejecución tras apagar/suspender la laptop.
+
 Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando se trabaja desde el workspace completo, la documentación canónica está en `../Desktop/docs/project/`; comenzar por `CURRENT_STATE.md`, `DECISIONS.md`, `ROADMAP.md` y `ARCHITECTURE.md`, y usar `PROJECT_CONTEXT.md` para contexto amplio.
 
 ## Inicio de sesión
@@ -84,7 +99,7 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 ## Flujo y verificación
 
 ```text
-AUDIT → DESIGN → IMPLEMENT → TEST → VERIFY → COMMIT → PUSH only with approval
+AUDIT → DESIGN → IMPLEMENT → TEST → VERIFY → COMMIT → CHECKPOINT → AUTHORIZED PUSH → CI → CONTINUE
 ```
 
 Después de disponer de dependencias y cuando el alcance lo permita, ejecutar tests Laravel y build frontend relevantes. Revisar `git diff --check`, diff completo y staging explícito. No hacer commit/push sin autorización.
@@ -285,7 +300,7 @@ HARD GATES.
 
 Codex debe detenerse para:
 
-- push;
+- publicación fuera del alcance/ramas de push ordinario ya autorizados;
 - merge hacia ramas protegidas;
 - deployment real;
 - operaciones destructivas;
