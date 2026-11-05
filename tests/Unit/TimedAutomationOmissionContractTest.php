@@ -78,10 +78,10 @@ test('v1 omission and sync remain closed for all timed omission shapes', functio
 
 test('timed omission schema branches are closed with newline safe patterns', function () {
     $schema = json_decode(file_get_contents(__DIR__.'/../../docs/sync/automation-omission/v2/contract.schema.json'), true, flags: JSON_THROW_ON_ERROR)['$defs'];
-    [$winner, $conflict] = $schema['omission']['oneOf'];
+    [$winner, $conflict, $mixedTimed, $mixedState] = $schema['omission']['oneOf'];
     expect(count($winner['required']))->toBe(13)->and(count($conflict['required']))->toBe(11)
         ->and(count($schema['witness']['required']))->toBe(6);
-    foreach ([$winner, $conflict, $schema['witness']] as $shape) {
+    foreach ([$winner, $conflict, $mixedTimed, $mixedState, $schema['witness'], $schema['stateWitness']] as $shape) {
         expect($shape['additionalProperties'])->toBeFalse();
         $keys = array_keys($shape['properties']);
         $required = $shape['required'];
@@ -91,8 +91,11 @@ test('timed omission schema branches are closed with newline safe patterns', fun
     }
     foreach (timedAutomationOmissionFixtures()['valid'] as $case) {
         $value = $case['omission'];
-        $shape = $value['reason'] === 'duration_conflict' ? $conflict : $winner;
-        foreach ([[$value, $shape['properties']], [$value['witness'] ?? [], $schema['witness']['properties']]] as [$source, $props]) {
+        $shape = $value['reason'] === 'activation_conflict'
+            ? (array_key_exists('duration_seconds', $value) ? $mixedTimed : $mixedState)
+            : ($value['reason'] === 'duration_conflict' ? $conflict : $winner);
+        $witness = isset($value['witness']['target_state']) ? $schema['stateWitness'] : $schema['witness'];
+        foreach ([[$value, $shape['properties']], [$value['witness'] ?? [], $witness['properties']]] as [$source, $props]) {
             foreach ($props as $field => $prop) {
                 if (isset($source[$field], $prop['pattern'])) {
                     expect(preg_match('~'.$prop['pattern'].'~', $source[$field]))->toBe(1)

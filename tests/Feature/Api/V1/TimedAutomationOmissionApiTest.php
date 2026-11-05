@@ -52,8 +52,11 @@ it('imports timed omissions and winnerless conflicts after edits with no physica
     $before = timedOmissionPhysicalState();
     postTimedOmission($this, $f['batch'])->assertAccepted()->assertJsonPath('data.0.status', 'accepted');
     $row = DB::table('automation_executions')->where('execution_uuid', $f['body']['execution_uuid'])->first();
-    expect($row->action_key)->toBe('run_for')->and((int) $row->duration_seconds)->toBe($f['body']['duration_seconds'])
-        ->and($row->status_key)->toBe('skipped')->and($row->target_state)->toBeNull()
+    $timed = array_key_exists('duration_seconds', $f['body']);
+    expect($row->action_key)->toBe($timed ? 'run_for' : 'set_state')
+        ->and($timed ? (int) $row->duration_seconds : $row->duration_seconds)->toBe($f['body']['duration_seconds'] ?? null)
+        ->and($timed ? $row->target_state : (int) $row->target_state)->toBe($timed ? null : 1)
+        ->and($row->status_key)->toBe('skipped')
         ->and($row->actuator_command_id)->toBeNull()->and($row->started_at)->toBeNull()
         ->and(CoreValue::utc($row->scheduled_for))->toBe($f['body']['scheduled_for'])
         ->and(CoreValue::utc($row->finished_at))->toBe($f['body']['decided_at'])
@@ -62,13 +65,13 @@ it('imports timed omissions and winnerless conflicts after edits with no physica
         ->and(DB::table('sync_ingest_events')->value('event_payload'))->toBe(LegacyBatch::encode($f['body']));
     $history = app(AutomationRepository::class)->executionPage(1, null, $f['body']['rule_uuid'], true)['items'][0];
     expect($history['error_message'])->toBe($row->error_message)->and($history['command_uuid'])->toBeNull()
-        ->and($history['action'])->toBe(['actuator_key' => $f['body']['actuator_key'], 'action_key' => 'run_for',
-            'duration_seconds' => $f['body']['duration_seconds']]);
+        ->and($history['action'])->toBe(['actuator_key' => $f['body']['actuator_key'], 'action_key' => $timed ? 'run_for' : 'set_state']
+            + ($timed ? ['duration_seconds' => $f['body']['duration_seconds']] : ['target_state' => 1]));
     $receipt = postTimedOmission($this, $f['batch'])->assertAccepted()->json('data.0');
     CarbonImmutable::setTestNow('2027-01-01T12:00:00Z');
     expect(postTimedOmission($this, $f['batch'])->assertAccepted()->json('data.0'))->toBe($receipt)
         ->and(timedOmissionPhysicalState())->toEqual($before);
-})->with(range(0, 6));
+})->with(range(0, 8));
 
 it('rejects unknown witness versions and invalid original winning evidence permanently', function (int $index, string $table, string $field, mixed $value) {
     $f = TimedAutomationOmissionFixture::seed(DB::connection(), $index);
@@ -85,15 +88,16 @@ it('rejects unknown witness versions and invalid original winning evidence perma
     [1, 'automation_executions', 'duration_seconds', 1],
 ]);
 
-it('keeps opposite conflict members independent of delivery order', function () {
-    $f = TimedAutomationOmissionFixture::seed(DB::connection(), 2);
+it('keeps opposite conflict members independent of delivery order', function (int $index) {
+    $f = TimedAutomationOmissionFixture::seed(DB::connection(), $index);
     $before = timedOmissionPhysicalState();
     $first = $f['batch'];
     $other = $f['body'];
-    $ownFields = ['execution_uuid', 'rule_uuid', 'rule_version', 'definition_hash', 'snapshot_revision', 'duration_seconds'];
+    $ownFields = ['execution_uuid', 'rule_uuid', 'rule_version', 'definition_hash', 'snapshot_revision', 'duration_seconds', 'target_state'];
     $other['witness'] = array_intersect_key($f['body'], array_flip($ownFields));
-    foreach ($ownFields as $field) {
-        $other[$field] = $f['body']['witness'][$field];
+    unset($other['duration_seconds'], $other['target_state']);
+    foreach ($f['body']['witness'] as $field => $value) {
+        $other[$field] = $value;
     }
     $second = $first;
     $second['events'][0] = array_replace($first['events'][0], ['event_uuid' => Uuid::uuid5(Uuid::NAMESPACE_URL,
@@ -105,7 +109,7 @@ it('keeps opposite conflict members independent of delivery order', function () 
     }
     expect(DB::table('automation_executions')->count())->toBe(2)
         ->and(timedOmissionPhysicalState())->toEqual($before);
-});
+})->with([2, 7, 8]);
 
 it('rolls back timed projection event and receipt on unexpected final write failure', function () {
     $f = TimedAutomationOmissionFixture::seed(DB::connection(), 2);

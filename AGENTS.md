@@ -50,7 +50,8 @@ Contratos/pruebas en docs/sync/local-command/v3 y estado exacto en CURRENT_STATE
 
 La misma ingesta Sync2 acepta explícitamente evento omisión payload2: run_for
 omitido por OFF/redundancia o conflicto sin ganador con testigo original acotado.
-Core12 amplía SOLO CHECK de versión para ese evento; no auto-migrar DB real.
+DEC-101 extiende con ON1/temporizada y testigo opuesto, ambos omitidos sin
+ganador ni duración ficticia. Core12 amplía SOLO CHECK de versión para ese evento; no auto-migrar DB real.
 V1 permanece cerrado; proyección skipped sin comando/ACK/estado/MQTT nuevos.
 Core no archiva todas las definiciones antiguas: distinguir hechos declarados
 por Edge de validación de registro/autoridad inmutables de un ganador. No

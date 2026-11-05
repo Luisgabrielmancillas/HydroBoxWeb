@@ -41,14 +41,15 @@ it('stores precise timed skipped history on Core12 without an own physical comma
     $row = $this->db->table('automation_executions')->where('execution_uuid', $body['execution_uuid'])->first();
     expect($row->scheduled_for)->toBe(CarbonImmutable::parse($body['scheduled_for'])->format('Y-m-d H:i:s.u'))
         ->and($row->finished_at)->toBe(CarbonImmutable::parse($body['decided_at'])->format('Y-m-d H:i:s.u'))
-        ->and((int) $row->duration_seconds)->toBe($body['duration_seconds'])->and($row->target_state)->toBeNull()
+        ->and(isset($body['duration_seconds']) ? (int) $row->duration_seconds : $row->duration_seconds)->toBe($body['duration_seconds'] ?? null)
+        ->and(isset($body['duration_seconds']) ? $row->target_state : (int) $row->target_state)->toBe(isset($body['duration_seconds']) ? null : 1)
         ->and($row->status_key)->toBe('skipped')->and($row->started_at)->toBeNull()->and($row->actuator_command_id)->toBeNull()
         ->and($this->db->table('actuator_commands')->count())->toBe($commands)
         ->and($this->db->table('actuator_states')->get()->toArray())->toEqual($before)
         ->and($this->db->table('sync_ingest_events')->where('site_key', $f['site'])->value('event_payload'))->toBe(LegacyBatch::encode($body));
     CarbonImmutable::setTestNow('2027-01-01T12:00:00Z');
     expect($this->sync->ingest($f['site'], 'edge_main', $f['batch'])[0])->toBe([...$receipt[0], 'status' => 'duplicate']);
-})->with(range(0, 6));
+})->with(range(0, 8));
 
 it('rolls back canonical batch projection event and receipt when the last write fails', function () {
     $f = TimedAutomationOmissionFixture::seed($this->db, 0, true);
@@ -150,4 +151,5 @@ it('serializes overlapping timed v2 batches and preserves first immutable histor
             }
         }
     }
-})->with([[false, 0], [true, 0], [false, 1], [true, 1], [false, 2], [true, 2]]);
+})->with([[false, 0], [true, 0], [false, 1], [true, 1], [false, 2], [true, 2],
+    [false, 7], [true, 7], [false, 8], [true, 8]]);

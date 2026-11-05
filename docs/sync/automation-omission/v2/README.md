@@ -11,7 +11,7 @@ conservan formas cerradas. No fallback ni conversión silenciosa.
 
 Diez campos comunes: execution_uuid, rule_uuid, rule_version, definition_hash,
 scheduled_for, actuator_key, duration_seconds, snapshot_revision, reason, decided_at.
-Solo run_for lógico de fan/water_pump/led_lamp. Duración UINT32 del historial,
+Forma temporizada: run_for lógico de fan/water_pump/led_lamp. Duración UINT32 del historial,
 no autorización para superar límites de registro/sesión/safety del hardware.
 
 simultaneous_off / redundant_duration añaden winner_execution_uuid,
@@ -26,6 +26,15 @@ diferente. Correlation UUID NULL: no existe una orden ganadora. Elegir el menor
 UUID de ocurrencia original de duración diferente mantiene selección estable.
 No se transporta el grupo entero; cada evento tiene tamaño acotado.
 
+activation_conflict (DEC-101) también tiene11 campos y correlation_uuid NULL.
+Representa ON indefinido frente a run_for simultáneo: el miembro temporizado
+conserva duration_seconds y su testigo lleva target_state1; el miembro ON
+sustituye duration_seconds por target_state1 y conserva un testigo temporizado.
+Ambas formas son cerradas, sin campos null ni duración inventada. El testigo
+siempre es del tipo opuesto, mismo snapshot/instante/actuador y otra ocurrencia.
+Todos los miembros se omiten; nunca se recuperan como actuaciones atrasadas.
+OFF y las protecciones conservan prioridad. Los cuerpos anteriores no cambian.
+
 Identidad de evento/clave automation-omission:{execution_uuid} no cambia al
 editar o reiniciar. Contenido distinto para la misma identidad es conflicto.
 Timestamps UTC6, campos desconocidos/tipos coercibles/identidad incongruente
@@ -38,7 +47,7 @@ migration solo amplía el CHECK de versión de evento para este tipo;34 tablas/1
 vista intactas. No migrar automáticamente una DB existente. Tests siempre sobre
 SQLite memoria o MariaDB efímera; esta preparación no despliega servicios.
 
-Cada omisión crea automation_execution skipped con duración original, sin
+Cada omisión crea automation_execution skipped con acción/estado/duración originales, sin
 actuator_command_id/started_at. No modifica estado deseado/reportado, outbox de
 órdenes, MQTT, feed de ejecución ni genera ACK físico. El motivo queda en
 error_message; el payload íntegro y hashes quedan en el recibo/evento original.
@@ -65,3 +74,12 @@ concurrencia y rollback reales, mismos límites. El warning final de cache Pest
 readonly no cambió exit0. Contratos SDK775 enumerados por plataforma PASS con
 skips esperados,19 comprobaciones espejo y Mobile28 operaciones intactas.
 No prueba física/arm64, migración de DB persistente ni despliegue por estos tests.
+
+## Extensión DEC-101 verificada localmente — 2026-11-05
+
+9 fixtures válidos/123 negativos y13 batches; formas anteriores intactas.
+Laravel704/6318 PASS48.43s; WindowsMariaDB20/229 PASS20.01s aislada.
+La primera carrera antigua(true,2) excedió30s bajo ejecución paralela; repetición
+sin ampliar límites PASS. LinuxMariaDB20/229 PASS254.50s con los mismos
+límites; warning cache Pest readonly sin afectar exit0. SHA/CI en CURRENT_STATE Desktop.
+Core12 no cambia. Publicar proveedor antes de fijar el nuevo consumidor.

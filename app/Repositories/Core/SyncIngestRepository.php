@@ -411,7 +411,8 @@ final class SyncIngestRepository
         if ($actuator === null) {
             throw $this->projectionConflict('The historical actuator is not known.');
         }
-        $conflict = $body['reason'] === 'duration_conflict';
+        $conflict = in_array($body['reason'], ['duration_conflict', 'activation_conflict'], true);
+        $timed = array_key_exists('duration_seconds', $body);
         $winner = $conflict ? null : $this->timedOmissionWinner($db, $site, $device, $actuator, $body);
         $other = $conflict ? $body['witness'] : $winner['actor'];
         // Core retains current rule identities/version ceilings, not all old definitions.
@@ -440,11 +441,12 @@ final class SyncIngestRepository
         $db->table('automation_executions')->insert([
             'execution_uuid' => $body['execution_uuid'], 'automation_rule_id' => $rule->automation_rule_id,
             'scheduled_for' => $this->databaseTime($body['scheduled_for']), 'actuator_id' => $actuator->actuator_id,
-            'nutrient_id' => null, 'action_key' => 'run_for', 'target_state' => null,
-            'duration_seconds' => $body['duration_seconds'], 'amount_ml' => null, 'status_key' => 'skipped',
+            'nutrient_id' => null, 'action_key' => $timed ? 'run_for' : 'set_state', 'target_state' => $timed ? null : 1,
+            'duration_seconds' => $timed ? $body['duration_seconds'] : null, 'amount_ml' => null, 'status_key' => 'skipped',
             'actuator_command_id' => null, 'started_at' => null, 'finished_at' => $this->databaseTime($body['decided_at']),
             'error_message' => match ($body['reason']) {
                 'duration_conflict' => 'Omitida por conflicto de duraciones simultáneas.',
+                'activation_conflict' => 'Omitida por conflicto entre encendido indefinido y temporizado.',
                 'simultaneous_off' => 'Omitida por apagado simultáneo.',
                 'redundant_duration' => 'Omitida por duración simultánea redundante.',
             },

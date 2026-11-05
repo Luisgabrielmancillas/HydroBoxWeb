@@ -17,7 +17,7 @@ final class TimedAutomationOmissionFixture
         $site = $unique ? 'timedomission_'.bin2hex(random_bytes(8)) : 'university-lab';
         $ids = [(string) Str::uuid(), (string) Str::uuid()];
         sort($ids);
-        $conflict = $body['reason'] === 'duration_conflict';
+        $conflict = in_array($body['reason'], ['duration_conflict', 'activation_conflict'], true);
         $body['rule_uuid'] = $ids[$conflict ? 0 : 1];
         $body['execution_uuid'] = self::executionId($body['rule_uuid'], $body['scheduled_for']);
         $intent = $change = null;
