@@ -25,6 +25,32 @@ beforeEach(function () {
 
 afterEach(fn () => CarbonImmutable::setTestNow());
 
+it('imports timed v3 history precisely without dispatch or altering the current catalog', function (int $durationMs) {
+    $timed = AutomationRegistrationFixture::timedIntent($this->intent, $durationMs);
+    $before = calendarDatabaseSnapshot();
+    $receipt = postCalendarFact($this, $timed)->assertCreated()->json('data');
+    AutomationRegistration::validateTimedReceipt($receipt, $timed);
+    $command = DB::table('actuator_commands')->where('command_uuid', $timed['command_uuid'])->first();
+    $row = DB::table('automation_executions')->where('execution_uuid', $timed['actor']['execution_uuid'])->first();
+    expect($command->target_state)->toBeNull()->and((int) $command->duration_ms)->toBe($durationMs)
+        ->and($command->status_key)->toBe('pending')->and($command->sent_at)->toBeNull()->and($command->acknowledged_at)->toBeNull()
+        ->and($row->action_key)->toBe('run_for')->and($row->target_state)->toBeNull()->and((int) $row->duration_seconds)->toBe(intdiv($durationMs, 1000));
+    foreach (['actuator_states', 'automation_rules', 'control_authority_changes', 'control_authority_heads', 'sync_outbox'] as $table) {
+        expect(calendarDatabaseSnapshot()[$table])->toEqual($before[$table]);
+    }
+    CarbonImmutable::setTestNow('2026-12-20T12:00:00Z');
+    expect(postCalendarFact($this, $timed)->assertOk()->json('data'))->toBe([...$receipt, 'status' => 'duplicate']);
+    $timed['duration_ms'] = $durationMs === 2000 ? 3000 : 2000;
+    postCalendarFact($this, $timed)->assertConflict();
+})->with([1000, 15000, 86400000]);
+
+it('does not convert an existing state occurrence into timed history for the same UUID', function () {
+    postCalendarFact($this)->assertCreated();
+    $before = calendarDatabaseSnapshot();
+    postCalendarFact($this, AutomationRegistrationFixture::timedIntent($this->intent))->assertConflict();
+    expect(calendarDatabaseSnapshot())->toEqual($before);
+});
+
 function postCalendarFact($test, ?array $intent = null)
 {
     $intent ??= $test->intent;

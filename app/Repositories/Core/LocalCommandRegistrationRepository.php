@@ -18,8 +18,11 @@ final class LocalCommandRegistrationRepository
 {
     public function register(string $siteKey, string $deviceKey, array $intent): array
     {
-        $calendar = ($intent['schema'] ?? null) === AutomationRegistration::SCHEMA;
-        if ($calendar) {
+        $timed = ($intent['schema'] ?? null) === AutomationRegistration::TIMED_SCHEMA;
+        $calendar = $timed || ($intent['schema'] ?? null) === AutomationRegistration::SCHEMA;
+        if ($timed) {
+            AutomationRegistration::validateTimed($intent, $deviceKey);
+        } elseif ($calendar) {
             AutomationRegistration::validate($intent, $deviceKey);
         } else {
             LocalCommandRegistration::validate($intent, $deviceKey);
@@ -53,7 +56,7 @@ final class LocalCommandRegistrationRepository
         }
 
         try {
-            return $connection->transaction(function () use ($connection, $intent, $siteKey, $deviceKey, $body, $hash, $now, $admitted, $expires, $actuatorId, $calendar): array {
+            return $connection->transaction(function () use ($connection, $intent, $siteKey, $deviceKey, $body, $hash, $now, $admitted, $expires, $actuatorId, $calendar, $timed): array {
                 $ruleId = $calendar ? $this->calendarHistory($connection, $intent, $siteKey, $deviceKey, $actuatorId) : null;
                 $id = $connection->table('actuator_commands')->insertGetId([
                     'command_uuid' => $intent['command_uuid'],
@@ -61,8 +64,8 @@ final class LocalCommandRegistrationRepository
                     'requested_by_user_id' => null,
                     'origin_key' => 'edge_local',
                     'command_key' => $intent['command_key'],
-                    'target_state' => $intent['target_state'],
-                    'duration_ms' => null,
+                    'target_state' => $timed ? null : $intent['target_state'],
+                    'duration_ms' => $timed ? $intent['duration_ms'] : null,
                     'status_key' => 'pending',
                     'requested_at' => $admitted->format('Y-m-d H:i:s.u'),
                     'expires_at' => $expires->format('Y-m-d H:i:s.u'),
@@ -80,8 +83,8 @@ final class LocalCommandRegistrationRepository
                         'automation_rule_id' => $ruleId,
                         'scheduled_for' => CarbonImmutable::parse($intent['actor']['scheduled_for'])->utc()->format('Y-m-d H:i:s.u'),
                         'actuator_id' => $actuatorId, 'nutrient_id' => null,
-                        'action_key' => 'set_state', 'target_state' => $intent['target_state'],
-                        'duration_seconds' => null, 'amount_ml' => null,
+                        'action_key' => $intent['command_key'], 'target_state' => $timed ? null : $intent['target_state'],
+                        'duration_seconds' => $timed ? intdiv($intent['duration_ms'], 1000) : null, 'amount_ml' => null,
                         'status_key' => 'dispatched', 'actuator_command_id' => $id,
                         'error_message' => null, 'started_at' => $admitted->format('Y-m-d H:i:s.u'),
                         'finished_at' => $admitted->format('Y-m-d H:i:s.u'),
@@ -113,7 +116,8 @@ final class LocalCommandRegistrationRepository
         return $connection->table('actuator_commands as ac')
             ->leftJoin('local_command_registrations as r', 'r.actuator_command_id', '=', 'ac.actuator_command_id')
             ->where('ac.command_uuid', $uuid)
-            ->first(['ac.actuator_command_id', 'ac.actuator_id', 'ac.command_uuid', 'ac.origin_key', 'r.site_key', 'r.device_key',
+            ->first(['ac.actuator_command_id', 'ac.actuator_id', 'ac.command_uuid', 'ac.origin_key',
+                'ac.command_key', 'ac.target_state', 'ac.duration_ms', 'r.site_key', 'r.device_key',
                 'r.intent_hash', 'r.intent_payload', 'r.registered_at']);
     }
 
@@ -170,6 +174,11 @@ final class LocalCommandRegistrationRepository
 
     private function validateStoredOccurrence(object $command, array $intent): void
     {
+        $timed = $intent['schema'] === AutomationRegistration::TIMED_SCHEMA;
+        if ($timed && ($command->command_key !== 'run_for' || $command->target_state !== null
+            || $command->duration_ms === null || (int) $command->duration_ms !== $intent['duration_ms'])) {
+            $this->occurrenceConflict();
+        }
         $db = DB::connection(config('hydrobox.core_connection'));
         $row = $db->table('automation_executions as e')
             ->join('automation_rules as r', 'r.automation_rule_id', '=', 'e.automation_rule_id')
@@ -178,9 +187,11 @@ final class LocalCommandRegistrationRepository
         if ($row === null || $row->rule_uuid !== $intent['actor']['rule_uuid']
             || (int) $row->actuator_command_id !== (int) $command->actuator_command_id
             || (int) $row->actuator_id !== (int) $command->actuator_id
-            || $row->action_key !== 'set_state' || $row->target_state === null
-            || (int) $row->target_state !== $intent['target_state']
-            || $row->nutrient_id !== null || $row->duration_seconds !== null || $row->amount_ml !== null
+            || $row->action_key !== $intent['command_key']
+            || ($timed ? ($row->target_state !== null || $row->duration_seconds === null
+                || (int) $row->duration_seconds !== intdiv($intent['duration_ms'], 1000))
+                : ($row->target_state === null || (int) $row->target_state !== $intent['target_state'] || $row->duration_seconds !== null))
+            || $row->nutrient_id !== null || $row->amount_ml !== null
             || CoreValue::utc($row->scheduled_for) !== $intent['actor']['scheduled_for']) {
             $this->occurrenceConflict();
         }

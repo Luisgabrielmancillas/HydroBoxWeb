@@ -34,7 +34,9 @@ final class LocalCommandRegistrationController extends Controller
                 throw new SyncContractException('sync.local_command_invalid', 'A JSON registration is required.');
             }
             $intent = json_decode($request->getContent(), true, 32, JSON_THROW_ON_ERROR);
-            if (is_array($intent) && ($intent['schema'] ?? null) === AutomationRegistration::SCHEMA) {
+            if (is_array($intent) && ($intent['schema'] ?? null) === AutomationRegistration::TIMED_SCHEMA) {
+                AutomationRegistration::validateTimed($intent, $principal->device_key);
+            } elseif (is_array($intent) && ($intent['schema'] ?? null) === AutomationRegistration::SCHEMA) {
                 AutomationRegistration::validate($intent, $principal->device_key);
             } else {
                 LocalCommandRegistration::validate($intent, $principal->device_key);

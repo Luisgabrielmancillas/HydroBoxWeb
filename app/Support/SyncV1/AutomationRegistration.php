@@ -11,6 +11,8 @@ final class AutomationRegistration
 {
     public const SCHEMA = 'hydrobox.local-command-registration.v2';
 
+    public const TIMED_SCHEMA = 'hydrobox.local-command-registration.v3';
+
     public static function commandId(string $executionUuid): string
     {
         self::uuid($executionUuid);
@@ -20,10 +22,20 @@ final class AutomationRegistration
 
     public static function validate(mixed $value, ?string $expectedDeviceKey = null): void
     {
+        self::validateFact($value, $expectedDeviceKey, false);
+    }
+
+    public static function validateTimed(mixed $value, ?string $expectedDeviceKey = null): void
+    {
+        self::validateFact($value, $expectedDeviceKey, true);
+    }
+
+    private static function validateFact(mixed $value, ?string $expectedDeviceKey, bool $timed): void
+    {
         self::fields($value, ['schema', 'device_key', 'command_uuid', 'actuator_key',
-            'command_key', 'target_state', 'admitted_at', 'ttl_ms', 'physical_session', 'actor',
+            'command_key', $timed ? 'duration_ms' : 'target_state', 'admitted_at', 'ttl_ms', 'physical_session', 'actor',
             'authority_change_uuid']);
-        if ($value['schema'] !== self::SCHEMA) {
+        if ($value['schema'] !== ($timed ? self::TIMED_SCHEMA : self::SCHEMA)) {
             self::invalid();
         }
         self::pattern($value['device_key'], '/^[a-z][a-z0-9_-]{2,63}$/D');
@@ -33,10 +45,17 @@ final class AutomationRegistration
         self::uuid($value['command_uuid']);
         self::uuid($value['authority_change_uuid']);
         if (! in_array($value['actuator_key'], ['water_pump', 'led_lamp', 'fan'], true)
-            || $value['command_key'] !== 'set_state') {
+            || $value['command_key'] !== ($timed ? 'run_for' : 'set_state')) {
             self::invalid();
         }
-        self::integer($value['target_state'], 0, 1);
+        if ($timed) {
+            self::integer($value['duration_ms'], 1000, 86400000);
+            if ($value['duration_ms'] % 1000 !== 0) {
+                self::invalid();
+            }
+        } else {
+            self::integer($value['target_state'], 0, 1);
+        }
         self::integer($value['ttl_ms'], 100, 60000);
         self::utc($value['admitted_at']);
         $admitted = new DateTimeImmutable($value['admitted_at']);
@@ -82,6 +101,26 @@ final class AutomationRegistration
             self::invalid();
         }
         // Receipts keep the existing millisecond precision, not the fact clock.
+        self::pattern($receipt['registered_at'], '/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/D');
+        self::utc(substr($receipt['registered_at'], 0, -1).'000Z');
+    }
+
+    public static function timedIntentHash(mixed $registration): string
+    {
+        self::validateTimed($registration);
+
+        return SyncBatch::canonicalHash($registration);
+    }
+
+    public static function validateTimedReceipt(mixed $receipt, array $registration): void
+    {
+        $hash = self::timedIntentHash($registration);
+        self::fields($receipt, ['command_uuid', 'status', 'intent_hash', 'registered_at']);
+        if ($receipt['command_uuid'] !== $registration['command_uuid']
+            || ! in_array($receipt['status'], ['registered', 'duplicate'], true)
+            || $receipt['intent_hash'] !== $hash) {
+            self::invalid();
+        }
         self::pattern($receipt['registered_at'], '/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/D');
         self::utc(substr($receipt['registered_at'], 0, -1).'000Z');
     }

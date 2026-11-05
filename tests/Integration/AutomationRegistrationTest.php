@@ -81,10 +81,13 @@ it('respects canonical uniqueness when a legacy executor already reserved the oc
         ->and($this->db->table('local_command_registrations')->where('site_key', $this->site)->count())->toBe(0);
 });
 
-it('serializes two calendar writers on the existing catalog lock without duplicate occurrences', function (bool $conflict) {
+it('serializes two calendar writers on the existing catalog lock without duplicate occurrences', function (bool $conflict, bool $timed) {
+    if ($timed) {
+        $this->intent = AutomationRegistrationFixture::timedIntent($this->intent);
+    }
     $second = $this->intent;
     if ($conflict) {
-        $second['target_state'] = 0;
+        $second[$timed ? 'duration_ms' : 'target_state'] = $timed ? 2000 : 0;
     }
     $workers = [];
     $threads = [];
@@ -144,7 +147,9 @@ it('serializes two calendar writers on the existing catalog lock without duplica
         expect($this->db->table('actuator_commands')->where('command_uuid', $this->intent['command_uuid'])->count())->toBe(1)
             ->and($this->db->table('automation_executions')->where('execution_uuid', $this->intent['actor']['execution_uuid'])->count())->toBe(1)
             ->and($this->db->table('local_command_registrations')->where('site_key', $this->site)->count())->toBe(1)
-            ->and($winner['intent_hash'])->toBeIn([AutomationRegistration::intentHash($this->intent), AutomationRegistration::intentHash($second)])
+            ->and($winner['intent_hash'])->toBeIn($timed
+                ? [AutomationRegistration::timedIntentHash($this->intent), AutomationRegistration::timedIntentHash($second)]
+                : [AutomationRegistration::intentHash($this->intent), AutomationRegistration::intentHash($second)])
             ->and($this->db->table('sync_outbox')->where('event_uuid', $this->intent['command_uuid'])->count())->toBe(0);
     } finally {
         if ($this->db->transactionLevel() > 0) {
@@ -157,4 +162,37 @@ it('serializes two calendar writers on the existing catalog lock without duplica
             }
         }
     }
-})->with([false, true]);
+})->with([[false, false], [true, false], [false, true], [true, true]]);
+
+it('imports precise timed facts on canonical Core11 without fake physical state', function (int $durationMs) {
+    $timed = AutomationRegistrationFixture::timedIntent($this->intent, $durationMs);
+    AutomationRegistrationFixture::intervene($this->change);
+    $before = $this->db->table('actuator_states')->get()->toArray();
+    $receipt = $this->registrations->register($this->site, 'edge_main', $timed);
+    AutomationRegistration::validateTimedReceipt($receipt, $timed);
+    $command = $this->db->table('actuator_commands')->where('command_uuid', $timed['command_uuid'])->first();
+    $execution = $this->db->table('automation_executions')->where('execution_uuid', $timed['actor']['execution_uuid'])->first();
+    expect($command->target_state)->toBeNull()->and((int) $command->duration_ms)->toBe($durationMs)
+        ->and($command->status_key)->toBe('pending')->and($command->acknowledged_at)->toBeNull()
+        ->and($execution->action_key)->toBe('run_for')->and($execution->target_state)->toBeNull()
+        ->and((int) $execution->duration_seconds)->toBe(intdiv($durationMs, 1000))
+        ->and($execution->scheduled_for)->toBe('2026-11-03 14:30:00.123456')
+        ->and($this->db->table('actuator_states')->get()->toArray())->toEqual($before)
+        ->and($this->db->table('sync_outbox')->where('event_uuid', $timed['command_uuid'])->count())->toBe(0);
+    CarbonImmutable::setTestNow('2026-12-20T12:00:00Z');
+    expect($this->registrations->register($this->site, 'edge_main', $timed))->toBe([...$receipt, 'status' => 'duplicate']);
+})->with([1000, 15000, 86400000]);
+
+it('rolls back timed facts if occurrence persistence fails without leaving a command', function () {
+    $timed = AutomationRegistrationFixture::timedIntent($this->intent, 15000);
+    $this->db->unprepared("CREATE TRIGGER synthetic_timed_failure BEFORE INSERT ON automation_executions FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic timed failure'");
+    try {
+        expect(fn () => $this->registrations->register($this->site, 'edge_main', $timed))->toThrow(QueryException::class);
+        expect($this->db->table('actuator_commands')->where('command_uuid', $timed['command_uuid'])->count())->toBe(0)
+            ->and($this->db->table('local_command_registrations')->where('site_key', $this->site)->count())->toBe(0)
+            ->and($this->db->table('automation_executions')->where('execution_uuid', $timed['actor']['execution_uuid'])->count())->toBe(0);
+    } finally {
+        $this->db->unprepared('DROP TRIGGER synthetic_timed_failure');
+    }
+    expect($this->registrations->register($this->site, 'edge_main', $timed)['status'])->toBe('registered');
+});

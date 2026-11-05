@@ -31,9 +31,19 @@ Los eventos existentes conservan validadores/UUID/recibos anteriores. Omisión
 nueva requiere registro ganador, autoridad automática histórica y ejecución
 originales. Proyecta skipped sin command/ACK ni estado/MQTT. Core11 amplía solo
 los dos CHECK necesarios; aplicar migration011 únicamente con despliegue explícito,
-no auto-migrar ni asumir actualizada la DB DEV. Productor/runner Edge pendientes.
+no auto-migrar ni asumir actualizada la DB DEV. Productor set_state publicado Desktop3be28d3; runner global pendiente.
 Pruebas solo bases temporales. Estado/SHA/CI en CURRENT_STATE canónico Desktop;
 contrato y límites en docs/sync/v2/README.md y diseño canónico de omisiones.
+
+## Hechos temporizados de calendario v3 — 2026-11-05
+
+Misma ruta sync/local-commands/credencial Edge: formato explícito v3 para
+run_for de fan/water_pump/led_lamp, duration_ms entero múltiplo1000. V1/v2 cerrados.
+Core11 ya tiene columnas de duración; sin otra migration. Receptor histórico
+atómico y duplicado original sin MQTT/feed/estado/ACK. Edge metadata no habilita
+admisión física: decisión sobre temporizadas coincidentes pendiente del usuario.
+No ampliar dosificación ni Smart Rules ni copiar calibraciones provisionales.
+Contratos/pruebas en docs/sync/local-command/v3 y estado exacto en CURRENT_STATE.
 
 ## Stack real auditado
 

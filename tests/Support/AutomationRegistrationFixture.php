@@ -82,6 +82,14 @@ final class AutomationRegistrationFixture
         return $change;
     }
 
+    public static function timedIntent(array $value, int $durationMs = 1000): array
+    {
+        unset($value['target_state']);
+
+        return [...$value, 'schema' => AutomationRegistration::TIMED_SCHEMA,
+            'command_key' => 'run_for', 'duration_ms' => $durationMs];
+    }
+
     public static function intervene(array $initial): array
     {
         $intent = json_decode(file_get_contents(base_path('docs/sync/local-command/v1/golden_registrations.json')), true, flags: JSON_THROW_ON_ERROR)['valid'][0]['registration'];

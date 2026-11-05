@@ -101,6 +101,7 @@ test('local command registration is an Edge fact endpoint with a strict shared s
     expect($requestRefs)->toBe([
         ['$ref' => '../sync/local-command/v1/contract.schema.json#/$defs/registration'],
         ['$ref' => '../sync/local-command/v2/contract.schema.json#/$defs/registration'],
+        ['$ref' => '../sync/local-command/v3/contract.schema.json#/$defs/registration'],
     ])->and($schema['$ref'])->toBe('#/$defs/registration');
     $calendar = json_decode(file_get_contents(__DIR__.'/../../docs/sync/local-command/v2/contract.schema.json'), true, flags: JSON_THROW_ON_ERROR);
     expect($calendar['$defs']['registration']['additionalProperties'])->toBeFalse()
