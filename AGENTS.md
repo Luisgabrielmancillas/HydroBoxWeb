@@ -24,13 +24,16 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 3. Confirmar el alcance antes de modificar migraciones, API, MQTT o autenticación.
 4. Actualizar el estado canónico del Desktop al cerrar una etapa del proyecto compartido.
 
-## Omisiones de calendario preparadas2026-11-04
+## Omisiones de calendario — receptor Sync v2 / Core11
 
-Support/SyncV2/AutomationOmission valida solo cuerpo lógico de13 campos y hash,
-con espejo/esquema/fixtures Desktop. Sync v1/rutas/Core10 no se modifican: evento
-nuevo sigue rechazado. Antes de producirlo, batch v2 explícito compatible y Core11/
-receptor/proyección temporales; no relajar v1 ni fingir command/ACK. Ver
-Desktop DESKTOP_CALENDAR_OMISSION_SYNC_DESIGN.md y CURRENT_STATE para siguiente/SHA/CI.
+La misma ruta Sync events acepta batch v2 explícito; v1 sigue cerrado/intacto.
+Los eventos existentes conservan validadores/UUID/recibos anteriores. Omisión
+nueva requiere registro ganador, autoridad automática histórica y ejecución
+originales. Proyecta skipped sin command/ACK ni estado/MQTT. Core11 amplía solo
+los dos CHECK necesarios; aplicar migration011 únicamente con despliegue explícito,
+no auto-migrar ni asumir actualizada la DB DEV. Productor/runner Edge pendientes.
+Pruebas solo bases temporales. Estado/SHA/CI en CURRENT_STATE canónico Desktop;
+contrato y límites en docs/sync/v2/README.md y diseño canónico de omisiones.
 
 ## Stack real auditado
 

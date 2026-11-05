@@ -137,7 +137,11 @@ final class SyncController extends Controller
         $principal = $request->attributes->get('hydrobox_edge_principal');
         $batch = $request->json()->all();
         try {
-            SyncBatch::validateEnvelope($batch, $principal->device_key);
+            if (($batch['payload_version'] ?? null) === 2) {
+                \App\Support\SyncV2\SyncBatch::validateEnvelope($batch, $principal->device_key);
+            } else {
+                SyncBatch::validateEnvelope($batch, $principal->device_key);
+            }
         } catch (SyncContractException $exception) {
             $status = $exception->errorCode === 'sync.identity_mismatch' ? 403 : 422;
 
@@ -167,7 +171,7 @@ final class SyncController extends Controller
                 409,
                 'request.idempotency_conflict',
                 'Idempotency conflict',
-                'Idempotency-Key must equal batch_uuid for Sync v1.',
+                'Idempotency-Key must equal batch_uuid for Sync.',
             );
         }
 

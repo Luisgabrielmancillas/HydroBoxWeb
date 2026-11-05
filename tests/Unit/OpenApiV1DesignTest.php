@@ -259,6 +259,10 @@ test('sync is site scoped versioned bounded and returns per-event receipts', fun
 
     expect($sync['security'])->toBe([['edgeBearer' => []]])
         ->and($sync['x-required-scopes'])->toBe(['sync:write'])
+        ->and($sync['requestBody']['content']['application/json']['schema']['oneOf'])->toBe([
+            ['$ref' => '#/components/schemas/SyncEventBatch'],
+            ['$ref' => '../sync/v2/contract.schema.json'],
+        ])
         ->and($schemas['SyncEventBatch']['required'])->toContain('device_key')
         ->and($schemas['SyncEventBatch']['properties']['events']['maxItems'])->toBe(100)
         ->and($schemas['SyncEvent']['oneOf'])->toHaveCount(10)

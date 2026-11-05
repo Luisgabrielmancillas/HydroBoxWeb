@@ -1059,7 +1059,10 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/SyncEventBatch" }
+              "schema": { "oneOf": [
+                  { "$ref": "#/components/schemas/SyncEventBatch" },
+                  { "$ref": "../sync/v2/contract.schema.json" }
+                ] }
             }
           }
         },

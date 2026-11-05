@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$PhpPath = 'php',
-    [ValidateSet('LocalCommandRegistrationTest.php', 'ControlAuthorityStorageTest.php', 'AutomationFeedSnapshotTest.php', 'AutomationRegistrationTest.php', 'All')]
+    [ValidateSet('LocalCommandRegistrationTest.php', 'ControlAuthorityStorageTest.php', 'AutomationFeedSnapshotTest.php', 'AutomationRegistrationTest.php', 'AutomationOmissionTest.php', 'All')]
     [string]$TestFile = 'LocalCommandRegistrationTest.php',
     [string]$TestFilter = '',
     [switch]$LinuxPhp
@@ -44,7 +44,7 @@ try {
     $env:DB_DATABASE = ':memory:'
     $testArguments = @('vendor/bin/pest')
     if ($TestFile -eq 'All') {
-        $testArguments += @('tests/Integration/LocalCommandRegistrationTest.php', 'tests/Integration/ControlAuthorityStorageTest.php', 'tests/Integration/AutomationFeedSnapshotTest.php', 'tests/Integration/AutomationRegistrationTest.php')
+        $testArguments += @('tests/Integration/LocalCommandRegistrationTest.php', 'tests/Integration/ControlAuthorityStorageTest.php', 'tests/Integration/AutomationFeedSnapshotTest.php', 'tests/Integration/AutomationRegistrationTest.php', 'tests/Integration/AutomationOmissionTest.php')
     } else {
         $testArguments += "tests/Integration/$TestFile"
     }
