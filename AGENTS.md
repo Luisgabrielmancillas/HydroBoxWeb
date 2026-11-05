@@ -24,6 +24,14 @@ Este repositorio es una de las tres aplicaciones principales de HydroBox. Cuando
 3. Confirmar el alcance antes de modificar migraciones, API, MQTT o autenticación.
 4. Actualizar el estado canónico del Desktop al cerrar una etapa del proyecto compartido.
 
+## Omisiones de calendario preparadas2026-11-04
+
+Support/SyncV2/AutomationOmission valida solo cuerpo lógico de13 campos y hash,
+con espejo/esquema/fixtures Desktop. Sync v1/rutas/Core10 no se modifican: evento
+nuevo sigue rechazado. Antes de producirlo, batch v2 explícito compatible y Core11/
+receptor/proyección temporales; no relajar v1 ni fingir command/ACK. Ver
+Desktop DESKTOP_CALENDAR_OMISSION_SYNC_DESIGN.md y CURRENT_STATE para siguiente/SHA/CI.
+
 ## Stack real auditado
 
 - PHP `^8.2`, Laravel `^12`, Blade, Tailwind, Alpine y Vite.
