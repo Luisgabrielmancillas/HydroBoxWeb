@@ -46,7 +46,7 @@ final class SyncBatch
         $expected = self::EVENT_KEYS;
         sort($keys);
         sort($expected);
-        if ($keys !== $expected || ($event['payload_version'] ?? null) !== 1) {
+        if ($keys !== $expected || ! in_array($event['payload_version'] ?? null, [1, 2], true)) {
             self::invalid('Invalid logical omission envelope.');
         }
         LegacyBatch::batchUuidFor($deviceKey, [$event['event_uuid']]);
@@ -57,10 +57,14 @@ final class SyncBatch
             || $event['source_sequence'] > 9223372036854775807) {
             self::invalid('source_sequence is outside the supported range.');
         }
-        AutomationOmission::validate($event['payload']);
+        if ($event['payload_version'] === 2) {
+            TimedAutomationOmission::validate($event['payload']);
+        } else {
+            AutomationOmission::validate($event['payload']);
+        }
         $body = $event['payload'];
         if ($event['aggregate_type'] !== 'automation_execution' || $event['aggregate_key'] !== $body['execution_uuid']
-            || $event['occurred_at'] !== $body['decided_at'] || $event['correlation_uuid'] !== $body['winner_command_uuid']
+            || $event['occurred_at'] !== $body['decided_at'] || $event['correlation_uuid'] !== ($body['winner_command_uuid'] ?? null)
             || $event['causation_uuid'] !== null) {
             self::invalid('Omission envelope does not bind its original resolution.');
         }

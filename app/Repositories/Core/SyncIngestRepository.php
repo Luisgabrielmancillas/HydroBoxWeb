@@ -272,7 +272,9 @@ final class SyncIngestRepository
         string $receivedAt,
     ): void {
         match ($event['event_type']) {
-            AutomationOmission::EVENT_TYPE => $this->projectAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt),
+            AutomationOmission::EVENT_TYPE => $event['payload_version'] === 2
+                ? $this->projectTimedAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt)
+                : $this->projectAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt),
             'telemetry.measurement_captured' => $this->projectTelemetry(
                 $connection, $deviceKey, $event, $receivedAt,
             ),
@@ -394,6 +396,132 @@ final class SyncIngestRepository
             'error_message' => $body['reason'] === 'simultaneous_off' ? 'Omitida por apagado simultáneo.' : 'Omitida por estado simultáneo redundante.',
             'created_at' => $receivedAt,
         ]);
+    }
+
+    private function projectTimedAutomationOmission(
+        ConnectionInterface $db, string $site, string $device, array $event, string $receivedAt,
+    ): void {
+        $body = $event['payload'];
+        $identity = Uuid::uuid5(Uuid::NAMESPACE_URL,
+            'hydrobox-sync-v1:'.$site.':'.$device.':'.AutomationOmission::idempotencyKey($body['execution_uuid']))->toString();
+        if ($event['event_uuid'] !== $identity) {
+            throw $this->projectionConflict('The timed omission does not identify its original occurrence.');
+        }
+        $actuator = $db->table('actuators')->where('actuator_key', $body['actuator_key'])->lockForUpdate()->first();
+        if ($actuator === null) {
+            throw $this->projectionConflict('The historical actuator is not known.');
+        }
+        $conflict = $body['reason'] === 'duration_conflict';
+        $winner = $conflict ? null : $this->timedOmissionWinner($db, $site, $device, $actuator, $body);
+        $other = $conflict ? $body['witness'] : $winner['actor'];
+        // Core retains current rule identities/version ceilings, not all old definitions.
+        // Original actions/hashes are Edge facts; never reinterpret using current action.
+        $rules = $db->table('automation_rules')->whereIn('rule_uuid', [$body['rule_uuid'], $other['rule_uuid']])
+            ->orderBy('automation_rule_id')->lockForUpdate()->get()->keyBy('rule_uuid');
+        $rule = $rules->get($body['rule_uuid']);
+        $otherRule = $rules->get($other['rule_uuid']);
+        if ($rule === null || $otherRule === null || (int) $rule->version < $body['rule_version']
+            || (int) $otherRule->version < $other['rule_version']
+            || ($body['reason'] === 'redundant_duration' && strcmp($other['rule_uuid'], $body['rule_uuid']) >= 0)) {
+            throw $this->projectionConflict('The timed omission refers to unknown calendar versions.');
+        }
+        if ($db->table('actuator_commands')->where('command_uuid', AutomationRegistration::commandId($body['execution_uuid']))->exists()) {
+            throw $this->projectionConflict('The omitted occurrence already has an original command.');
+        }
+        if ($db->table('automation_executions')->where(function ($query) use ($body, $rule) {
+            $query->where('execution_uuid', $body['execution_uuid'])
+                ->orWhere(function ($query) use ($body, $rule) {
+                    $query->where('automation_rule_id', $rule->automation_rule_id)
+                        ->where('scheduled_for', $this->databaseTime($body['scheduled_for']));
+                });
+        })->lockForUpdate()->exists()) {
+            throw $this->projectionConflict('The omitted occurrence already belongs to other history.');
+        }
+        $db->table('automation_executions')->insert([
+            'execution_uuid' => $body['execution_uuid'], 'automation_rule_id' => $rule->automation_rule_id,
+            'scheduled_for' => $this->databaseTime($body['scheduled_for']), 'actuator_id' => $actuator->actuator_id,
+            'nutrient_id' => null, 'action_key' => 'run_for', 'target_state' => null,
+            'duration_seconds' => $body['duration_seconds'], 'amount_ml' => null, 'status_key' => 'skipped',
+            'actuator_command_id' => null, 'started_at' => null, 'finished_at' => $this->databaseTime($body['decided_at']),
+            'error_message' => match ($body['reason']) {
+                'duration_conflict' => 'Omitida por conflicto de duraciones simultáneas.',
+                'simultaneous_off' => 'Omitida por apagado simultáneo.',
+                'redundant_duration' => 'Omitida por duración simultánea redundante.',
+            },
+            'created_at' => $receivedAt,
+        ]);
+    }
+
+    private function timedOmissionWinner(ConnectionInterface $db, string $site, string $device, object $actuator, array $body): array
+    {
+        // Same catalog-first ordering as v1. No command lock after catalog lock.
+        $command = $db->table('actuator_commands as c')
+            ->join('local_command_registrations as r', 'r.actuator_command_id', '=', 'c.actuator_command_id')
+            ->where('c.command_uuid', $body['winner_command_uuid'])
+            ->first(['c.*', 'r.site_key', 'r.device_key', 'r.intent_hash', 'r.intent_payload', 'r.registered_at']);
+        if ($command === null || $command->origin_key !== 'edge_local' || $command->site_key !== $site
+            || $command->device_key !== $device || (int) $command->actuator_id !== (int) $actuator->actuator_id
+            || $command->registered_at === null) {
+            throw $this->projectionConflict('The original winning calendar registration is not known.');
+        }
+        $timed = $body['reason'] === 'redundant_duration';
+        try {
+            $winner = json_decode($command->intent_payload, true, flags: JSON_THROW_ON_ERROR);
+            if ($timed) {
+                AutomationRegistration::validateTimed($winner, $device);
+            } else {
+                AutomationRegistration::validate($winner, $device);
+            }
+            if (SyncBatch::canonicalJson($winner) !== $command->intent_payload
+                || SyncBatch::canonicalHash($winner) !== $command->intent_hash
+                || $winner['command_uuid'] !== $body['winner_command_uuid']
+                || $winner['actor']['execution_uuid'] !== $body['winner_execution_uuid']
+                || $winner['authority_change_uuid'] !== $body['authority_change_uuid']
+                || $winner['actuator_key'] !== $body['actuator_key']
+                || $winner['actor']['scheduled_for'] !== $body['scheduled_for']
+                || $winner['admitted_at'] > $body['decided_at']
+                || ($timed ? ($command->command_key !== 'run_for' || $command->target_state !== null
+                        || (int) $command->duration_ms !== $winner['duration_ms'] || $winner['duration_ms'] !== $body['duration_seconds'] * 1000)
+                    : ($command->command_key !== 'set_state' || $command->target_state === null
+                        || (int) $command->target_state !== 0 || $winner['target_state'] !== 0 || $command->duration_ms !== null))) {
+                throw $this->projectionConflict('The winning fact differs from its original registration.');
+            }
+        } catch (\JsonException|SyncContractException $error) {
+            throw $this->projectionConflict('The original winning calendar fact is invalid.');
+        }
+        $execution = $db->table('automation_executions as e')->join('automation_rules as r', 'r.automation_rule_id', '=', 'e.automation_rule_id')
+            ->where('e.execution_uuid', $body['winner_execution_uuid'])->first(['e.*', 'r.rule_uuid']);
+        if ($execution === null || $execution->rule_uuid !== $winner['actor']['rule_uuid']
+            || (int) $execution->actuator_command_id !== (int) $command->actuator_command_id
+            || (int) $execution->actuator_id !== (int) $actuator->actuator_id
+            || $execution->nutrient_id !== null || $execution->amount_ml !== null
+            || CoreValue::utc($execution->scheduled_for) !== $body['scheduled_for']
+            || ($timed ? ($execution->action_key !== 'run_for' || $execution->target_state !== null
+                    || (int) $execution->duration_seconds !== $body['duration_seconds'])
+                : ($execution->action_key !== 'set_state' || $execution->target_state === null
+                    || (int) $execution->target_state !== 0 || $execution->duration_seconds !== null))) {
+            throw $this->projectionConflict('The winning occurrence differs from its original fact.');
+        }
+        $authority = $db->table('control_authority_changes')->where('change_uuid', $body['authority_change_uuid'])->first();
+        if ($authority === null || $authority->site_key !== $site || $authority->device_key !== $device
+            || (int) $authority->actuator_id !== (int) $actuator->actuator_id || $authority->mode_key !== 'automatic') {
+            throw $this->projectionConflict('The original automatic authority is not known.');
+        }
+        try {
+            $change = json_decode($authority->change_payload, true, flags: JSON_THROW_ON_ERROR);
+            if (ControlAuthority::changeHash($change) !== $authority->change_hash
+                || SyncBatch::canonicalJson($change) !== $authority->change_payload
+                || $change['change_uuid'] !== $body['authority_change_uuid'] || $change['site_key'] !== $site
+                || $change['device_key'] !== $device || $change['actuator_key'] !== $body['actuator_key']
+                || $change['mode'] !== 'automatic'
+                || CarbonImmutable::parse($change['occurred_at'])->gt(CarbonImmutable::parse($winner['admitted_at']))) {
+                throw $this->projectionConflict('The original automatic authority is inconsistent.');
+            }
+        } catch (\JsonException|SyncContractException $error) {
+            throw $this->projectionConflict('The original automatic authority is invalid.');
+        }
+
+        return $winner;
     }
 
     private function projectTelemetry(

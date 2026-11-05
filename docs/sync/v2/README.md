@@ -1,49 +1,59 @@
-# Sync batch v2 — logical calendar omission history
+# Sync batch v2 — calendar omission history
 
-The existing `POST /api/v1/sites/{site_key}/sync/events` accepts an explicit
-integer `payload_version: 2`, with the same Edge principal, `sync:write` scope,
-site/device binding and per-event receipts. Version 1 remains closed and unchanged.
-There is no downgrade. Deploy Core migration 011 explicitly before using v2;
-this implementation has only been verified against disposable databases.
+The existing POST /api/v1/sites/{site_key}/sync/events accepts explicit integer
+batch payload_version2 with the same Edge principal, sync:write scope, site/device
+binding and per-event receipts. Batch1 remains closed and unchanged; no downgrade.
+Batch2 retains four fields and UUID5/NAMESPACE_URL over
+hydrobox-sync-batch-v2:{device_key}:{comma-separated ordered event UUIDs}.
+Existing event UUIDs, receipt identities and validators remain unchanged.
 
-V2 retains the four batch fields. Its UUID is UUID5/NAMESPACE_URL over
-`hydrobox-sync-batch-v2:{device_key}:{comma-separated ordered event UUIDs}`.
-Existing event UUIDs and receipt identities do not change. Existing event types
-are validated by the original v1 validator; the new type is
-`automation.occurrence_omitted`, event `payload_version: 1`.
+## Explicit omission event versions
 
-The closed 13-field body is specified in
-`../automation-omission/v1/contract.schema.json`. The event identifies its losing
-execution (`aggregate_type: automation_execution`), uses `decided_at` as its
-occurrence time, correlates to the winning command and has null causation.
-Its event UUID uses the existing site/device event namespace and
-`automation-omission:{execution_uuid}` idempotency key.
+- automation.occurrence_omitted, event payload_version1: closed13-field set_state
+  omission with original winning command/authority. Schema in
+  ../automation-omission/v1/contract.schema.json.
+- Same event type, event payload_version2: original run_for omitted by OFF or
+  redundant duration, or a duration conflict without winner. A conflict carries
+  one different-duration witness and correlation_uuid NULL. Other omissions
+  retain the original winning command correlation. See
+  ../automation-omission/v2/README.md and its closed schema/golden fixtures.
 
-The receiver requires the original winning calendar registration and historical
-automatic authority, preserving their canonical bodies and hashes. It validates
-the actuator, schedule, deterministic occurrences, winner execution linkage and
-OFF/redundant-state decision. Later edits, pause, deletion, a newer authority head
-or physical failure of the winner do not reinterpret this history.
+Both aggregate on automation_execution and use original decided_at, null
+causation and stable automation-omission:{execution_uuid} in the existing
+site/device event UUID namespace. An edit changes content, never identity.
+The envelope version is distinct from its events' payload versions.
 
-Only a `skipped` losing execution is inserted, with no command or physical ACK.
-Original payload, accepted receipt and projection commit atomically. A legacy
-execution collision is rejected; old history is never adopted or rewritten.
-Identical retries return the original receipt before the age-window check.
-Unexpected database failure rolls back the whole batch. No actuator state,
-MQTT outbox or catch-up command is created by an omission.
+## Storage and evidence
 
-Core 11 changes only the batch-version and event-type/aggregate CHECKs. It adds
-no table or column. Edge producer and automatic runtime composition remain a
-separate pending step; preparing this receiver does not activate hardware.
+Core11/migration011 supports batch2 and event omission1. Core12/migration012 adds
+ONLY the event-version CHECK needed for omission2; other event types still require
+version1. No table or column is added. Explicitly deploy compatible Core before
+publishing payload2; no automatic migration of a persistent database.
 
-## Verified development checkpoint — 2026-11-05
+A winning omission binds original canonical registration/hash, occurrence and
+automatic authority. A conflict has no winner/command/physical authority to invent;
+it retains device-declared original versions/hashes/durations and a peer of different
+duration. Core checks known identities/version ceilings and authenticated scope;
+it does not archive every prior definition and cannot rehash one it never retained.
+Current edited/paused/deleted actions never reinterpret original historical facts.
 
-Core11 source is published as Desktop `7ed31785043ea7400a734e0939642606c636e714`;
-its CI is pending, and no persistent database has been migrated. Local checks:
-24 fresh/upgrade Core11,45 local registration,27 authority and35 rejection
-storage checks passed on owned ephemeral MariaDB fixtures. Laravel670 tests /
-5509 assertions passed; final OpenAPI/contracts36 /1406 passed. MariaDB6 new
-scenarios /59 assertions passed on Windows and the full44 /298 profile passed
-on Linux, including genuine concurrent overlapping batches. Pint passed.
-Next: publish this provider, record exact CI, then pin it in Desktop before
-publishing the envelope consumer. Edge omission producer/runtime remain pending.
+Only skipped executions are inserted with original action/duration and reason,
+no own command or physical ACK. Payload, receipt and projection commit atomically.
+Existing history is not adopted or rewritten. Identical retries return the original
+receipt before the age window; unexpected database failure rolls back the whole
+batch. No desired/reported state, MQTT outbox or catch-up command is created.
+The existing execution history projection exposes reason and original duration.
+
+## Verified local provider checkpoint — 2026-11-05
+
+Core12 SQL source: Desktop b1554ed7a082c5a6f1bd139897a1566a0bce08fd; actual CI
+and publication state in canonical Desktop/docs/project/CURRENT_STATE.md.
+25 Core12 fresh/upgrade11 checks, legacy chains27/35/24 and local registration45
+passed on owned ephemeral MariaDB. Laravel700/6136 assertions PASS39.78s;
+MariaDBWindows14 new/159 PASS13.07s; Linux full64/521 PASS410.94s with actual
+concurrent overlapping batches and rollback, unchanged limits. Pint and mirrored
+contracts passed; Mobile28 operations unchanged. No persistent DB or hardware.
+
+Publish/verify provider before pinning the Desktop consumer. The state-omission
+producer already exists; timed/conflict producer, run_for admission, runner and
+physical acceptance remain pending. Preparing history never enables physical I/O.

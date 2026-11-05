@@ -41,9 +41,21 @@ Misma ruta sync/local-commands/credencial Edge: formato explícito v3 para
 run_for de fan/water_pump/led_lamp, duration_ms entero múltiplo1000. V1/v2 cerrados.
 Core11 ya tiene columnas de duración; sin otra migration. Receptor histórico
 atómico y duplicado original sin MQTT/feed/estado/ACK. Edge metadata no habilita
-admisión física: decisión sobre temporizadas coincidentes pendiente del usuario.
+admisión física: DEC-100 ya aceptó omitir duraciones distintas y priorizar OFF.
+La admisión/runner y visibilidad final todavía requieren integración/pruebas.
 No ampliar dosificación ni Smart Rules ni copiar calibraciones provisionales.
 Contratos/pruebas en docs/sync/local-command/v3 y estado exacto en CURRENT_STATE.
+
+## Omisión temporizada payload2/Core12 en preparación
+
+La misma ingesta Sync2 acepta explícitamente evento omisión payload2: run_for
+omitido por OFF/redundancia o conflicto sin ganador con testigo original acotado.
+Core12 amplía SOLO CHECK de versión para ese evento; no auto-migrar DB real.
+V1 permanece cerrado; proyección skipped sin comando/ACK/estado/MQTT nuevos.
+Core no archiva todas las definiciones antiguas: distinguir hechos declarados
+por Edge de validación de registro/autoridad inmutables de un ganador. No
+comparar acción actual para reinterpretar historia. Ver docs/sync/automation-omission/v2
+README y CURRENT_STATE canónico para publicación/CI; productor aún pendiente.
 
 ## Stack real auditado
 

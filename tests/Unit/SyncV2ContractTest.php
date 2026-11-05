@@ -74,3 +74,15 @@ test('legacy events in v2 still use their original strict validator', function (
     expect(fn () => LegacyBatch::validateSingleEvent($event, 'edge_main'))->toThrow(SyncContractException::class)
         ->and(fn () => SyncBatch::validateSingleEvent($event, 'edge_main'))->toThrow(SyncContractException::class);
 });
+
+test('timed v2 headers bind the resolution and do not borrow a legacy payload version', function () {
+    foreach (array_slice(syncV2Fixtures(), 4) as $case) {
+        $event = $case['batch']['events'][0];
+        foreach (['payload_version' => 1, 'correlation_uuid' => $event['event_uuid'],
+            'causation_uuid' => $event['event_uuid'], 'aggregate_type' => 'command',
+            'event_type' => 'device.health_reported'] as $field => $value) {
+            expect(fn () => SyncBatch::validateSingleEvent(array_replace($event, [$field => $value]), 'edge_main'))
+                ->toThrow(SyncContractException::class);
+        }
+    }
+});
