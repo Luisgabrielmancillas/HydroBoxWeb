@@ -24,7 +24,7 @@ try {
     $db->listen(function ($event) use (&$paused, $mode): void {
         // Pause AFTER the real empty lookup so another connection can win.
         // No sleeps, metadata lock detector, simulated SQL or timing assumption.
-        if (! in_array($mode, ['authority', 'authority_command', 'calendar', 'omission'], true) && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
+        if (! in_array($mode, ['authority', 'authority_command', 'calendar', 'omission', 'policy_omission'], true) && ! $paused && str_contains($event->sql, 'from `actuator_commands` as `ac`')) {
             $paused = true;
             echo "READY\n";
             fflush(STDOUT);
@@ -33,15 +33,15 @@ try {
             }
         }
     });
-    if (in_array($input['mode'], ['authority', 'authority_command', 'calendar', 'omission'], true)) {
+    if (in_array($input['mode'], ['authority', 'authority_command', 'calendar', 'omission', 'policy_omission'], true)) {
         echo 'THREAD:'.$db->selectOne('SELECT CONNECTION_ID() AS id')->id."\n";
         echo "READY\n";
         fflush(STDOUT);
         if (trim((string) fgets(STDIN)) !== 'continue') {
             throw new RuntimeException('Fixture barrier was not released.');
         }
-        if ($mode === 'omission') {
-            CarbonImmutable::setTestNow('2026-11-05T12:00:00.000Z');
+        if (in_array($mode, ['omission', 'policy_omission'], true)) {
+            CarbonImmutable::setTestNow($mode === 'policy_omission' ? '2026-11-06T12:20:00.000Z' : '2026-11-05T12:00:00.000Z');
             $result = ['status' => 202, 'receipts' => app(SyncIngestRepository::class)->ingest($input['site_key'], 'edge_main', $input['batch'])];
         } elseif ($mode === 'calendar') {
             CarbonImmutable::setTestNow('2026-11-04T12:00:00.000Z');

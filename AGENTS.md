@@ -58,6 +58,17 @@ por Edge de validación de registro/autoridad inmutables de un ganador. No
 comparar acción actual para reinterpretar historia. Ver docs/sync/automation-omission/v2
 README y CURRENT_STATE canónico para publicación/CI; productor aún pendiente.
 
+## Historial de descartes por política — 2026-11-06
+
+Receptor preparado en MISMA Sync2/Core12 con variante cerrada payload2 por razón:
+misfire/local_priority/external_hold/authority_changed. Acción y prueba originales,
+sin comando ganador/ACK ni estado/MQTT nuevos; registro skipped y recibo atómicos.
+Referencias causales se validan en historial original, no head actual; hechos de
+definición/hold declarados por Edge no equivalen a rehash de JSON histórico ausente.
+No nueva migration. Contrato en docs/sync/automation-policy/v1/README.md; estado/CI
+canónico Desktop. Publicar/verificar proveedor antes de consumidor/productor.
+C02 Web/infra/c02 permanece separado local SIN COMMIT; no incluirlo en esta unidad.
+
 ## Stack real auditado
 
 - PHP `^8.2`, Laravel `^12`, Blade, Tailwind, Alpine y Vite.

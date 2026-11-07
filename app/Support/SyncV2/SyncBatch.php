@@ -58,7 +58,11 @@ final class SyncBatch
             self::invalid('source_sequence is outside the supported range.');
         }
         if ($event['payload_version'] === 2) {
-            TimedAutomationOmission::validate($event['payload']);
+            if (PolicyAutomationOmission::supports($event['payload']['reason'] ?? null)) {
+                PolicyAutomationOmission::validate($event['payload']);
+            } else {
+                TimedAutomationOmission::validate($event['payload']);
+            }
         } else {
             AutomationOmission::validate($event['payload']);
         }

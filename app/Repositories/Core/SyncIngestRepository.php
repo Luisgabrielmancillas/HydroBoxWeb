@@ -8,6 +8,7 @@ use App\Support\SyncV1\ControlAuthority;
 use App\Support\SyncV1\SyncBatch;
 use App\Support\SyncV1\SyncContractException;
 use App\Support\SyncV2\AutomationOmission;
+use App\Support\SyncV2\PolicyAutomationOmission;
 use App\Support\SyncV2\SyncBatch as VersionedSyncBatch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
@@ -273,7 +274,9 @@ final class SyncIngestRepository
     ): void {
         match ($event['event_type']) {
             AutomationOmission::EVENT_TYPE => $event['payload_version'] === 2
-                ? $this->projectTimedAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt)
+                ? (PolicyAutomationOmission::supports($event['payload']['reason'] ?? null)
+                    ? $this->projectPolicyAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt)
+                    : $this->projectTimedAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt))
                 : $this->projectAutomationOmission($connection, $siteKey, $deviceKey, $event, $receivedAt),
             'telemetry.measurement_captured' => $this->projectTelemetry(
                 $connection, $deviceKey, $event, $receivedAt,
@@ -291,6 +294,124 @@ final class SyncIngestRepository
             ),
             'device.health_reported' => null,
         };
+    }
+
+    private function projectPolicyAutomationOmission(
+        ConnectionInterface $db, string $site, string $device, array $event, string $receivedAt,
+    ): void {
+        $body = $event['payload'];
+        $identity = Uuid::uuid5(Uuid::NAMESPACE_URL,
+            'hydrobox-sync-v1:'.$site.':'.$device.':'.AutomationOmission::idempotencyKey($body['execution_uuid']))->toString();
+        if ($event['event_uuid'] !== $identity) {
+            throw $this->projectionConflict('The policy omission does not identify its original occurrence.');
+        }
+        $action = $body['action'];
+        // Same catalog-first serialization as local registration/other omissions.
+        $actuator = $db->table('actuators')->where('actuator_key', $action['actuator_key'])->lockForUpdate()->first();
+        if ($actuator === null) {
+            throw $this->projectionConflict('The original policy actuator is unknown.');
+        }
+        $rule = $db->table('automation_rules')->where('rule_uuid', $body['rule_uuid'])->lockForUpdate()->first();
+        if ($rule === null || (int) $rule->version < $body['rule_version']) {
+            throw $this->projectionConflict('The original policy calendar version is unknown.');
+        }
+        $proof = $body['proof'];
+        if ($body['reason'] === 'local_priority') {
+            $change = $this->policyAuthority($db, $site, $device, $actuator, $proof['change_uuid'], $body['decided_at']);
+            if ($change['mode'] !== 'local') {
+                throw $this->projectionConflict('The original policy authority was not local.');
+            }
+        } elseif ($body['reason'] === 'authority_changed') {
+            $requested = $this->policyAuthority($db, $site, $device, $actuator, $proof['requested_change_uuid'], $body['decided_at']);
+            $cursor = $this->policyAuthority($db, $site, $device, $actuator, $proof['observed_change_uuid'], $body['decided_at']);
+            if ($requested['mode'] !== 'automatic') {
+                throw $this->projectionConflict('The requested policy authority was not automatic.');
+            }
+            $seen = [];
+            for ($depth = 0; $depth < 1000; $depth++) {
+                if ($cursor['previous_change_uuid'] === $requested['change_uuid']) {
+                    break;
+                }
+                $previous = $cursor['previous_change_uuid'];
+                if ($previous === null || isset($seen[$previous])) {
+                    throw $this->projectionConflict('The policy generations are not causally related.');
+                }
+                $seen[$previous] = true;
+                $cursor = $this->policyAuthority($db, $site, $device, $actuator, $previous, $body['decided_at']);
+            }
+            if ($depth === 1000) {
+                throw $this->projectionConflict('The policy ancestry exceeds its verification bound.');
+            }
+        } elseif ($body['reason'] === 'external_hold') {
+            // Holds can be observed locally without a central command. Preserve
+            // that Edge fact; never invent a registration to justify its UUID.
+            $known = $db->table('actuator_commands as c')
+                ->leftJoin('local_command_registrations as r', 'r.actuator_command_id', '=', 'c.actuator_command_id')
+                ->where('c.command_uuid', $proof['hold']['command_uuid'])
+                ->first(['c.actuator_id', 'r.site_key', 'r.device_key', 'r.intent_payload']);
+            if ($known !== null && (($proof['hold']['actuator_key'] !== '*'
+                    && (int) $known->actuator_id !== (int) $actuator->actuator_id)
+                    || ($known->intent_payload !== null && ($known->site_key !== $site || $known->device_key !== $device))
+                    || ($known->intent_payload !== null
+                        && (json_decode($known->intent_payload, true, flags: JSON_THROW_ON_ERROR)['actor']['kind'] ?? null) === 'automation'))) {
+                throw $this->projectionConflict('A calendar admission cannot prove an external intervention.');
+            }
+        }
+        $nutrientId = null;
+        if ($action['action_key'] === 'nutrient_dose') {
+            $nutrientId = $db->table('nutrients')->where('nutrient_key', $action['nutrient_key'])
+                ->where('dosing_actuator_id', $actuator->actuator_id)->value('nutrient_id');
+            if ($nutrientId === null) {
+                throw $this->projectionConflict('The original logical nutrient is unknown.');
+            }
+        }
+        if ($db->table('actuator_commands')->where('command_uuid', AutomationRegistration::commandId($body['execution_uuid']))->exists()
+            || $db->table('automation_executions')->where(function ($query) use ($body, $rule) {
+                $query->where('execution_uuid', $body['execution_uuid'])->orWhere(function ($query) use ($body, $rule) {
+                    $query->where('automation_rule_id', $rule->automation_rule_id)
+                        ->where('scheduled_for', $this->databaseTime($body['scheduled_for']));
+                });
+            })->lockForUpdate()->exists()) {
+            throw $this->projectionConflict('The policy occurrence already belongs to other history.');
+        }
+        $db->table('automation_executions')->insert([
+            'execution_uuid' => $body['execution_uuid'], 'automation_rule_id' => $rule->automation_rule_id,
+            'scheduled_for' => $this->databaseTime($body['scheduled_for']), 'actuator_id' => $actuator->actuator_id,
+            'nutrient_id' => $nutrientId, 'action_key' => $action['action_key'],
+            'target_state' => $action['target_state'] ?? null, 'duration_seconds' => $action['duration_seconds'] ?? null,
+            'amount_ml' => $action['amount_ml'] ?? null, 'status_key' => 'skipped',
+            'actuator_command_id' => null, 'started_at' => null, 'finished_at' => $this->databaseTime($body['decided_at']),
+            'error_message' => match ($body['reason']) {
+                'misfire' => 'Omitida por horario vencido.',
+                'local_priority' => 'Omitida por prioridad manual local.',
+                'external_hold' => 'Omitida por intervención externa.',
+                'authority_changed' => 'Omitida por cambio de autoridad.',
+            }, 'created_at' => $receivedAt,
+        ]);
+    }
+
+    private function policyAuthority(ConnectionInterface $db, string $site, string $device, object $actuator, string $uuid, string $decided): array
+    {
+        $row = $db->table('control_authority_changes')->where('change_uuid', $uuid)->first();
+        if ($row === null || $row->site_key !== $site || $row->device_key !== $device
+            || (int) $row->actuator_id !== (int) $actuator->actuator_id) {
+            throw $this->projectionConflict('The original policy authority scope is unknown.');
+        }
+        try {
+            $change = json_decode($row->change_payload, true, flags: JSON_THROW_ON_ERROR);
+            if (ControlAuthority::changeHash($change) !== $row->change_hash
+                || SyncBatch::canonicalJson($change) !== $row->change_payload
+                || $change['change_uuid'] !== $uuid || $change['site_key'] !== $site || $change['device_key'] !== $device
+                || $change['actuator_key'] !== $actuator->actuator_key || $change['mode'] !== $row->mode_key
+                || $change['previous_change_uuid'] !== $row->previous_change_uuid
+                || CarbonImmutable::parse($change['occurred_at'])->gt(CarbonImmutable::parse($decided))) {
+                throw $this->projectionConflict('The original policy authority is inconsistent.');
+            }
+        } catch (\JsonException|SyncContractException $error) {
+            throw $this->projectionConflict('The original policy authority is invalid.');
+        }
+
+        return $change;
     }
 
     private function projectAutomationOmission(
