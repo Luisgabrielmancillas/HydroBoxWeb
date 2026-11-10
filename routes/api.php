@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\ControlAuthorityController;
 use App\Http\Controllers\Api\V1\ControlController;
 use App\Http\Controllers\Api\V1\CycleController;
+use App\Http\Controllers\Api\V1\LocalCameraGrantController;
 use App\Http\Controllers\Api\V1\LocalCommandRegistrationController;
 use App\Http\Controllers\Api\V1\OwnProfileController;
 use App\Http\Controllers\Api\V1\SmartRuleController;
@@ -31,9 +32,15 @@ Route::prefix('v1/auth')
 Route::get('/v1/me', [AuthTokenController::class, 'me'])
     ->middleware(['api.v1.request-id', 'auth:sanctum']);
 
+// Authenticated by a channel-bound encrypted proof, never by a GUI boolean.
+Route::post('/v1/sites/{site_key}/camera-local/verify', [LocalCameraGrantController::class, 'verify'])
+    ->middleware(['api.v1.request-id', 'api.v1.core-site', 'throttle:api-camera-local-verify']);
+
 Route::prefix('v1/sites/{site_key}')
     ->middleware(['api.v1.request-id', 'auth:sanctum', 'api.v1.core-site'])
     ->group(function (): void {
+        Route::post('/camera-local/grants', [LocalCameraGrantController::class, 'issue'])
+            ->middleware(['throttle:api-read', 'api.v1.access:camera:read']);
         Route::get('/users', [AdminAccountController::class, 'index'])
             ->middleware(['throttle:api-read', 'api.v1.access:user:read']);
         Route::get('/users/{user_uuid}', [AdminAccountController::class, 'show'])

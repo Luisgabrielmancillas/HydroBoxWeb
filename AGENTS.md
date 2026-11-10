@@ -1,5 +1,17 @@
 # HydroBox Web/Backend — Continuidad para agentes
 
+## Cámara local bajo sesión API normal — 2026-11-10
+
+Diseño Desktop/DESKTOP_NORMAL_LOCAL_CAMERA_DESIGN aprobado explícitamente para
+implementación/pruebas locales y pushes ordinarios; NOdeploy/redreal/secretos.
+Proveedor nuevo LocalCameraGrantService/Controller, dosrutas camera-local opt-in
+defaultfalse, CryptAPP_KEY existente, scope/site/device/nonce/familia y verificación
+viva<=1s. Sin tabla/migration/cuenta/WHEPdemand. Contrato docs/api/LOCAL_CAMERA_GRANTS.md.
+37 nuevas+29regresiones focales PASS; suiteLaravel completa881 PASS6925asserts
+33.91s, SQLite memoria; Pint/diffPASS. MEDIA2/receptor/Home/Desktop pendientes:
+API sola NO acredita anti-replay de canal ni cámara en login normal funcionando.
+Web/infra/C02 ajeno SINCOMMIT se preserva. Estado/push/CI en CURRENT_STATE Desktop.
+
 ## Autonomía vigente — autorización2026-11-04
 
 El usuario autorizó trabajo continuo y push ordinario sin confirmar cada

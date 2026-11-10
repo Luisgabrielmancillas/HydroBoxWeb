@@ -119,6 +119,8 @@ class AppServiceProvider extends ServiceProvider
         );
         RateLimiter::for('api-read', fn (Request $request): Limit => Limit::perMinute(120)->by($this->rateLimitIdentity($request))
         );
+        RateLimiter::for('api-camera-local-verify', fn (Request $request): Limit => Limit::perMinute(600)->by(hash('sha256', 'camera-local|'.$request->ip()))
+        );
         RateLimiter::for('api-write', fn (Request $request): Limit => Limit::perMinute(30)->by($this->rateLimitIdentity($request))
         );
         RateLimiter::for('api-physical', fn (Request $request): Limit => Limit::perMinute(10)->by($this->rateLimitIdentity($request))

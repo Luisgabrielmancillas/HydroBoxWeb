@@ -8,6 +8,7 @@ return [
     'legacy_api_enabled' => env('HYDROBOX_LEGACY_API_ENABLED', false),
     'chatify_api_enabled' => env('HYDROBOX_CHATIFY_API_ENABLED', false),
     'camera' => [
+        'local_enabled' => env('HYDROBOX_CAMERA_LOCAL_ENABLED', false),
         'enabled' => env('HYDROBOX_CAMERA_V1_ENABLED', false),
         'relay_base_url' => env('HYDROBOX_CAMERA_V1_RELAY_BASE_URL'),
         'signing_key' => env('HYDROBOX_CAMERA_V1_SIGNING_KEY'),
