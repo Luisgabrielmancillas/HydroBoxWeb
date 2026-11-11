@@ -1,5 +1,15 @@
 # HydroBox Web/Backend — Continuidad para agentes
 
+## README actualizado para colaboración IA — 2026-11-10
+
+Solicitud del dueño: README de las tres apps y publicación de lo ya probado,
+con excepción de cuota solo para esta tarea. Cambios documentales: arquitectura
+API/Core12, conexiones MariaDB compartidas, locks, cámara local/remota y límites
+de paridad. Guía IA canónica enlazada en Desktop; no contrato/YOLO implementados.
+Enlaces/config/manifiestos contrastados; diff revisable antes de publicar. No
+código, migración, lock ni despliegue modificados. infra/ ajeno permanece fuera.
+SHA/CI/checkpoints globales en CURRENT_STATE de Desktop. Después vuelve la pausa.
+
 ## Cámara local bajo sesión API normal — 2026-11-10
 
 Diseño Desktop/DESKTOP_NORMAL_LOCAL_CAMERA_DESIGN aprobado explícitamente para

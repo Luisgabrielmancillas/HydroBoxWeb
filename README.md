@@ -1,255 +1,175 @@
-# HydroBox Web/API
+# HydroBox Web / API
 
-Aplicación Laravel de HydroBox para operación web, visualización y gestión. El
-repositorio conserva todavía el esquema y el código de rollback Web/Mobile
-legacy, deshabilitado por defecto. La
-API central `/api/v1` ya expone autenticación humana, perfil, catálogos, ciclos,
-telemetría, commands, intenciones de dosis y Automation. Web y Mobile ya usan
-el dominio versionado; deployment e integración operacional siguen pendientes.
+Aplicación Laravel: interfaz Web y **API central `/api/v1`** para Android,
+Desktop y Edge. Gestiona identidad, datos e intenciones de control;
+la operación física pertenece a Edge/Arduino.
 
-## Stack verificado
+Estado de referencia: **10 de noviembre de 2026 · integración #27 abierta**.
 
-- PHP `^8.2` y Laravel `^12`.
-- Blade, Tailwind CSS, Alpine y Vite.
-- Pest/PHPUnit para pruebas con SQLite en memoria.
-- Composer y npm con locks versionados.
+## Arquitectura y estado
 
-El baseline de seguridad de 2026-09-25 se verificó con PHP 8.3, Composer y
-Node/npm a partir de locks sin advisories conocidos. `package.json` acepta Node
-`>=22.12.0` o `^20.19.0`.
+```text
+Navegador ── Web Laravel / Blade
+Android ─┐
+Desktop ─┼── HTTPS /api/v1 ── Laravel ── MariaDB hydrobox
+Edge ────┘                       │
+                  outbox MQTT cuando se habilite
+                                 ▼
+                         Edge Jetson ── Arduino
+```
 
-## Preparación local
+Web usa Core por defecto. Los clientes no acceden directamente a MariaDB ni
+publican MQTT. Edge sincroniza hechos y recibe definiciones/órdenes con identidad
+propia. No existe una API separada en un cuarto repositorio.
 
-1. Copiar `.env.example` a `.env`.
-2. Generar una clave local con `php artisan key:generate`.
-3. Sustituir cada marcador `<secret>` con una credencial local; nunca
-   versionarla.
-4. Instalar los locks con `composer install` y `npm ci`.
+| Superficie | Estado del código |
+| --- | --- |
+| Web | Landing, resumen/gráficas, comparación, historial/PDF, SCADA, cultivos, alertas y cuentas integrados con Core. |
+| API humana | Login/refresh/logout, perfil/cuentas según rol, catálogos, ciclos, telemetría, órdenes, dosis, automatizaciones, reglas y alertas. |
+| Sync Edge | Ingesta/recibos idempotentes, feeds de órdenes/reglas/calendarios, registros locales y autoridad original, rechazos y omisiones versionados. |
+| MQTT v1 | Outbox y worker implementados con mTLS, deduplicación y expiración; **deshabilitados por defecto**. |
+| Cámara local Desktop | Proveedor de permisos API implementado y desplegado en la integración privada, opt-in. Captura/reproducción local en Jetson/Desktop. |
+| Cámara remota | Sesiones y clientes WebRTC/WHEP preparados; relay/publicación/TURN y aceptación Web/Mobile reales pendientes. |
+| Paridad #27 | Alinear automatizaciones/reglas y el alcance final en Web/Mobile va después de Desktop/offline. |
 
-El `.env.example` es exclusivamente DEV. En producción el bootstrap exige
-HTTPS, `APP_DEBUG=false`, `APP_KEY`, cookies secure/HttpOnly/cifradas con
-SameSite `lax|strict`, source Core, CA para DB remota y mTLS completo si MQTT v1
-está habilitado. Las superficies `/api/*` legacy y `chatify/api/*` también
-permanecen deshabilitadas salvo rollback explícito. Consultar
-[HD-017 security hardening](docs/HD_017_SECURITY_HARDENING.md).
+El servidor inicial dispone de Nginx, PHP/Laravel, MariaDB 11.4/Core 12 y HTTPS
+privado por Tailscale. Esto no implica publicación en Internet ni MQTT, hardware
+o cámara remota operativos. El estado instalado se controla mediante su plan
+de despliegue, no por el HEAD de la rama.
 
-No ejecutar `php artisan migrate` sobre una base compartida o desconocida. Las
-migraciones Laravel describen el esquema Web legacy y sus tablas propias de
-API; dos endpoints legacy aún dependen de procedimientos almacenados que no
-están versionados en este repo.
+## Stack y locks
 
-La API usa dos conexiones separadas:
+| Componente | Versión en el repositorio |
+| --- | --- |
+| PHP | Manifiesto `^8.2`; **8.3** para pruebas actuales: Pest/PHPUnit lo requieren. |
+| Laravel / Sanctum | Locks **12.69.2 / 4.3.3**. |
+| Frontend | Blade, Alpine **3.15.0**, Tailwind CSS **4.3.3**, Vite **7.3.7**. |
+| Node | `>=22.12.0` o `^20.19.0`; CI usa Node 22. |
+| Tests | Pest **4.7.8**, PHPUnit **12.5.33**, SQLite en memoria y MariaDB temporal. |
+| Otros | DomPDF, Chatify y `php-mqtt/client`, según `composer.lock`. |
 
-- `DB_*`: datos propios de Laravel/Web, incluidos memberships y principales
-  Edge;
-- `HYDROBOX_CORE_DB_*`: esquema canónico Core v7 (`hydrobox`). Sus tablas de
-  dominio se instalan desde `../Desktop/database/`; Laravel no duplica ese DDL.
+Usar `composer install` y `npm ci`; no regenerar locks para preparar un checkout.
+La traducción externa fue retirada; se conservan traducciones internas Laravel.
 
-Core v7 aún no tiene una dimensión multi-sitio de dominio. Por seguridad,
-`HYDROBOX_CORE_SITE_KEY` es obligatorio y liga esa conexión a un solo sitio;
-una petición para otro sitio se oculta con 404 y una configuración ausente
-falla con 503. El feed catch-up usa además `HYDROBOX_CORE_DEVICE_KEY` para ligar
-los intents del sitio a su único Edge autorizado actual; puede heredar
-temporalmente `HYDROBOX_MQTT_V1_DEVICE_KEY`, pero se recomienda declararlo de
-forma explícita. Multi-tenancy y routing multi-device reales requieren
-diseño/esquema posterior.
+## MariaDB compartida
 
-La transición de pantallas Web usa `HYDROBOX_WEB_DOMAIN_SOURCE=core`. El valor
-`legacy` conserva temporalmente el origen anterior como rollback explícito; un
-fallo Core nunca cambia de fuente silenciosamente. Nuevas instalaciones deben
-usar `core`. Mobile ya consume API v1; no habilitar la API legacy salvo una
-ventana temporal y documentada de rollback.
+Desarrollo local usa **una MariaDB Docker, base `hydrobox`**, compartida con las
+herramientas Desktop. La antigua SQLite no participa como fuente operativa ni
+como fallback automático.
 
-`HYDROBOX_LEGACY_API_ENABLED=false` y
-`HYDROBOX_CHATIFY_API_ENABLED=false` son los defaults seguros. El primer opt-in
-vuelve a registrar los once endpoints Mobile sin versión; el segundo vuelve a
-registrar la API separada de Chatify. Ninguno afecta la API v1 ni la UI Chatify
-autenticada en `/chatify`. Tras cambiar un flag, limpiar/recrear el cache de
-configuración del entorno antes de verificar `php artisan route:list`.
+| Conexión | Tablas y propiedad |
+| --- | --- |
+| `hydrobox_core` | Core **12**, sin prefijo; DDL/upgrades canónicos en Desktop/database. |
+| `hydrobox_web` | Predeterminada del entorno local unificado; reutiliza parámetros Core y añade `web_` a tablas Laravel. |
 
-La migration de idempotencia API se ejecuta deliberadamente sobre la conexión
-Core para compartir transacción con cada mutación de dominio. Configurar ambas
-conexiones antes de migrar y usar siempre bases aisladas en DEV/TEST.
+Son dos conexiones lógicas a la **misma base física**. No equiparar `web_users`
+y `users` por ID numérico. Hay excepciones explícitas: `api_idempotency_records`
+usa Core sin prefijo para compartir la transacción de dominio. Ver
+[LOCAL_SHARED_MARIADB](docs/LOCAL_SHARED_MARIADB.md).
 
-## Verificación reproducible
+Laravel migra sus tablas, no una copia del DDL Core. Para actualizar una base
+existente, identificar versión y aplicar solo los upgrades que correspondan.
+No ejecutar `migrate:fresh`, `db:wipe` ni tests destructivos sobre la base
+compartida. SQLite en memoria sigue siendo herramienta de tests.
 
-Desde PowerShell:
+## Desarrollo
+
+Leer [AGENTS.md](AGENTS.md). Con PHP 8.3, Composer, Node y npm:
+
+```bash
+composer install
+npm ci
+```
+
+Para un checkout nuevo, copiar `.env.example` a `.env` y generar **su propia
+clave DEV** con `php artisan key:generate`. No sustituir APP_KEY ni configuración
+existentes. Coordinar bootstrap Core/Laravel antes de migrar la base compartida.
+
+Referencia sin credenciales:
+
+```dotenv
+DB_CONNECTION=hydrobox_web
+HYDROBOX_CORE_DB_HOST=127.0.0.1
+HYDROBOX_CORE_DB_PORT=3306
+HYDROBOX_CORE_DB_DATABASE=hydrobox
+HYDROBOX_CORE_DB_USERNAME=<usuario-local>
+HYDROBOX_CORE_DB_PASSWORD=<secret>
+HYDROBOX_CORE_SITE_KEY=example-site
+HYDROBOX_CORE_DEVICE_KEY=example-edge
+HYDROBOX_WEB_DOMAIN_SOURCE=core
+HYDROBOX_LEGACY_API_ENABLED=false
+HYDROBOX_CHATIFY_API_ENABLED=false
+HYDROBOX_MQTT_V1_ENABLED=false
+HYDROBOX_CAMERA_LOCAL_ENABLED=false
+HYDROBOX_CAMERA_V1_ENABLED=false
+```
+
+Nombres/defaults en `.env.example`, `config/database.php`, `config/hydrobox.php`
+y `config/hydrobox_mqtt_v1.php`. No copiar secretos productivos. El binding
+actual liga Core a un sitio/dispositivo; no representa multi-tenancy completo.
+
+Con esquema/configuración preparados, usar `npm run dev` y Herd o
+`php artisan serve`. `composer dev` inicia procesos auxiliares; no es un
+procedimiento de despliegue ni una autorización para activar controles físicos.
+
+## Contratos
+
+- [OpenAPI](docs/api/openapi.json), [diseño API](docs/API_V1_DESIGN.md) y
+  [seguridad](docs/API_SECURITY.md).
+- [Operaciones Mobile](docs/api/mobile_v1_operations.json): espejo byte a byte
+  con Android.
+- [Sync v1](docs/HD_012_SYNC_INGEST_IMPLEMENTATION.md),
+  [Sync v2](docs/sync/v2/README.md), [contratos Sync](docs/sync/).
+- [MQTT](docs/WB_007_IMPLEMENTATION.md) y [schemas/fixtures](docs/mqtt/v1/).
+- [Permisos de cámara local](docs/api/LOCAL_CAMERA_GRANTS.md) y
+  [media Web](docs/WB_009_CAMERA_MEDIA_HARDENING.md).
+
+Tokens humanos opacos con refresh rotatorio/revocación de familia; principal
+Edge separado. UUID, keys lógicas, UTC, scopes y sitio forman parte del contrato.
+Una intención aceptada no prueba ACK físico. Web no convierte ml a duración.
+El ACK humano de una alerta tampoco resuelve por sí solo el incidente.
+
+`legacy` es rollback explícito, sin fallback automático ante fallos Core. API
+antigua y Chatify API están cerradas por defecto; Chatify Web autenticado es
+una superficie distinta. Ver [transición](docs/WB_006_RETIREMENT_MANIFEST.md).
+
+## Verificación
 
 ```powershell
 .\scripts\verify-web.ps1
 ```
 
-Si PHP, Composer o npm no están en `PATH`, indicar sus ejecutables:
+Acepta rutas de PHP/Composer/npm y `-SkipInstall` con dependencias presentes.
+Comprueba plataforma/locks, sintaxis, tests aislados y assets. Los harness
+MariaDB están en `scripts/verify-*-core.ps1` y
+`scripts/verify-account-lifecycle.ps1`; respetar sus guards de aislamiento.
 
-```powershell
-.\scripts\verify-web.ps1 `
-  -PhpPath 'C:\ruta\a\php.exe' `
-  -ComposerPath 'C:\ruta\a\composer.phar' `
-  -NpmPath 'C:\ruta\a\npm.cmd'
-```
+También: `npm run test:camera`, `npm run test:styles`,
+`npm run test:dashboard`, `npm run build`. CI Web y ecosistema Desktop comprueban
+superficies distintas; registrar SHA/resultados, sin equiparar simulación con piloto.
 
-El script valida manifests/plataforma, instala exactamente los locks, revisa
-sintaxis PHP, ejecuta Pest sobre SQLite en memoria y compila los assets. Para
-una repetición rápida con dependencias presentes, usar `-SkipInstall`.
+## Integración de IA / YOLO
 
-Para la verificación adicional de Smart Rules sobre MariaDB10.6/Core v7 real,
-con Docker y el checkout hermano Desktop disponible:
+Dataset, entrenamiento y prototipo pueden avanzar en paralelo. **No existen
+todavía endpoints, tablas ni resultados de inferencia YOLO en este backend.**
+Las Smart Rules actuales son deterministas, no un modelo CNN.
 
-```powershell
-.\scripts\verify-smart-rule-core.ps1 -PhpPath 'C:\ruta\a\php.exe'
-```
+Empezar por la
+[guía compartida de IA](https://github.com/Valenciaadev/HydroponicSystem/blob/feature/db-v2/docs/project/AI_INTEGRATION_HANDOFF.md).
+Primero acordar entradas, versión del modelo, resultados, permisos y persistencia.
+Después Web presentará observaciones autenticadas con fecha, procedencia y estado.
+No conectar el modelo directamente a MariaDB/MQTT/actuadores ni reutilizar eventos
+Sync con un payload incompatible.
 
-El helper monta la DB efímera en RAM, verifica su guard de aislamiento antes de
-mutar y retira solo su contenedor. No migra ni prueba contra la DB persistente.
-La suite normal cubre los endpoints HTTP; esta comprobación adicional cubre
-precisión, CHECK y concurrencia real. Ver [contrato humano](docs/API_V1_DESIGN.md#smart-rules-humanas--extensión-aceptada-2026-10-21).
+## Repositorios y operación
 
-Consulta [docs/WEB_BASELINE.md](docs/WEB_BASELINE.md) para el inventario,
-límites conocidos y la transición planificada. La continuidad global del
-proyecto está en `../Desktop/docs/project/`.
+[Desktop / Edge / Core](https://github.com/Valenciaadev/HydroponicSystem/tree/feature/db-v2)
+contiene SQL, contratos físicos y continuidad/aceptación de #27.
+[Android](https://github.com/Alexis-Dev3loper/HydroBox/tree/feature-valencia).
+Consultar también [infraestructura](docs/WB_005_INFRASTRUCTURE_DESIGN.md) y
+[runbook](docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md).
 
-## API central v1
-
-WB-002 definió una superficie aditiva `/api/v1`; la implementación conserva el
-código legacy para rollback, pero no registra esas rutas por defecto. Consultar:
-
-- [diseño funcional](docs/API_V1_DESIGN.md);
-- [modelo de seguridad](docs/API_SECURITY.md);
-- [OpenAPI 3.1](docs/api/openapi.json);
-- [ejemplos contractuales](docs/api/examples/).
-
-El diseño WB-002 fue **ACCEPTED** el 2026-09-06. `WB-003` implementa once rutas:
-
-- cinco catálogos canónicos por keys lógicas;
-- listado, creación idempotente, detalle y actualización de ciclos;
-- listado paginado e ingesta idempotente de telemetría.
-
-La frontera humana v1 implementa además:
-
-- `POST /api/v1/auth/token`: access opaco de 15 minutos y refresh de 30 días;
-- `POST /api/v1/auth/refresh`: rotación de ambos tokens y detección de reuse;
-- `POST /api/v1/auth/logout`: revocación de la familia actual;
-- `GET /api/v1/me`: principal, rol, sitios y scopes canónicos.
-
-Los tokens se persisten únicamente como hashes. Cambiar password o rol,
-suspender o eliminar la cuenta revoca todas sus familias. La migration añade el
-UUID API de usuarios y el store de refresh; debe ejecutarse por el proceso de
-despliegue del entorno, nunca contra una base desconocida. Esta implementación
-no crea credenciales reales ni autoriza deployment.
-
-Las rutas v1 usan Sanctum, scopes, membresía por sitio, roles humanos y un
-principal Edge separado ligado a sitio/dispositivo. HD-012 ya implementa el
-contrato y `POST /api/v1/sites/{site_key}/sync/events`: persiste receipts
-parciales, deduplica y proyecta cada evento atómicamente sobre Core v7. El
-bootstrap/rotación de credenciales Edge sigue pendiente para la fase de
-seguridad del servidor.
-
-HD-019 añade `GET /api/v1/sites/{site_key}/sync/smart-rules`: entrega únicamente
-reglas habilitadas de Core v7 a la identidad Edge ligada, con scope
-`sync:read`, páginas acotadas, cursor firmado, revisión SHA-256 y ETag fuerte.
-Leer el snapshot no ejecuta comandos ni cambia estado físico.
-
-`WB-004` agrega doce operaciones para commands, dosing y Automation. Commands
-se persisten `pending`; dosing guarda una intención propia en ml y nunca
-calcula duración en Web; Automation usa `If-Match`/ETag fuerte. El transporte
-MQTT, la calibración Edge y los ACK físicos continúan pendientes y no se
-simulan como éxito.
-
-La implementación incremental continúa en el
-[Epic Web #1](https://github.com/Luisgabrielmancillas/HydroBoxWeb/issues/1).
-Core v7 se consume mediante una conexión `hydrobox_core`; sus tablas siguen
-siendo propiedad de los scripts SQL del repo Desktop y no se duplican como
-migrations Laravel.
-
-El alcance, verificación y límites actuales de WB-003 están en
-[docs/WB_003_IMPLEMENTATION.md](docs/WB_003_IMPLEMENTATION.md).
-
-La decisión y el cierre técnico de WB-004 están en
-[docs/WB_004_IMPLEMENTATION.md](docs/WB_004_IMPLEMENTATION.md); la auditoría
-previa permanece en [docs/WB_004_AUDIT.md](docs/WB_004_AUDIT.md).
-
-El diseño de infraestructura WB-005 está en
-[docs/WB_005_INFRASTRUCTURE_DESIGN.md](docs/WB_005_INFRASTRUCTURE_DESIGN.md),
-con el runbook en
-[docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md](docs/runbooks/UNIVERSITY_SERVER_OPERATIONS.md).
-No representa un deployment ni contiene datos reales del servidor.
-
-La auditoría y el diseño incremental WB-006 están en
-[docs/WB_006_LEGACY_AUDIT.md](docs/WB_006_LEGACY_AUDIT.md) y
-[docs/WB_006_TRANSITION_DESIGN.md](docs/WB_006_TRANSITION_DESIGN.md); el
-[manifiesto de retiro](docs/WB_006_RETIREMENT_MANIFEST.md) separa rollback,
-contratos Mobile y candidatos sin ruta. Landing,
-Dashboard, Comparación, Notificaciones, Historial/PDF y Gestión de hortalizas ya
-usan Core mediante ports internos. Historial conserva filtros, paginación, UTC y
-la diferencia entre cero y dato ausente. El cambio Web de cultivo usa una key
-lógica, exige rol administrador y cierra/inicia el ciclo activo atómicamente;
-repetir la selección actual no crea otro ciclo. Mobile ya está migrado; la
-eliminación definitiva del código legacy continúa pendiente de demostrar cero
-consumidores externos.
-
-SCADA también usa Core: sensores, actuadores y nutrientes se identifican por keys
-lógicas, y la interfaz separa estado deseado, reportado y disponibilidad. Bajo
-`HYDROBOX_WEB_DOMAIN_SOURCE=core`, cada toggle registra un command idempotente y
-cada dosis registra una intención durable en ml; ambas permanecen `pending`
-hasta que Edge aporte transporte, calibración y evidencia física. Web no publica
-MQTT ni presenta la aceptación como ACK. El rollback explícito `legacy` conserva
-temporalmente los IDs numéricos y el control MQTT anterior.
-
-## Transporte MQTT v1
-
-WB-007 ya dispone de [auditoría](docs/WB_007_MQTT_AUDIT.md) y
-[diseño aceptado](docs/WB_007_MQTT_DESIGN.md). El contrato define
-topics versionados backend→Edge, QoS 1 no-retained, TLS con identidad/ACL por
-dispositivo, outbox Core transaccional, expiry, dedupe y trazabilidad. Los
-receipts y hechos Edge→servidor permanecen en el sync HTTPS de HD-012 para no
-confundir PUBACK con persistencia o ACK físico.
-
-Los schemas y golden fixtures viven en `docs/mqtt/v1/`. La
-[implementación](docs/WB_007_IMPLEMENTATION.md) añade outbox Core transaccional,
-worker con lease/retry/expiry y un publisher MQTT 3.1.1 que exige mTLS, verifica
-peer/hostname y espera PUBACK antes de devolver éxito. El modo
-`HYDROBOX_MQTT_V1_ENABLED=false` es el default; habilitarlo exige identidad,
-destino y rutas absolutas de certificados explícitos.
-
-El subscriber Edge Paho y el harness cross-repo ya validan localmente
-Web→broker efímero→Edge→SQLite con PKI desechable, ACL por identidad,
-QoS 1/no-retained, PUBACK, ACK manual durable y dedupe. El broker institucional,
-PKI real y deployment siguen pendientes/gated. No activar el transporte fuera
-del harness sin esa infraestructura. MQTT legacy continúa aislado y nunca es
-fallback automático del flujo Core.
-
-El worker operacional se ejecuta como singleton mediante:
-
-```powershell
-php artisan hydrobox:mqtt-v1-work --isolated
-```
-
-`--once` procesa un solo lote. Ningún comando se inicia automáticamente y el
-modo deshabilitado no abre red.
-
-El probe `scripts/mqtt-v1-publish-fixture.php` es exclusivo del harness
-coordinado por `../Desktop/scripts/verify-mqtt-v1-transport.ps1`; no es un
-entrypoint productivo y solo consume golden fixtures versionados.
-
-## Sync HTTPS v1
-
-El endpoint Edge `POST /api/v1/sites/{site_key}/sync/events` exige Sanctum,
-scope `sync:write`, sitio/dispositivo coincidentes e `Idempotency-Key` igual al
-`batch_uuid`. Core v7 conserva batch, eventos aceptados y receipts terminales;
-un retry idéntico devuelve `duplicate` sin reproyectar. Validación o conflicto
-permanente produce un receipt `rejected` por evento, mientras un fallo de
-infraestructura revierte el batch completo.
-
-Las proyecciones cubren telemetría, lifecycle de commands, reported state,
-recepción de dosing, aplicaciones físicas y health. Solo lecturas `ok` producen
-valores; cero se conserva y missing/error se omiten. `nutrient.applied` enlaza
-la intención con el `command_uuid` calibrado por Edge y no fabrica una fila
-`actuator_commands`. Ver
-[implementación HD-012](docs/HD_012_SYNC_INGEST_IMPLEMENTATION.md).
-
-El feed `GET /api/v1/sites/{site_key}/sync/commands` entrega commands y dosing
-vigentes al Edge configurado sin mutar su lifecycle. El harness coordinado por
-`../Desktop/scripts/verify-sync-v1-cross-repo.ps1` ejecuta Laravel real con
-SQLite temporal y el adapter HTTPS Edge por un bridge local sin listener. Cubre
-response perdida, retry/restart, duplicate, conflicto, receipts mixtos y cursor
-durable; no usa red externa ni representa un deployment institucional.
+C02 local se mantiene separado del código publicado de esta rama. Los planes
+históricos no prueban qué corre en una VM: revisar el registro operativo antes
+de migrar/desplegar/activar workers. No versionar `.env`, certificados privados,
+credenciales, imágenes de usuarios ni dumps reales.
