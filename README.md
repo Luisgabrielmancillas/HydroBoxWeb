@@ -156,6 +156,8 @@ Las Smart Rules actuales son deterministas, no un modelo CNN.
 
 Empezar por la
 [guía compartida de IA](https://github.com/Valenciaadev/HydroponicSystem/blob/feature/db-v2/docs/project/AI_INTEGRATION_HANDOFF.md).
+El [acuerdo de coordinación](https://github.com/Valenciaadev/HydroponicSystem/blob/feature/db-v2/docs/project/AI_WORKSTREAM_COORDINATION.md)
+define los límites con #27, las ramas IA y las propuestas de integración.
 Primero acordar entradas, versión del modelo, resultados, permisos y persistencia.
 Después Web presentará observaciones autenticadas con fecha, procedencia y estado.
 No conectar el modelo directamente a MariaDB/MQTT/actuadores ni reutilizar eventos
