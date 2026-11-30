@@ -10,5 +10,5 @@
             @endif
         </div>
     </div>
-    <span id="cameraStatus" class="scada-device-status"><i id="cameraDot"></i><span id="cameraText">Cámara: Off</span></span>
+    <span id="cameraStatus" class="scada-device-status"><i id="cameraDot"></i><span id="cameraText">Cámara apagada</span></span>
 </section>

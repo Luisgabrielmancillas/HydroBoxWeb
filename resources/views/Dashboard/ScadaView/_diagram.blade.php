@@ -55,7 +55,7 @@
 
             <button type="button" class="tag fan-tag" data-scada-target="fanToggle" data-diagram-actuator="fan" data-diagram-label="FAN"><i></i><span>FAN: Sin dato</span></button>
             <button type="button" class="tag lamp-tag" data-scada-target="lampToggle" data-diagram-actuator="{{ $lampKey }}" data-diagram-label="Lámpara"><i></i><span>Lámpara: Sin dato</span></button>
-            <button type="button" class="tag camera-tag" data-open-camera><i></i><span data-camera-diagram>Cámara: Off</span></button>
+            <button type="button" class="tag camera-tag" data-open-camera><i></i><span data-camera-diagram>Cámara apagada</span></button>
             <button type="button" class="tag pump-tag" data-scada-target="baToggle" data-diagram-actuator="water_pump" data-diagram-label="BA"><i></i><span>BA: Sin dato</span></button>
             <button type="button" class="tag bd3-tag" data-scada-target="bd3Toggle" data-diagram-actuator="flora_grow_pump" data-diagram-label="BD3"><i></i><span>BD3: Sin dato</span></button>
             <button type="button" class="tag bd2-tag" data-scada-target="bd2Toggle" data-diagram-actuator="flora_bloom_pump" data-diagram-label="BD2"><i></i><span>BD2: Sin dato</span></button>

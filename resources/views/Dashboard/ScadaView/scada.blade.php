@@ -167,7 +167,7 @@
                 if (!cameraStatus || !cameraDot || !cameraText) return;
 
                 if (isOn) {
-                    cameraText.textContent = 'Cámara: On';
+                    cameraText.textContent = 'Cámara encendida';
                     cameraStatus.classList.remove(...statusClassesOff);
                     cameraStatus.classList.add(...statusClassesOn);
                     cameraDot.classList.remove(...dotClassesOff);
@@ -178,7 +178,7 @@
                     }
                     cameraLiveBadge?.classList.remove('hidden');
                 } else {
-                    cameraText.textContent = 'Cámara: Off';
+                    cameraText.textContent = 'Cámara apagada';
                     cameraStatus.classList.remove(...statusClassesOn);
                     cameraStatus.classList.add(...statusClassesOff);
                     cameraDot.classList.remove(...dotClassesOn);
@@ -342,7 +342,7 @@
                 const isOn = reportedState === 1 || reportedState === true;
 
                 if (textEl) {
-                    textEl.textContent = `${label}: ${isKnown ? (isOn ? 'On' : 'Off') : 'Sin dato'}`;
+                    textEl.textContent = `${label}: ${isKnown ? (isOn ? 'En marcha' : 'Detenido') : 'Sin dato'}`;
                 }
 
                 if (applyShake && imageEl) {
@@ -440,8 +440,8 @@
 
                     showControlFeedback(
                         result.message || (controlMode === 'core'
-                            ? 'Comando registrado como pendiente; todavía no existe ACK físico.'
-                            : 'Comando enviado mediante el control legacy.'),
+                            ? 'Orden registrada y pendiente de confirmación del equipo.'
+                            : 'Orden enviada mediante el control anterior.'),
                         false,
                         actuatorKey,
                     );
@@ -809,7 +809,7 @@
 
 
                 if (isOn) {
-                    lampText.textContent = 'Lámpara: On';
+                    lampText.textContent = 'Lámpara encendida';
                     lightingImage.classList.remove('hidden');
 
                     lampStatus.classList.remove(...statusClassesOff);
@@ -817,7 +817,7 @@
                     lampDot.classList.remove(...dotClassesOff);
                     lampDot.classList.add(...dotClassesOn);
                 } else {
-                    lampText.textContent = `Lámpara: ${isKnown ? 'Off' : 'Sin dato'}`;
+                    lampText.textContent = isKnown ? 'Lámpara apagada' : 'Lámpara: sin dato';
                     lightingImage.classList.add('hidden');
                     lampStatus.classList.remove(...statusClassesOn);
                     lampStatus.classList.add(...statusClassesOff);
@@ -1010,7 +1010,7 @@
                     offline: 'Fuera de línea',
                     stale: 'Desactualizado',
                     unknown: 'Desconocida',
-                    legacy: 'Legacy',
+                    legacy: 'Modo anterior',
                 };
 
                 Object.entries(states).forEach(([key, state]) => {
@@ -1028,7 +1028,7 @@
                     }
                     if (availability) {
                         availability.textContent = availabilityLabels[state.availability_key]
-                            ?? state.availability_key;
+                            ?? 'Desconocida';
                     }
                 });
             }
@@ -1062,7 +1062,7 @@
                 const available = ['online', 'legacy'].includes(state?.availability_key);
                 return {
                     state: !known ? 'unknown' : reported === 1 ? 'on' : 'off',
-                    label: !known ? 'Sin dato' : reported === 1 ? 'On' : 'Off',
+                    label: !known ? 'Sin dato' : reported === 1 ? 'En marcha' : 'Detenido',
                     pending: desiredKnown && desired !== reported && (known || !!state?.desired_changed_at),
                     motion: reported === 1 && available ? 'active' : 'inactive',
                 };

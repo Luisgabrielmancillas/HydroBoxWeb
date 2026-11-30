@@ -207,7 +207,7 @@ test('SCADA page polling and sensor block consume the injected canonical snapsho
         ->assertSee('Deseado')
         ->assertSee('Reportado')
         ->assertSee('Disponibilidad')
-        ->assertSee('Control mediante intents Core')
+        ->assertSee('Solicitudes de control registradas en el servidor')
         ->assertSee('data-nutrient-key="flora_micro"', false)
         ->assertSee('pH: 0.00')
         ->assertSee('Cámara no disponible')

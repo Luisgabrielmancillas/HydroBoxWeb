@@ -2,7 +2,7 @@
     $state = $actuatorStates[$device['key']] ?? null;
     $reported = $state['reported_state'] ?? null;
     $reportedLabel = $reported === null ? 'Sin dato' : ((int) $reported === 1 ? 'Encendido' : 'Apagado');
-    $availabilityLabels = ['online' => 'En línea', 'offline' => 'Fuera de línea', 'stale' => 'Desactualizado', 'unknown' => 'Desconocida', 'legacy' => 'Legacy'];
+    $availabilityLabels = ['online' => 'En línea', 'offline' => 'Fuera de línea', 'stale' => 'Desactualizado', 'unknown' => 'Desconocida', 'legacy' => 'Modo anterior'];
     $availability = $availabilityLabels[$state['availability_key'] ?? 'unknown'] ?? 'Desconocida';
     $canUseControl = isset($device['nutrient']) ? ($canRequestDose ?? false) : $canControlActuators;
 @endphp

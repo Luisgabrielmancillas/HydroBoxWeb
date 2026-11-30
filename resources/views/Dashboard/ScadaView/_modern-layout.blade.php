@@ -47,7 +47,7 @@
     </div>
     <dialog id="scadaComponentDialog" class="scada-component-dialog" aria-labelledby="scadaComponentTitle">
         <div class="scada-component-heading"><h2 id="scadaComponentTitle">Componente</h2><button type="button" data-close-component aria-label="Cerrar controles del componente">✕</button></div>
-        <p class="scada-control-caption">{{ $legacyControlEnabled ? 'Control legacy habilitado' : 'Control mediante intents Core' }}</p>
+        <p class="scada-control-caption">{{ $legacyControlEnabled ? 'Modo de control anterior' : 'Solicitudes de control registradas en el servidor' }}</p>
         <div class="scada-component-content">
             <div data-control-feedback role="status" aria-live="polite" aria-atomic="true" class="hidden scada-feedback"></div>
             @foreach(array_merge($devices, $dosers) as $device)

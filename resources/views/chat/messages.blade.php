@@ -12,7 +12,7 @@
     @endphp
     <article class="hb-chat-message {{ $mine ? 'hb-chat-mine' : '' }}">
         <div class="hb-chat-bubble">
-            @if ($message->body)
+            @if ($message->body !== null && $message->body !== '')
                 <p>{{ html_entity_decode($message->body, ENT_QUOTES, 'UTF-8') }}</p>
             @endif
             @if (isset($attachment['new_name'], $attachment['old_name']))

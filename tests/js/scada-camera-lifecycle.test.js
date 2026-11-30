@@ -195,15 +195,15 @@ test('actual SCADA script rejects an adversarial Location without leaking its me
     await h.connect();
     assert.equal(h.calls.some(c => c.url.startsWith('https://evil.invalid')), false);
     assert.equal(h.calls.filter(c => c.options.method === 'DELETE').length, 1); // API close only
-    assert.equal(h.elements.get('cameraText').textContent, 'Cámara: Off');
+    assert.equal(h.elements.get('cameraText').textContent, 'Cámara apagada');
 });
 
 test('track negotiation does not report LIVE until the video starts playing', async () => {
     const h = harness();
     await h.connect();
-    assert.equal(h.elements.get('cameraText').textContent, 'Cámara: Off');
+    assert.equal(h.elements.get('cameraText').textContent, 'Cámara apagada');
     h.elements.get('cameraStream').onplaying();
-    assert.equal(h.elements.get('cameraText').textContent, 'Cámara: On');
+    assert.equal(h.elements.get('cameraText').textContent, 'Cámara encendida');
     await h.close();
     assert.equal(h.elements.get('cameraStream').srcObject, null);
     assert.equal(h.calls.find(c => c.url === origin + '/resource/1').options.redirect, 'error');
