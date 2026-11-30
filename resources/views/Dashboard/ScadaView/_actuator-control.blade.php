@@ -4,6 +4,7 @@
     $reportedLabel = $reported === null ? 'Sin dato' : ((int) $reported === 1 ? 'Encendido' : 'Apagado');
     $availabilityLabels = ['online' => 'En línea', 'offline' => 'Fuera de línea', 'stale' => 'Desactualizado', 'unknown' => 'Desconocida', 'legacy' => 'Legacy'];
     $availability = $availabilityLabels[$state['availability_key'] ?? 'unknown'] ?? 'Desconocida';
+    $canUseControl = isset($device['nutrient']) ? ($canRequestDose ?? false) : $canControlActuators;
 @endphp
 <article class="scada-device" data-actuator-summary="{{ $device['key'] }}">
     @if($device['id'] === 'lamp')
@@ -14,7 +15,7 @@
             </button>
         </div>
     @else
-        <button id="{{ $device['id'] }}Toggle" type="button" class="scada-actuator-button" data-actuator-id="{{ $device['legacy'] }}" data-actuator-key="{{ $device['key'] }}" @if(isset($device['nutrient'])) data-nutrient-key="{{ $device['nutrient'] }}" @endif @disabled(!$canControlActuators || !$state) aria-label="{{ isset($device['nutrient']) ? 'Dosificar con' : 'Cambiar estado de' }} {{ $device['name'] }}">
+        <button id="{{ $device['id'] }}Toggle" type="button" class="scada-actuator-button" data-actuator-id="{{ $device['legacy'] }}" data-actuator-key="{{ $device['key'] }}" @if(isset($device['nutrient'])) data-nutrient-key="{{ $device['nutrient'] }}" @endif @disabled(!$canUseControl || !$state) aria-label="{{ isset($device['nutrient']) ? 'Dosificar con' : 'Cambiar estado de' }} {{ $device['name'] }}">
             <img id="{{ $device['id'] }}Image" src="{{ asset('images/scada-modern/'.$device['asset']) }}" alt="">
             <div><b>{{ $device['name'] }}</b><span id="{{ $device['id'] }}Status" class="scada-device-status"><i id="{{ $device['id'] }}Dot"></i><span id="{{ $device['id'] }}Text">{{ $reportedLabel }}</span></span></div><i class="ri-arrow-right-s-line" aria-hidden="true"></i>
         </button>

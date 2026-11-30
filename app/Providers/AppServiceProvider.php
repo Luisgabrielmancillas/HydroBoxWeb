@@ -27,6 +27,8 @@ use App\Services\Scada\LegacyScadaControlGateway;
 use App\Services\Scada\LegacyScadaDataSource;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -107,6 +109,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         User::observe(UserSecurityObserver::class);
+
+        Gate::define('view-smart-rules', function (User $user): bool {
+            $site = config('hydrobox.core_site_key');
+
+            return config('hydrobox.web_domain_source') === 'core'
+                && is_string($site) && $site !== ''
+                && $user->estado === 'Activo' && ($user->isAdmin() || $user->isUser())
+                && DB::table('api_site_memberships')
+                    ->where('user_id', $user->getKey())
+                    ->where('site_key', $site)
+                    ->where('is_active', true)
+                    ->exists();
+        });
+        Gate::define('manage-automation-definitions', fn (User $user): bool => $user->isAdmin() && Gate::forUser($user)->allows('view-smart-rules'));
 
         RateLimiter::for('api-auth', function (Request $request): Limit {
             $identity = (string) ($request->input('email') ?? $request->input('refresh_token', ''));

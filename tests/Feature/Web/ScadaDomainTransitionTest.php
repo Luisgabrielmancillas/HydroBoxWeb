@@ -11,6 +11,7 @@ use App\Services\Scada\CoreScadaDataSource;
 use App\Services\Scada\LegacyScadaControlGateway;
 use App\Services\Scada\LegacyScadaDataSource;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 function scadaSnapshot(array $overrides = []): array
 {
@@ -243,12 +244,16 @@ test('modern SCADA uses real snapshot values and never advertises mock hardware 
 });
 
 test('modern SCADA keeps viewer controls disabled and uses the canonical lamp key when present', function () {
+    config()->set(['hydrobox.web_domain_source' => 'core', 'hydrobox.core_site_key' => 'university-lab']);
     $snapshot = scadaSnapshot();
     $snapshot['actuators']['led_lamp'] = array_replace($snapshot['actuators']['light'], ['actuator_key' => 'led_lamp']);
     unset($snapshot['actuators']['light']);
     bindScadaSnapshot($snapshot);
     bindScadaControl();
-    $html = $this->actingAs(User::factory()->create(['role' => 'usuario']))->get('/scada')->assertOk()->getContent();
+    $user = User::factory()->create(['role' => 'usuario']);
+    $this->actingAs($user)->get('/scada')->assertOk()->assertDontSee(route('scada.smart-rules'));
+    DB::table('api_site_memberships')->insert(['user_id' => $user->id, 'site_key' => 'university-lab', 'is_active' => true]);
+    $html = $this->get('/scada')->assertOk()->assertSee(route('scada.smart-rules'))->getContent();
     $dom = new DOMDocument;
     @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
     $xpath = new DOMXPath($dom);
@@ -277,7 +282,13 @@ test('SCADA places the camera in the central panel and exposes controls through 
 test('Core SCADA mutations accept logical idempotent intents without legacy ids', function () {
     bindScadaSnapshot(scadaSnapshot());
     $gateway = bindScadaControl();
+    config()->set('hydrobox.core_connection', 'sqlite');
+    config()->set('hydrobox.web_domain_source', 'core');
     $admin = User::factory()->create(['role' => 'admin']);
+    $dose = ['request_uuid' => '44444444-4444-4444-8444-444444444444',
+        'nutrient_key' => 'flora_grow', 'ml' => 2.5];
+    $this->actingAs($admin)->postJson('/scada/dose/manual/start', $dose)->assertForbidden();
+    DB::table('api_site_memberships')->insert(['user_id' => $admin->id, 'site_key' => 'university-lab', 'is_active' => true]);
 
     $this->actingAs($admin)
         ->postJson('/scada/actuators/toggle', [
@@ -289,14 +300,19 @@ test('Core SCADA mutations accept logical idempotent intents without legacy ids'
         ->assertJsonPath('ok', true)
         ->assertJsonPath('command.status_key', 'pending');
     $this->actingAs($admin)
-        ->postJson('/scada/dose/manual/start', [
-            'request_uuid' => '44444444-4444-4444-8444-444444444444',
-            'nutrient_key' => 'flora_grow',
-            'ml' => 2.5,
-        ])
+        ->postJson('/scada/dose/manual/start', $dose)
         ->assertStatus(202)
         ->assertJsonPath('ok', true)
         ->assertJsonPath('dosing_request.status_key', 'pending');
+    $this->postJson('/scada/dose/manual/start', $dose)->assertStatus(202);
+    $this->postJson('/scada/dose/manual/start', array_replace($dose, ['ml' => 2.5123]))->assertUnprocessable();
+    $repository = Mockery::mock(ControlRepository::class);
+    $repository->shouldReceive('findDosingRequest')->once()->with($dose['request_uuid'])
+        ->andReturn(['request_uuid' => $dose['request_uuid'], 'status_key' => 'command_created', 'application_uuid' => null]);
+    app()->instance(ControlRepository::class, $repository);
+    $this->getJson(route('scada.dose.show', $dose['request_uuid']))->assertOk()
+        ->assertJsonPath('dosing_request.status_key', 'command_created')
+        ->assertJsonPath('dosing_request.application_uuid', null);
     $this->actingAs($admin)
         ->postJson('/scada/dose/manual/stop', ['id_actuador' => 1])
         ->assertStatus(409)

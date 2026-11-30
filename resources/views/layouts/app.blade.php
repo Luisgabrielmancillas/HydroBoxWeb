@@ -166,11 +166,11 @@
           })();
         </script>
         @auth
-          @if (!request()->is('chatify*'))
+          @if (!request()->routeIs(config('chatify.routes.prefix'), 'user', 'chat.*'))
             <a id="hb-fab"
               href="{{ route(config('chatify.routes.prefix')) }}?back={{ urlencode(request()->fullUrl()) }}"
-              aria-label="Abrir chat con el administrador"
-              title="Chat con administrador"
+              aria-label="Abrir mensajes"
+              title="Mensajes"
               class="hidden lg:inline-flex fixed bottom-4 right-4 lg:bottom-6 lg:right-6
                       z-50 items-center justify-center
                       w-12 h-12 lg:w-14 lg:h-14 rounded-full

@@ -16,7 +16,7 @@
                             Dosificar — <span id="doseDeviceName">Peristáltica</span>
                         </h3>
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                            Selecciona dosificación automática o manual para la bomba peristáltica.
+                            Ingresa el volumen de la solicitud manual.
                         </p>
                     </div>
 
@@ -30,39 +30,7 @@
             <div class="p-6">
                 <p data-dose-feedback role="status" aria-live="polite"
                    class="hidden mb-5 rounded-2xl border px-4 py-3 text-sm font-semibold"></p>
-                <div class="mb-5 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
-                    <button id="doseTabAuto"
-                            type="button"
-                            class="rounded-xl px-4 py-2 text-sm font-black transition">
-                        Automática
-                    </button>
-
-                    <button id="doseTabManual"
-                            type="button"
-                            class="rounded-xl px-4 py-2 text-sm font-black transition">
-                        Manual
-                    </button>
-                </div>
-
-                <div id="doseAutoSection" class="space-y-4">
-                    <div class="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 dark:border-cyan-500/30 dark:bg-cyan-500/10">
-                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">
-                            Programa automático
-                        </p>
-                        <p id="doseAutoInfo" class="mt-2 text-sm font-semibold leading-6 text-slate-700 dark:text-slate-200">
-                            Consulta la programación de automatizaciones del sistema.
-                        </p>
-                    </div>
-
-                    <div class="flex justify-end pt-2">
-                        <button type="button"
-                                class="dose-cancel-btn rounded-2xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
-                            Cancelar
-                        </button>
-                    </div>
-                </div>
-
-                <div id="doseManualSection" class="hidden space-y-4">
+                <div class="space-y-4">
                     <label class="block">
                         <span class="mb-1 block text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
                             Mililitros
@@ -70,9 +38,10 @@
 
                         <input
                             id="doseMlInput"
-                            type="number"
-                            min="0.1" step="0.1"
-                            max="10"
+                            type="number" inputmode="decimal"
+                            min="{{ $controlMode === 'core' ? '0.001' : '1' }}"
+                            step="{{ $controlMode === 'core' ? '0.001' : '1' }}" max="10"
+                            aria-describedby="doseLimit doseMlError"
                             class="h-11 w-full rounded-2xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs focus:border-cyan-400 focus:ring-cyan-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
                     </label>
@@ -81,9 +50,12 @@
                        class="hidden rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                     </p>
 
-                    <p class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
-                        La solicitud se registra antes de la actuación. Espera la confirmación del equipo para conocer su estado físico.
+                    <p id="doseLimit" class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+                        Máximo 10 ml por solicitud. Consulta el estado para verificar la confirmación del equipo.
                     </p>
+                    @can('view-smart-rules')
+                        <a href="{{ route('scada.automations.index') }}" class="inline-block text-sm font-semibold text-cyan-700 underline dark:text-cyan-300">Ver calendarios de dosificación</a>
+                    @endcan
 
                     <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                         <button type="button"
@@ -94,7 +66,7 @@
                         <button id="doseManualStart"
                                 type="button"
                                 class="rounded-2xl bg-cyan-600 px-5 py-2.5 text-sm font-black text-white shadow-lg shadow-cyan-600/20 transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-60">
-                            Dosificar ahora
+                            Registrar dosis
                         </button>
                     </div>
                 </div>
@@ -110,6 +82,8 @@
             const scadaBlockUrl      = @json(route('scada.block'));
             const manualDoseStartUrl = @json(route('scada.dose.manual.start'));
             const manualDoseStopUrl  = @json(route('scada.dose.manual.stop'));
+            const dosingRequestUrl   = @json(route('scada.dose.show', ['uuid' => 'REQUEST_UUID']));
+            const canRequestDose     = @json($canRequestDose ?? false);
             const csrfTokenMeta      = document.querySelector('meta[name="csrf-token"]');
             const csrfToken          = csrfTokenMeta ? csrfTokenMeta.getAttribute('content') : '';
             const canControlActuators = @json($canControlActuators ?? false);
@@ -527,39 +501,54 @@
 
             const doseOverlay       = document.getElementById('doseModalOverlay');
             const doseDeviceNameEl  = document.getElementById('doseDeviceName');
-            const doseTabAuto       = document.getElementById('doseTabAuto');
-            const doseTabManual     = document.getElementById('doseTabManual');
-            const doseAutoSection   = document.getElementById('doseAutoSection');
-            const doseManualSection = document.getElementById('doseManualSection');
-            const doseAutoInfo      = document.getElementById('doseAutoInfo');
             const doseMlInput       = document.getElementById('doseMlInput');
             const doseMlError       = document.getElementById('doseMlError');
             const doseManualStart   = document.getElementById('doseManualStart');
-            const doseAutoStart     = document.getElementById('doseAutoStart');
             const doseCancelButtons = document.querySelectorAll('.dose-cancel-btn');
 
             let currentDoseActuatorId = null;
             let currentDoseNutrientKey = null;
+            const pendingDoseRequests = new Map();
+            const doseStatusEl = document.getElementById('dosingRequestStatus');
+            let trackedDoseUuid = null;
+            let doseStatusTimer = null;
             let doseBusy = false;
             let doseTimer = null;
             let doseErrorTimeout = null;
 
-            function selectDoseTab(mode) {
-                const isAuto = (mode === 'auto');
-                if (!doseTabAuto || !doseTabManual || !doseAutoSection || !doseManualSection) return;
-
-                doseTabAuto.classList.toggle('bg-slate-700', isAuto);
-                doseTabAuto.classList.toggle('text-slate-50', isAuto);
-                doseTabAuto.classList.toggle('text-slate-600', !isAuto);
-                doseTabAuto.classList.toggle('dark:text-slate-300', !isAuto);
-
-                doseTabManual.classList.toggle('bg-slate-700', !isAuto);
-                doseTabManual.classList.toggle('text-slate-50', !isAuto);
-                doseTabManual.classList.toggle('text-slate-600', isAuto);
-                doseTabManual.classList.toggle('dark:text-slate-300', isAuto);
-
-                doseAutoSection.classList.toggle('hidden', !isAuto);
-                doseManualSection.classList.toggle('hidden', isAuto);
+            function showDosingStatus(request, intent) {
+                if (!doseStatusEl || !intent) return;
+                const uuid = intent.request_uuid;
+                trackedDoseUuid = uuid;
+                clearTimeout(doseStatusTimer);
+                const labels = {
+                    pending: 'Solicitud pendiente de calibración en Edge',
+                    command_created: 'Orden creada, pendiente de confirmación del equipo',
+                    completed: request?.application_uuid ? 'Dosis confirmada' : 'Confirmación de la dosis sin evidencia disponible',
+                    failed: 'La dosis falló',
+                    expired: 'La solicitud expiró',
+                };
+                const label = labels[request?.status_key] || 'Estado de la solicitud sin verificar';
+                doseStatusEl.textContent = `${intent.ml} ml · ${label}`;
+                doseStatusEl.classList.remove('hidden');
+                if (['completed', 'failed', 'expired'].includes(request?.status_key)) return;
+                doseStatusTimer = setTimeout(async () => {
+                    try {
+                        const response = await fetch(dosingRequestUrl.replace('REQUEST_UUID', uuid), {
+                            headers: { 'Accept': 'application/json' }, cache: 'no-store',
+                            signal: AbortSignal.timeout(6000),
+                        });
+                        const data = response.ok ? (await response.json()).dosing_request : null;
+                        if (trackedDoseUuid !== uuid) return;
+                        if (response.status === 401 || response.status === 403) {
+                            doseStatusEl.textContent = `${intent.ml} ml · Acceso a la solicitud no disponible`;
+                            return;
+                        }
+                        showDosingStatus(data?.request_uuid === uuid ? data : null, intent);
+                    } catch {
+                        if (trackedDoseUuid === uuid) showDosingStatus(null, intent);
+                    }
+                }, 5000);
             }
 
             function clearDoseMlError() {
@@ -603,8 +592,7 @@
                 doseBusy = isBusy;
 
                 if (doseManualStart) doseManualStart.disabled = isBusy;
-                if (doseAutoStart)   doseAutoStart.disabled   = isBusy;
-                if (doseMlInput)     doseMlInput.readOnly     = isBusy;
+                if (doseMlInput) doseMlInput.readOnly = isBusy || pendingDoseRequests.has(currentDoseNutrientKey);
 
                 doseCancelButtons.forEach(btn => {
                     btn.disabled = isBusy;
@@ -617,7 +605,7 @@
             }
 
             function openDoseModal(actuatorId, nutrientKey, label) {
-                if (!canControlActuators) return;
+                if (!canRequestDose) return;
 
                 currentDoseActuatorId = actuatorId;
                 currentDoseNutrientKey = nutrientKey;
@@ -627,7 +615,7 @@
                 }
 
                 if (doseMlInput) {
-                    doseMlInput.value = '0';
+                    doseMlInput.value = pendingDoseRequests.get(nutrientKey)?.ml ?? '';
                 }
 
                 clearDoseMlError();
@@ -637,16 +625,12 @@
                     feedback.classList.add('hidden');
                 });
 
-                if (doseAutoInfo) {
-                    doseAutoInfo.textContent = 'La programación se gestiona con las automatizaciones del sistema. Esta vista no confirma una próxima ejecución.';
-                }
-
-                selectDoseTab('auto');
                 setDoseBusy(false);
 
                 if (doseOverlay) {
                     doseOverlay.classList.remove('hidden');
                     doseOverlay.classList.add('flex');
+                    doseMlInput?.focus();
                 }
             }
 
@@ -678,7 +662,7 @@
                     return;
                 }
                 if (event.key !== 'Tab') return;
-                const focusable = Array.from(doseOverlay.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]'))
+                const focusable = Array.from(doseOverlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]'))
                     .filter(element => element.getClientRects().length > 0);
                 if (!focusable.length) { event.preventDefault(); return; }
                 const first = focusable[0];
@@ -697,23 +681,13 @@
                 });
             }
 
-            if (doseTabAuto && doseTabManual) {
-                doseTabAuto.addEventListener('click', () => {
-                    if (!doseBusy) selectDoseTab('auto');
-                });
-
-                doseTabManual.addEventListener('click', () => {
-                    if (!doseBusy) selectDoseTab('manual');
-                });
-            }
-
             doseCancelButtons.forEach(btn => {
                 btn.addEventListener('click', () => closeDoseModal());
             });
 
             if (doseManualStart) {
                 doseManualStart.addEventListener('click', async () => {
-                    if (!canControlActuators) return;
+                    if (!canRequestDose) return;
                     if (doseBusy) return;
                     if (!currentDoseActuatorId || !currentDoseNutrientKey || !manualDoseStartUrl) return;
 
@@ -729,8 +703,17 @@
                         showDoseMlError('No se pueden suministrar más de 10 ml en una sola dosis.');
                         return;
                     }
+                    if (controlMode === 'core' && !/^\d+(?:\.\d{1,3})?$/.test(raw)) {
+                        showDoseMlError('Usa hasta tres decimales en el volumen.');
+                        return;
+                    }
 
                     clearDoseMlError();
+                    const nutrient = currentDoseNutrientKey;
+                    const intent = controlMode === 'core'
+                        ? pendingDoseRequests.get(nutrient) ?? { request_uuid: createUuid(), nutrient_key: nutrient, ml }
+                        : null;
+                    if (intent) pendingDoseRequests.set(nutrient, intent);
                     setDoseBusy(true);
 
                     try {
@@ -741,12 +724,8 @@
                                 'X-Requested-With': 'XMLHttpRequest',
                                 'X-CSRF-TOKEN': csrfToken,
                             },
-                            body: JSON.stringify(controlMode === 'core'
-                                ? {
-                                    request_uuid: createUuid(),
-                                    nutrient_key: currentDoseNutrientKey,
-                                    ml: ml,
-                                }
+                            body: JSON.stringify(intent
+                                ? intent
                                 : {
                                     id_actuador: currentDoseActuatorId,
                                     ml: ml,
@@ -755,6 +734,7 @@
 
                         const json = await resp.json().catch(() => ({}));
                         if (!resp.ok || !json.ok) {
+                            if (resp.status === 422 || resp.status === 403) pendingDoseRequests.delete(nutrient);
                             showControlFeedback(json.message || 'No fue posible registrar la dosis.', true);
                             setDoseBusy(false);
                             return;
@@ -767,6 +747,8 @@
                         );
 
                         if (controlMode === 'core') {
+                            showDosingStatus(json.dosing_request, intent);
+                            pendingDoseRequests.delete(nutrient);
                             setDoseBusy(false);
                             closeDoseModal();
                             await refreshActuatorStates();
@@ -810,7 +792,9 @@
                         }
                     } catch (e) {
                         console.error('Exception iniciando dosis manual', e);
-                        showControlFeedback('No fue posible registrar la dosis.', true);
+                        showControlFeedback(controlMode === 'core'
+                            ? 'Sin respuesta. Reintenta la misma solicitud sin cambiar el volumen.'
+                            : 'No fue posible registrar la dosis.', true);
                         setDoseBusy(false);
                     }
                 });
@@ -914,7 +898,7 @@
                 const actuatorId = toggleEl.dataset.actuatorId;
                 const nutrientKey = toggleEl.dataset.nutrientKey;
                 if (!actuatorId || !nutrientKey) return;
-                if (!canControlActuators) return;
+                if (!canRequestDose) return;
 
                 toggleEl.addEventListener('click', () => {
                     openDoseModal(parseInt(actuatorId, 10), nutrientKey, labelForDoser(actuatorId));
@@ -1131,7 +1115,7 @@
             });
             [bd1Toggle, bd2Toggle, bd3Toggle].forEach(button => button?.addEventListener('click', () => {
                 if (componentDialog?.open) componentDialog.close();
-                if (!doseOverlay?.classList.contains('hidden')) doseTabAuto?.focus();
+                if (doseOverlay && !doseOverlay.classList.contains('hidden')) doseMlInput?.focus();
             }));
             document.querySelectorAll('[data-open-camera]').forEach(button => button.addEventListener('click', () => {
                 document.getElementById('cameraToggle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });

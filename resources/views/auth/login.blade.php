@@ -15,7 +15,7 @@
 
         <!-- Email -->
         <div>
-            <x-input-label for="email" :value="__('Email')" />
+            <x-input-label for="email" :value="__('Correo electrónico')" />
             <div class="mt-1">
                 <x-text-input id="email"
                               class="block w-full"
@@ -32,7 +32,7 @@
 
         <!-- Password con toggle -->
         <div>
-            <x-input-label for="password" :value="__('Password')" />
+            <x-input-label for="password" :value="__('Contraseña')" />
             <div class="relative mt-1">
                 <x-text-input
                     id="password"

@@ -34,7 +34,7 @@ test('Mobile API v1 consumer manifest is unique bounded and excludes unavailable
     expect($manifest['schema'])->toBe('hydrobox.mobile-api-consumer.v1')
         ->and($manifest['api_version'])->toBe('1')
         ->and($manifest['base_path'])->toBe('/api/v1')
-        ->and($operations)->toHaveCount(28)
+        ->and($operations)->toHaveCount(32)
         ->and(array_unique($ids))->toHaveCount(count($ids))
         ->and(array_unique($methodPaths))->toHaveCount(count($methodPaths));
 

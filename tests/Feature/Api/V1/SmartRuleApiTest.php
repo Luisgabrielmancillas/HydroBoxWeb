@@ -15,12 +15,19 @@ beforeEach(function () {
     Schema::create('sensors', function (Blueprint $table) {
         $table->increments('sensor_id');
         $table->string('sensor_key')->unique();
+        $table->string('name')->default('Temperatura del aire');
+        $table->string('unit_symbol')->default('°C');
+        $table->string('description')->nullable();
+        $table->integer('display_order')->default(1);
         $table->boolean('is_active');
     });
     Schema::create('actuators', function (Blueprint $table) {
         $table->increments('actuator_id');
         $table->string('actuator_key')->unique();
+        $table->string('name')->default('Ventilador');
         $table->string('actuator_type');
+        $table->integer('safe_state')->default(0);
+        $table->integer('display_order')->default(1);
         $table->boolean('is_active');
     });
     Schema::create('smart_rules', function (Blueprint $table) {
@@ -46,9 +53,18 @@ beforeEach(function () {
         $table->dateTime('created_at');
         $table->dateTime('updated_at')->nullable();
     });
-    foreach (['actuator_commands', 'sync_outbox', 'actuator_states'] as $name) {
+    foreach (['actuator_commands', 'sync_outbox'] as $name) {
         Schema::create($name, fn (Blueprint $table) => $table->increments('id'));
     }
+    Schema::create('actuator_states', function (Blueprint $table) {
+        $table->increments('actuator_id');
+        $table->integer('desired_state')->nullable();
+        $table->integer('reported_state')->nullable();
+        $table->string('availability_key')->nullable();
+        $table->dateTime('desired_changed_at')->nullable();
+        $table->dateTime('reported_at')->nullable();
+        $table->dateTime('last_seen_at')->nullable();
+    });
     DB::table('sensors')->insert(['sensor_id' => 1, 'sensor_key' => 'air_temperature', 'is_active' => true]);
     DB::table('actuators')->insert([
         ['actuator_id' => 1, 'actuator_key' => 'fan', 'actuator_type' => 'fan', 'is_active' => true],
@@ -82,6 +98,84 @@ function createSmartRule($test, array $overrides = [], ?string $key = null)
         'Idempotency-Key' => $key ?? (string) Str::uuid(),
     ]);
 }
+
+it('shows the same smart rules in SCADA using a site member Web session', function () {
+    $this->withoutVite();
+    config()->set('hydrobox.web_domain_source', 'core');
+    smartRuleHuman();
+    createSmartRule($this, ['name' => 'Ventilación <ejemplo>'])->assertCreated();
+    for ($index = 1; $index <= 20; $index++) {
+        createSmartRule($this, [
+            'rule_uuid' => sprintf('77777777-7777-4777-8777-%012d', $index),
+            'name' => sprintf('Prueba regla %02d', $index),
+        ])->assertCreated();
+    }
+    DB::table('smart_rules')->where('name', 'Ventilación <ejemplo>')->update(['is_enabled' => true]);
+
+    $member = User::factory()->create(['role' => 'usuario']);
+    DB::table('api_site_memberships')->insert(['user_id' => $member->id, 'site_key' => 'university-lab', 'is_active' => true]);
+    $first = $this->actingAs($member, 'web')->get(route('scada.smart-rules'))
+        ->assertOk()
+        ->assertHeaderContains('Cache-Control', 'no-store')
+        ->assertSee('Ventilación <ejemplo>')
+        ->assertDontSee('<ejemplo>', false)
+        ->assertSee('Temperatura del aire ≥ 28.1234 °C')
+        ->assertSee('Acción · Ventilador')
+        ->assertSee('Habilitada')
+        ->assertSee('Pausada')
+        ->assertDontSee('Prueba regla 20');
+
+    $this->get(route('scada.smart-rules', ['cursor' => $first->viewData('nextCursor')]))
+        ->assertOk()->assertSee('Prueba regla 20')->assertDontSee('Ventilación <ejemplo>');
+    $this->get(route('scada.smart-rules', ['cursor' => 'invalid']))->assertUnprocessable();
+    expect(DB::table('actuator_commands')->count())->toBe(0);
+});
+
+it('restricts the SCADA rules page to authenticated active members of the configured site', function () {
+    config()->set('hydrobox.web_domain_source', 'core');
+    $url = route('scada.smart-rules');
+    $this->get($url)->assertRedirect(route('login'));
+
+    $user = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($user, 'web')->get($url)->assertForbidden();
+    DB::table('api_site_memberships')->insert(['user_id' => $user->id, 'site_key' => 'other-site', 'is_active' => true]);
+    $this->get($url)->assertForbidden();
+    DB::table('api_site_memberships')->insert(['user_id' => $user->id, 'site_key' => 'university-lab', 'is_active' => false]);
+    $this->get($url)->assertForbidden();
+    DB::table('api_site_memberships')->where('site_key', 'university-lab')->update(['is_active' => true]);
+    $this->withoutVite()->get($url)->assertOk()->assertSee('No hay reglas en esta página.');
+    config()->set('hydrobox.web_domain_source', 'legacy');
+    $this->get($url)->assertForbidden();
+});
+
+it('writes paused smart rules through the Web form and shares the same definition with API clients', function () {
+    $this->withoutVite();
+    config()->set('hydrobox.web_domain_source', 'core');
+    $admin = smartRuleHuman();
+    $payload = array_map('strval', smartRulePayload());
+    $uuid = $payload['rule_uuid'];
+    $index = route('scada.smart-rules');
+
+    $this->actingAs($admin, 'web')->get(route('scada.smart-rules.create'))->assertOk()->assertSee('Temperatura del aire');
+    $this->post(route('scada.smart-rules.store'), $payload)->assertRedirect($index)->assertSessionHasNoErrors();
+    $this->get(route('scada.smart-rules.edit', $uuid))->assertOk()->assertSee('28.1234');
+    $this->patch(route('scada.smart-rules.update', $uuid), array_replace($payload, ['version' => '1', 'threshold' => '29.1234']))
+        ->assertRedirect($index)->assertSessionHasNoErrors();
+
+    Sanctum::actingAs($admin, ['automation:read', 'automation:write']);
+    $this->getJson('/api/v1/sites/university-lab/smart-rules')
+        ->assertOk()->assertJsonPath('data.0.threshold', '29.1234')->assertJsonPath('data.0.version', 2)
+        ->assertJsonPath('data.0.is_enabled', false);
+
+    $this->actingAs($admin, 'web')->delete(route('scada.smart-rules.destroy', $uuid), ['version' => '1'])
+        ->assertRedirect($index)->assertSessionHasErrors('definition');
+    $member = smartRuleHuman(['automation:read'], 'usuario');
+    $this->actingAs($member, 'web')->get($index)->assertOk()->assertSee('Ventilar')->assertDontSee('Nueva regla');
+    $this->delete(route('scada.smart-rules.destroy', $uuid), ['version' => '2'])->assertForbidden();
+    $this->actingAs($admin, 'web')->delete(route('scada.smart-rules.destroy', $uuid), ['version' => '2'])
+        ->assertRedirect($index)->assertSessionHasNoErrors();
+    expect(DB::table('actuator_commands')->count())->toBe(0);
+});
 
 it('creates paused definitions with exact human decimals and no Core actor or physical writes', function () {
     smartRuleHuman();

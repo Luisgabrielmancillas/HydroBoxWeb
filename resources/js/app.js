@@ -3,6 +3,7 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import * as cameraMediaSecurity from './camera-media-security';
 import { initializeThemeToggle } from './theme-toggle';
+import './scada-definitions';
 
 // A native ES module namespace cannot be frozen (Vite dev serves native ESM).
 // Freeze a plain copy so camera helpers stay immutable without aborting the UI.

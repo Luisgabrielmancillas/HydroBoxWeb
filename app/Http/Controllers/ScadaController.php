@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Contracts\ScadaControlGateway;
 use App\Contracts\ScadaDataSource;
 use App\Models\User;
-use App\Services\Camera\CameraSessionService;
+use App\Repositories\Core\ControlRepository;
+use App\Services\ApiV1Idempotency;
 use App\Services\Camera\CameraRelayOrigin;
+use App\Services\Camera\CameraSessionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class ScadaController extends Controller
 {
@@ -34,6 +37,8 @@ class ScadaController extends Controller
             'legacyControlEnabled' => $controlMode === 'legacy',
             'canControlActuators' => auth()->check()
                 && auth()->user()->role === 'admin',
+            'canRequestDose' => auth()->check() && auth()->user()->role === 'admin'
+                && ($controlMode === 'legacy' || auth()->user()->can('view-smart-rules')),
             'canViewCamera' => auth()->user() instanceof User
                 && $this->canUseCamera(auth()->user()),
             'cameraRelayOrigin' => CameraRelayOrigin::configured(),
@@ -86,7 +91,7 @@ class ScadaController extends Controller
     public function closeCameraSession(
         Request $request,
         string $session_uuid,
-    ): \Symfony\Component\HttpFoundation\Response {
+    ): Response {
         $user = $request->user();
         if (! $user instanceof User || ! $this->canUseCamera($user)) {
             abort(403);
@@ -116,22 +121,37 @@ class ScadaController extends Controller
         ]);
     }
 
-    public function manualDoseStart(Request $request): JsonResponse
+    public function dosingRequest(string $uuid, ControlRepository $repository): JsonResponse
+    {
+        abort_unless($this->control->mode() === 'core', 404);
+        $dose = $repository->findDosingRequest($uuid);
+        abort_if($dose === null, 404);
+
+        return response()->json(['dosing_request' => $dose])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function manualDoseStart(Request $request, ApiV1Idempotency $idempotency): JsonResponse
     {
         if ($this->control->mode() === 'core') {
+            abort_unless($request->user()->can('view-smart-rules'), 403);
             $data = $request->validate([
                 'request_uuid' => ['required', 'uuid'],
                 'nutrient_key' => ['required', 'string', 'regex:/^[a-z][a-z0-9_]{1,49}$/'],
-                'ml' => ['required', 'numeric', 'gt:0', 'max:10'],
+                'ml' => ['required', 'numeric', 'gt:0', 'max:10', 'decimal:0,3'],
             ]);
-        } else {
-            $data = $request->validate([
-                'id_actuador' => ['required', 'integer', 'in:1,2,3'],
-                'ml' => ['required', 'integer', 'between:1,2000'],
-            ]);
+            $data['ml'] = (float) $data['ml'];
+            $response = $idempotency->execute($request, config('hydrobox.core_site_key'), 'scada.dosing.create',
+                $data['request_uuid'], $data, fn () => ['data' => $this->control->requestDose($data), 'status' => 202]);
+
+            return response()->json($response->getData(true)['data'], 202)->header('Cache-Control', 'private, no-store');
         }
 
-        return response()->json($this->control->requestDose($data), $this->acceptedStatus());
+        $data = $request->validate([
+            'id_actuador' => ['required', 'integer', 'in:1,2,3'],
+            'ml' => ['required', 'integer', 'between:1,2000'],
+        ]);
+
+        return response()->json($this->control->requestDose($data));
     }
 
     public function manualDoseStop(Request $request): JsonResponse

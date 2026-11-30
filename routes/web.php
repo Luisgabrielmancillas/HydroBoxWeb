@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AutomationViewController;
 use App\Http\Controllers\ChatBadgeController;
 use App\Http\Controllers\ComparacionController;
 use App\Http\Controllers\DashboardController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\HortalizasController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScadaController;
+use App\Http\Controllers\SmartRuleViewController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -60,8 +62,28 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
 
     Route::prefix('scada')->group(function () {
         Route::get('/', [ScadaController::class, 'index'])->name('scada.index');
+        Route::get('/reglas-inteligentes', [SmartRuleViewController::class, 'index'])
+            ->middleware('can:view-smart-rules')
+            ->name('scada.smart-rules');
+        Route::get('/automatizaciones', [AutomationViewController::class, 'index'])
+            ->middleware('can:view-smart-rules')->name('scada.automations.index');
+        Route::middleware(['can:manage-automation-definitions', 'throttle:api-write'])->group(function () {
+            Route::get('/automatizaciones/nueva', [AutomationViewController::class, 'form'])->name('scada.automations.create');
+            Route::post('/automatizaciones', [AutomationViewController::class, 'store'])->name('scada.automations.store');
+            Route::get('/automatizaciones/{uuid}/editar', [AutomationViewController::class, 'form'])->whereUuid('uuid')->name('scada.automations.edit');
+            Route::patch('/automatizaciones/{uuid}', [AutomationViewController::class, 'update'])->whereUuid('uuid')->name('scada.automations.update');
+            Route::patch('/automatizaciones/{uuid}/estado', [AutomationViewController::class, 'state'])->whereUuid('uuid')->name('scada.automations.state');
+            Route::delete('/automatizaciones/{uuid}', [AutomationViewController::class, 'destroy'])->whereUuid('uuid')->name('scada.automations.destroy');
+            Route::get('/reglas-inteligentes/nueva', [SmartRuleViewController::class, 'form'])->name('scada.smart-rules.create');
+            Route::post('/reglas-inteligentes', [SmartRuleViewController::class, 'store'])->name('scada.smart-rules.store');
+            Route::get('/reglas-inteligentes/{uuid}/editar', [SmartRuleViewController::class, 'form'])->whereUuid('uuid')->name('scada.smart-rules.edit');
+            Route::patch('/reglas-inteligentes/{uuid}', [SmartRuleViewController::class, 'update'])->whereUuid('uuid')->name('scada.smart-rules.update');
+            Route::delete('/reglas-inteligentes/{uuid}', [SmartRuleViewController::class, 'destroy'])->whereUuid('uuid')->name('scada.smart-rules.destroy');
+        });
         Route::get('/block', [ScadaController::class, 'block'])->name('scada.block');
         Route::get('/actuators/states', [ScadaController::class, 'actuatorStates'])->name('scada.states');
+        Route::get('/dose/requests/{uuid}', [ScadaController::class, 'dosingRequest'])
+            ->middleware('can:view-smart-rules')->whereUuid('uuid')->name('scada.dose.show');
         Route::post('/camera-sessions', [ScadaController::class, 'createCameraSession'])
             ->middleware('throttle:api-physical')
             ->name('scada.camera.store');

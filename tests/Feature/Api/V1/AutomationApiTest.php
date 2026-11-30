@@ -15,12 +15,27 @@ beforeEach(function () {
         $table->increments('actuator_id');
         $table->string('actuator_key');
         $table->string('actuator_type');
+        $table->string('name')->default('Ventilador');
+        $table->integer('safe_state')->default(0);
+        $table->integer('display_order')->default(1);
         $table->boolean('is_active');
+    });
+    Schema::create('actuator_states', function (Blueprint $table) {
+        $table->increments('actuator_id');
+        $table->integer('desired_state')->nullable();
+        $table->integer('reported_state')->nullable();
+        $table->string('availability_key')->nullable();
+        $table->dateTime('desired_changed_at')->nullable();
+        $table->dateTime('reported_at')->nullable();
+        $table->dateTime('last_seen_at')->nullable();
     });
     Schema::create('nutrients', function (Blueprint $table) {
         $table->increments('nutrient_id');
         $table->string('nutrient_key');
         $table->unsignedInteger('dosing_actuator_id');
+        $table->string('name')->default('Flora Grow');
+        $table->string('description')->nullable();
+        $table->integer('display_order')->default(1);
         $table->boolean('is_active');
     });
     Schema::create('automation_rules', function (Blueprint $table) {
@@ -103,6 +118,49 @@ function automationPayload(): array
         'schedule' => ['schedule_type' => 'daily', 'time_of_day' => '08:30:00', 'timezone_name' => 'America/Mexico_City', 'misfire_grace_seconds' => 300],
     ];
 }
+
+it('manages shared calendar definitions through HTML forms without emitting commands', function () {
+    $this->withoutVite();
+    config()->set('hydrobox.web_domain_source', 'core');
+    $admin = authorizeAutomationApi();
+    $this->actingAs($admin, 'web');
+    $index = route('scada.automations.index');
+    $payload = automationPayload();
+    $uuid = $payload['rule_uuid'];
+    $payload['action']['target_state'] = '1';
+    $payload['schedule']['time_of_day'] = '08:30';
+    $payload['schedule']['misfire_grace_seconds'] = '300';
+
+    $this->get(route('scada.automations.create'))->assertOk()->assertSee('Ventilador');
+    $this->post(route('scada.automations.store'), $payload)->assertRedirect($index)->assertSessionHasNoErrors();
+    $this->post(route('scada.automations.store'), $payload)->assertRedirect($index)->assertSessionHasNoErrors();
+    expect(DB::table('automation_rules')->count())->toBe(1);
+    $this->get($index)->assertOk()->assertSee('Ventilación diaria');
+    $this->get(route('scada.automations.edit', $uuid))->assertOk()->assertSee('Ventilación diaria');
+    $this->patch(route('scada.automations.update', $uuid), array_replace($payload, ['version' => '1', 'name' => 'Ventilación de banco']))
+        ->assertRedirect($index)->assertSessionHasNoErrors();
+    $this->patch(route('scada.automations.state', $uuid), ['version' => '1', 'is_enabled' => '1'])
+        ->assertRedirect($index)->assertSessionHasErrors('definition');
+    $this->patch(route('scada.automations.state', $uuid), ['version' => '2', 'is_enabled' => '1'])
+        ->assertRedirect($index)->assertSessionHasNoErrors();
+
+    Sanctum::actingAs($admin, ['automation:read', 'automation:write']);
+    $this->getJson('/api/v1/sites/university-lab/automations/'.$uuid)
+        ->assertOk()->assertJsonPath('data.name', 'Ventilación de banco')
+        ->assertJsonPath('data.version', 3)->assertJsonPath('data.is_enabled', true);
+
+    $this->actingAs($admin, 'web');
+    $this->patch(route('scada.automations.state', $uuid), ['version' => '3', 'is_enabled' => '0'])
+        ->assertRedirect($index)->assertSessionHasNoErrors();
+    $member = User::factory()->create(['role' => 'usuario']);
+    DB::table('api_site_memberships')->insert(['user_id' => $member->id, 'site_key' => 'university-lab', 'is_active' => true]);
+    $this->actingAs($member, 'web')->get($index)->assertOk()->assertSee('Ventilación de banco');
+    $this->delete(route('scada.automations.destroy', $uuid), ['version' => '4'])->assertForbidden();
+    $this->actingAs($admin, 'web')->delete(route('scada.automations.destroy', $uuid), ['version' => '4'])
+        ->assertRedirect($index)->assertSessionHasNoErrors();
+    $this->get($index)->assertOk()->assertDontSee('Ventilación de banco');
+    expect(DB::table('actuator_commands')->count())->toBe(0);
+});
 
 it('creates automations disabled and exposes a strong version ETag', function () {
     authorizeAutomationApi();
