@@ -13,23 +13,23 @@
         ['id' => 'bd3', 'key' => 'flora_grow_pump', 'legacy' => 1, 'name' => 'BD3 · FloraGrow', 'asset' => 'peristaltic-fg.svg', 'nutrient' => 'flora_grow'],
     ];
 @endphp
-<div class="hb-scada" id="scadaWorkspace">
-    <div class="scada-title"><div><p>HYDROBOX · SUPERVISIÓN Y CONTROL</p><h1>SCADA hidropónico</h1></div><span>{{ $canControlActuators ? 'Administrador' : 'Solo lectura' }}</span></div>
+<div class="hb-scada view-tone-slate" id="scadaWorkspace">
+    <div class="scada-title"><div><p class="view-accent">HYDROBOX · SUPERVISIÓN Y CONTROL</p><h1>SCADA hidropónico</h1></div><span>{{ $canControlActuators ? 'Administrador' : 'Solo lectura' }}</span></div>
     <p id="dosingRequestStatus" role="status" aria-live="polite" class="hidden scada-feedback"></p>
     <div class="scada-status-strip" aria-label="Estado del sistema">
         <div><i class="ri-leaf-line" aria-hidden="true"></i>Cultivo: <b data-scada-crop>{{ $selectedCrop->nombre ?? 'Sin selección' }}</b></div>
         <div><i class="ri-cpu-line" aria-hidden="true"></i><b id="scadaEquipmentStatus">Equipo: sin confirmar</b></div>
         <div><i class="ri-refresh-line" aria-hidden="true"></i>Consulta automática · 10 s</div>
         <div><i class="ri-time-line" aria-hidden="true"></i>Última lectura: <b data-scada-time>Sin datos</b></div>
-        <a href="#scada-sensors"><i class="ri-error-warning-line" aria-hidden="true"></i><b data-scada-alerts>Sin lecturas</b></a>
-        @can('view-smart-rules')
-            <a href="{{ route('scada.automations.index') }}"><i class="ri-calendar-schedule-line" aria-hidden="true"></i>Automatizaciones</a>
-            <a href="{{ route('scada.smart-rules') }}"><i class="ri-list-check-2" aria-hidden="true"></i>Reglas inteligentes</a>
-        @endcan
+        <a href="#scada-sensors" class="scada-alert-jump" data-alert-level="unknown">
+            <i class="ri-pulse-line" aria-hidden="true"></i>
+            <span><strong>Ver sensores</strong><span data-scada-alerts>Sin lecturas</span></span>
+            <i class="scada-alert-arrow ri-arrow-down-line" aria-hidden="true"></i>
+        </a>
     </div>
     <div id="scadaControlFeedback" role="status" aria-live="polite" class="hidden scada-feedback"></div>
     <div class="scada-workspace-grid">
-        <div id="scada-sensors" class="scada-live-column">
+        <div id="scada-sensors" class="scada-live-column" tabindex="-1">
             @include('Dashboard.ScadaView._sensors-block', ['scadaSnapshot' => $scadaSnapshot])
         </div>
         <section class="scada-diagram-panel" aria-label="Diagrama SCADA hidropónico">

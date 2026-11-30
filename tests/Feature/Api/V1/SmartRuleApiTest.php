@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\CropManagementDataSource;
 use App\Models\EdgePrincipal;
 use App\Models\User;
 use App\Repositories\Core\SmartRuleFeedRepository;
@@ -12,6 +13,8 @@ use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
     config()->set('hydrobox.core_connection', 'sqlite');
+    $this->mock(CropManagementDataSource::class, fn ($crops) => $crops
+        ->shouldReceive('selectedCrop')->andReturn((object) ['nombre' => 'Lechuga']));
     Schema::create('sensors', function (Blueprint $table) {
         $table->increments('sensor_id');
         $table->string('sensor_key')->unique();
@@ -121,6 +124,7 @@ it('shows the same smart rules in SCADA using a site member Web session', functi
         ->assertDontSee('<ejemplo>', false)
         ->assertSee('/reglas-inteligentes')
         ->assertSee('aria-current="page"', false)
+        ->assertSeeTextInOrder(['Reglas inteligentes del cultivo', 'Hortaliza seleccionada:', 'Lechuga', 'Condiciones y acciones'])
         ->assertSeeTextInOrder(['Condición', 'Temperatura del aire', '≥ 28.1234 °C', 'Acción', 'Ventilador'])
         ->assertSee('Habilitada')
         ->assertSee('Pausada')

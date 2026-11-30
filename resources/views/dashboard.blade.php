@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">
+                <p class="text-xs font-semibold uppercase tracking-[0.25em] view-tone-cyan view-accent">
                     HydroBox
                 </p>
                 <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -112,7 +112,7 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-[1fr_150px] items-center gap-3">
+                        <div class="mt-4 flex flex-wrap items-center gap-3">
                             <div>
                                 <p id="gaugeTempAireValue" class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">--</p>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Ambiente</p>
@@ -138,7 +138,7 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-[1fr_150px] items-center gap-3">
+                        <div class="mt-4 flex flex-wrap items-center gap-3">
                             <div>
                                 <p id="gaugeHumedadValue" class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">--</p>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Ambiente</p>
@@ -164,7 +164,7 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-[1fr_150px] items-center gap-3">
+                        <div class="mt-4 flex flex-wrap items-center gap-3">
                             <div>
                                 <p id="gaugeTempAguaValue" class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">--</p>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Solución</p>
@@ -190,7 +190,7 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-[1fr_150px] items-center gap-3">
+                        <div class="mt-4 flex flex-wrap items-center gap-3">
                             <div>
                                 <p id="gaugePHValue" class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">--</p>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Acidez</p>
@@ -216,7 +216,7 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-[1fr_150px] items-center gap-3">
+                        <div class="mt-4 flex flex-wrap items-center gap-3">
                             <div>
                                 <p id="gaugeNivelValue" class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">--</p>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Depósito</p>
@@ -242,7 +242,7 @@
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-[1fr_150px] items-center gap-3">
+                        <div class="mt-4 flex flex-wrap items-center gap-3">
                             <div>
                                 <p id="gaugeORPValue" class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">--</p>
                                 <p class="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Oxidación</p>

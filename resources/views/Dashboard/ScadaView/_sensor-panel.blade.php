@@ -11,6 +11,7 @@
     ];
     $outside = 0;
     $available = 0;
+    $evaluated = 0;
     $items = [];
     foreach ($sensors as $key => [$label, $short, $unit, $decimals, $icon]) {
         $value = $values[$key] ?? null;
@@ -20,6 +21,7 @@
         if ($value !== null) {
             $available++;
             if ($range !== null) {
+                $evaluated++;
                 if ($value < $range['min']) { $state = 'low'; $status = 'Bajo'; $outside++; }
                 elseif ($value > $range['max']) { $state = 'high'; $status = 'Alto'; $outside++; }
                 elseif ($value <= $range['min'] + 0.1 * ($range['max'] - $range['min']) || $value >= $range['max'] - 0.1 * ($range['max'] - $range['min'])) { $state = 'limit'; $status = 'Límite'; }
@@ -32,9 +34,14 @@
     }
     $captured = $scadaSnapshot['latest']->fecha ?? null;
     $capturedText = $captured ? \Illuminate\Support\Carbon::parse($captured)->format('d/m H:i:s') : 'Sin datos';
-    $alertText = $available === 0 ? 'Sin lecturas' : $outside.' fuera de rango';
+    $alertText = match (true) {
+        $available === 0 => 'Sin lecturas',
+        $evaluated === 0 => 'Sin rangos configurados',
+        default => $outside.' fuera de rango',
+    };
+    $alertLevel = $outside > 0 ? 'warning' : ($evaluated > 0 ? 'normal' : 'unknown');
 @endphp
-<aside class="scada-live-panel" aria-label="Variables en vivo" data-scada-snapshot data-crop="{{ $scadaSnapshot['selected_crop']->nombre ?? 'Sin selección' }}" data-captured="{{ $capturedText }}" data-alert-text="{{ $alertText }}">
+<aside class="scada-live-panel" aria-label="Variables en vivo" data-scada-snapshot data-crop="{{ $scadaSnapshot['selected_crop']->nombre ?? 'Sin selección' }}" data-captured="{{ $capturedText }}" data-alert-text="{{ $alertText }}" data-alert-level="{{ $alertLevel }}">
     <h2><i class="ri-pulse-line" aria-hidden="true"></i>Variables en vivo</h2>
     <div class="scada-live-list">
         @foreach($items as $key => $item)

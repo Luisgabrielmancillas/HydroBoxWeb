@@ -236,11 +236,16 @@ test('modern SCADA uses real snapshot values and never advertises mock hardware 
         ->assertSee('Variables en vivo')
         ->assertSee('images/scada-modern/nft-rack.svg', false)
         ->assertSee('data-reading-text="pH: 0.00"', false)
+        ->assertSee('data-alert-text="1 fuera de rango" data-alert-level="warning"', false)
         ->assertSee('data-scada-sensor="orp"', false)
         ->assertSee('data-scada-target="bd1Toggle"', false)
         ->assertDontSee('Arduino conectado')
         ->assertDontSee('Lectura serial activa')
         ->assertDontSee('Próxima dosis programada para lunes');
+
+    bindScadaSnapshot(scadaSnapshot(['ranges' => []]));
+    $this->get('/scada/block')->assertOk()
+        ->assertSee('data-alert-text="Sin rangos configurados" data-alert-level="unknown"', false);
 });
 
 test('modern SCADA keeps viewer controls disabled and uses the canonical lamp key when present', function () {
@@ -258,6 +263,8 @@ test('modern SCADA keeps viewer controls disabled and uses the canonical lamp ke
     @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
     $xpath = new DOMXPath($dom);
     expect($dom->getElementById('lampControlGroup')->getAttribute('data-actuator-key'))->toBe('led_lamp');
+    expect($xpath->query('//*[@id="scadaWorkspace"]//a[contains(@href,"automatizaciones") or contains(@href,"reglas-inteligentes")]')->length)->toBe(0)
+        ->and($xpath->query('//*[@id="scadaWorkspace"]//a[@href="#scada-sensors"]')->item(0)->textContent)->toContain('Ver sensores');
     foreach (['lampToggle', 'fanToggle', 'baToggle', 'bd1Toggle', 'bd2Toggle', 'bd3Toggle'] as $id) {
         expect($dom->getElementById($id)->hasAttribute('disabled'))->toBeTrue();
     }

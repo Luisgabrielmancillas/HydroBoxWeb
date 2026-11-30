@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\CropManagementDataSource;
 use App\Models\EdgePrincipal;
 use App\Models\User;
 use App\Repositories\Core\AutomationRepository;
@@ -122,6 +123,8 @@ function automationPayload(): array
 it('manages shared calendar definitions through HTML forms without emitting commands', function () {
     $this->withoutVite();
     config()->set('hydrobox.web_domain_source', 'core');
+    $this->mock(CropManagementDataSource::class, fn ($crops) => $crops
+        ->shouldReceive('selectedCrop')->andReturn((object) ['nombre' => 'Albahaca']));
     $admin = authorizeAutomationApi();
     $this->actingAs($admin, 'web');
     $index = route('scada.automations.index');
@@ -135,7 +138,8 @@ it('manages shared calendar definitions through HTML forms without emitting comm
     $this->post(route('scada.automations.store'), $payload)->assertRedirect($index)->assertSessionHasNoErrors();
     $this->post(route('scada.automations.store'), $payload)->assertRedirect($index)->assertSessionHasNoErrors();
     expect(DB::table('automation_rules')->count())->toBe(1);
-    $this->get($index)->assertOk()->assertSee('Ventilación diaria');
+    $this->get($index)->assertOk()->assertSee('Ventilación diaria')
+        ->assertSeeTextInOrder(['Automatizaciones del cultivo', 'Hortaliza seleccionada:', 'Albahaca', 'Calendarios de ejecución']);
     $this->get(route('scada.automations.edit', $uuid))->assertOk()->assertSee('Ventilación diaria');
     $this->patch(route('scada.automations.update', $uuid), array_replace($payload, ['version' => '1', 'name' => 'Ventilación de banco']))
         ->assertRedirect($index)->assertSessionHasNoErrors();

@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-violet-600 dark:text-violet-400">
+                <p class="text-xs font-semibold uppercase tracking-[0.25em] view-tone-violet view-accent">
                     HydroBox
                 </p>
                 <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">

@@ -1,0 +1,42 @@
+.view-tone-slate   { --view-500: var(--color-slate-500);   --view-700: var(--color-slate-700);   --view-300: var(--color-slate-300); }
+.view-tone-cyan    { --view-500: var(--color-cyan-500);    --view-700: var(--color-cyan-700);    --view-300: var(--color-cyan-300); }
+.view-tone-indigo  { --view-500: var(--color-indigo-500);  --view-700: var(--color-indigo-700);  --view-300: var(--color-indigo-300); }
+.view-tone-emerald { --view-500: var(--color-emerald-500); --view-700: var(--color-emerald-700); --view-300: var(--color-emerald-300); }
+.view-tone-sky     { --view-500: var(--color-sky-500);     --view-700: var(--color-sky-700);     --view-300: var(--color-sky-300); }
+.view-tone-teal    { --view-500: var(--color-teal-500);    --view-700: var(--color-teal-700);    --view-300: var(--color-teal-300); }
+.view-tone-orange  { --view-500: var(--color-orange-500);  --view-700: var(--color-orange-700);  --view-300: var(--color-orange-300); }
+.view-tone-violet  { --view-500: var(--color-violet-500);  --view-700: var(--color-violet-700);  --view-300: var(--color-violet-300); }
+
+[class*="view-tone-"] { --view-accent: var(--view-700); }
+.dark [class*="view-tone-"] { --view-accent: var(--view-300); }
+.view-accent { color: var(--view-accent); }
+
+.workspace-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  padding: .5rem .65rem;
+  border-radius: .5rem;
+  white-space: nowrap;
+  color: var(--color-gray-600);
+  background: transparent;
+  font-size: .875rem;
+  font-weight: 500;
+  transition: color 150ms ease;
+}
+.workspace-nav-link i { opacity: .75; font-size: 1rem; line-height: 1; }
+.workspace-nav-link:hover { color: var(--color-gray-900); }
+.dark .workspace-nav-link { color: var(--color-gray-300); }
+.dark .workspace-nav-link:hover { color: var(--color-white); }
+.workspace-nav-link[aria-current], .dark .workspace-nav-link[aria-current] { color: var(--view-accent); }
+.workspace-nav-link[aria-current] i { opacity: 1; }
+.workspace-nav-link:focus-visible { outline: 2px solid var(--view-accent); outline-offset: -2px; }
+.workspace-nav-mobile { display: flex; padding: .63rem 1rem; }
+#responsive-navigation { max-height: calc(100dvh - 4rem); }
+
+@media (min-width: 1280px) and (max-width: 1399px) {
+  .workspace-nav-link { padding-inline: .45rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-nav-link { transition: none; }
+}

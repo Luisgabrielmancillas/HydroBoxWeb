@@ -53,9 +53,6 @@
                     <p id="doseLimit" class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
                         Máximo 10 ml por solicitud. Consulta el estado para verificar la confirmación del equipo.
                     </p>
-                    @can('view-smart-rules')
-                        <a href="{{ route('scada.automations.index') }}" class="inline-block text-sm font-semibold text-cyan-700 underline dark:text-cyan-300">Ver calendarios de dosificación</a>
-                    @endcan
 
                     <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                         <button type="button"
@@ -1045,7 +1042,10 @@
                 if (!snapshot) return;
                 document.querySelectorAll('[data-scada-crop]').forEach(el => el.textContent = snapshot.dataset.crop);
                 document.querySelectorAll('[data-scada-time]').forEach(el => el.textContent = snapshot.dataset.captured);
-                document.querySelectorAll('[data-scada-alerts]').forEach(el => el.textContent = snapshot.dataset.alertText);
+                document.querySelectorAll('[data-scada-alerts]').forEach(el => {
+                    el.textContent = snapshot.dataset.alertText;
+                    el.closest('[data-alert-level]').dataset.alertLevel = snapshot.dataset.alertLevel;
+                });
                 snapshot.querySelectorAll('[data-reading]').forEach(row => {
                     document.querySelectorAll(`[data-scada-sensor="${row.dataset.reading}"]`).forEach(tag => {
                         tag.textContent = row.dataset.readingText;

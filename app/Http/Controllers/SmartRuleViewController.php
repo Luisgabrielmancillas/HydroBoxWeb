@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\CropManagementDataSource;
 use App\Exceptions\ApiV1Exception;
 use App\Repositories\Core\CatalogRepository;
 use App\Repositories\Core\SmartRuleRepository;
@@ -18,7 +19,11 @@ final class SmartRuleViewController extends Controller
 {
     private const INDEX = 'scada.smart-rules';
 
-    public function __construct(private readonly SmartRuleRepository $rules, private readonly CatalogRepository $catalogs) {}
+    public function __construct(
+        private readonly SmartRuleRepository $rules,
+        private readonly CatalogRepository $catalogs,
+        private readonly CropManagementDataSource $crops,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -35,6 +40,7 @@ final class SmartRuleViewController extends Controller
             'rules' => $page['items'],
             'nextCursor' => $page['next_cursor'],
             'isFirstPage' => $cursor === null,
+            'selectedCrop' => $this->crops->selectedCrop(),
             'sensors' => $page['items'] ? array_column($this->catalogs->sensors(), null, 'sensor_key') : [],
             'actuators' => $page['items'] ? array_column($this->catalogs->actuators(), 'name', 'actuator_key') : [],
         ])->header('Cache-Control', 'private, no-store');
@@ -48,6 +54,7 @@ final class SmartRuleViewController extends Controller
 
         return response()->view('Dashboard.ScadaView.smart-rule-form', [
             'rule' => $rule, 'formUuid' => $uuid ?? (string) Str::uuid(),
+            'selectedCrop' => $this->crops->selectedCrop(),
             'sensors' => array_filter($this->catalogs->sensors(), fn (array $item) => $item['is_active']),
             'actuators' => array_filter($this->catalogs->actuators(), fn (array $item) => $item['is_active'] && in_array($item['actuator_type'], ['fan', 'light', 'water_pump'], true)),
         ])->header('Cache-Control', 'private, no-store');

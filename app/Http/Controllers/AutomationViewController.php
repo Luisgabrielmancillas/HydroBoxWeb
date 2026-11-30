@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\CropManagementDataSource;
 use App\Exceptions\ApiV1Exception;
 use App\Http\Requests\Api\V1\CreateAutomationRequest;
 use App\Repositories\Core\AutomationRepository;
@@ -18,7 +19,11 @@ final class AutomationViewController extends Controller
 {
     private const INDEX = 'scada.automations.index';
 
-    public function __construct(private readonly AutomationRepository $rules, private readonly CatalogRepository $catalogs) {}
+    public function __construct(
+        private readonly AutomationRepository $rules,
+        private readonly CatalogRepository $catalogs,
+        private readonly CropManagementDataSource $crops,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -33,6 +38,7 @@ final class AutomationViewController extends Controller
         return response()->view('Dashboard.ScadaView.automations', [
             'rules' => $page['items'], 'nextCursor' => $page['next_cursor'],
             'isFirstPage' => $cursor === null,
+            'selectedCrop' => $this->crops->selectedCrop(),
             'actuators' => $page['items'] ? array_column($this->catalogs->actuators(), 'name', 'actuator_key') : [],
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -44,6 +50,7 @@ final class AutomationViewController extends Controller
 
         return response()->view('Dashboard.ScadaView.automation-form', [
             'rule' => $rule, 'formUuid' => $uuid ?? (string) Str::uuid(),
+            'selectedCrop' => $this->crops->selectedCrop(),
             'actuators' => array_filter($this->catalogs->actuators(), fn (array $item) => $item['is_active']),
             'nutrients' => array_filter($this->catalogs->nutrients(), fn (array $item) => $item['is_active']),
         ])->header('Cache-Control', 'private, no-store');
