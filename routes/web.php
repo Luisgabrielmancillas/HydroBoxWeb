@@ -60,8 +60,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
         Route::delete('/{user}', [GestionController::class, 'reject'])->name('reject');
     });
 
-    Route::prefix('scada')->group(function () {
-        Route::get('/', [ScadaController::class, 'index'])->name('scada.index');
+    $definitionRoutes = function () {
         Route::get('/reglas-inteligentes', [SmartRuleViewController::class, 'index'])
             ->middleware('can:view-smart-rules')
             ->name('scada.smart-rules');
@@ -80,6 +79,12 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
             Route::patch('/reglas-inteligentes/{uuid}', [SmartRuleViewController::class, 'update'])->whereUuid('uuid')->name('scada.smart-rules.update');
             Route::delete('/reglas-inteligentes/{uuid}', [SmartRuleViewController::class, 'destroy'])->whereUuid('uuid')->name('scada.smart-rules.destroy');
         });
+    };
+    Route::group([], $definitionRoutes);
+    Route::prefix('scada')->name('legacy.')->group($definitionRoutes);
+
+    Route::prefix('scada')->group(function () {
+        Route::get('/', [ScadaController::class, 'index'])->name('scada.index');
         Route::get('/block', [ScadaController::class, 'block'])->name('scada.block');
         Route::get('/actuators/states', [ScadaController::class, 'actuatorStates'])->name('scada.states');
         Route::get('/dose/requests/{uuid}', [ScadaController::class, 'dosingRequest'])

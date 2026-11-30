@@ -2,9 +2,9 @@
      class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700 transition-colors duration-200 relative z-50">
 
     <!-- Primary Navigation Menu -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16 items-center">
-            <div class="flex min-w-0 items-center gap-6">
+            <div class="flex min-w-0 items-center gap-3">
                 @php
                     $user = auth()->user();
 
@@ -29,7 +29,7 @@
                 <!-- Tabs (Desktop) -->
                 @auth
                 <div class="hidden xl:flex items-center">
-                    <div class="flex items-center gap-2 bg-gray-100/70 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl p-1">
+                    <div class="primary-tabs flex items-center gap-1 bg-gray-100/70 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-xl p-1">
                         <a href="{{ route('scada.index') }}"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition
                                 {{ $isScad
@@ -105,6 +105,11 @@
                             <span>Historial</span>
                         </a>
 
+                        @can('view-smart-rules')
+                            <x-definition-nav-link kind="calendar" />
+                            <x-definition-nav-link kind="smart" />
+                        @endcan
+
                         <!-- GESTIÓN DE USUARIOS -->
                         @if($isAdmin)
                             <a href="{{ route('gestion.index') }}"
@@ -156,7 +161,7 @@
                     <x-slot name="trigger">
                         <button type="button" aria-haspopup="true" :aria-expanded="open.toString()"
                             class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-600 dark:text-gray-300 bg-white/60 dark:bg-gray-800/60 hover:text-gray-900 dark:hover:text-white focus:outline-hidden transition">
-                            <div class="max-w-40 truncate">{{ Auth::user()->name }}</div>
+                            <div class="max-w-24 truncate 2xl:max-w-40">{{ Auth::user()->name }}</div>
                             <div class="ms-1">
                                 <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd"
@@ -227,6 +232,10 @@
                {{ request()->routeIs('history') ? 'bg-pink-50 border-pink-500 text-pink-700 dark:bg-gray-700 dark:text-pink-200' : 'border-transparent text-gray-600 hover:bg-gray-50 hover:border-gray-300 dark:text-gray-300 dark:hover:bg-gray-700' }}">
                 Historial
             </a>
+            @can('view-smart-rules')
+                <x-definition-nav-link kind="calendar" :mobile="true" />
+                <x-definition-nav-link kind="smart" :mobile="true" />
+            @endcan
             @if($isAdmin)
                 <a href="{{ route('gestion.index') }}"
                 class="block pl-3 pr-4 py-2 border-l-4 text-base font-medium 

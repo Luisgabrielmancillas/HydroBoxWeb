@@ -6,10 +6,12 @@
     $onceAt = isset($schedule['once_at']) ? substr($schedule['once_at'], 0, 19) : '';
 @endphp
 <x-app-layout :title="$title . ' | HydroBox'">
-    <x-slot name="header"><h1 class="text-2xl font-bold">{{ $title }}</h1></x-slot>
-    <div class="mx-auto max-w-3xl px-4 py-6">
+    <section class="definition-page definition-calendar mx-auto max-w-3xl px-4 py-6">
+        <x-definition-heading kind="calendar" :title="$title"
+            description="Elige qué hará el equipo y cuándo se ejecutará."
+            return-route="scada.automations.index" />
         @include('Dashboard.ScadaView._definition-feedback')
-        <form data-scada-calendar-form method="post" action="{{ $rule ? route('scada.automations.update', $rule['rule_uuid']) : route('scada.automations.store') }}" class="space-y-5">
+        <form data-scada-calendar-form method="post" action="{{ $rule ? route('scada.automations.update', $rule['rule_uuid']) : route('scada.automations.store') }}" class="definition-card space-y-5">
             @csrf
             @if ($rule)
                 @method('PATCH')
@@ -75,9 +77,9 @@
                 </div>
             </fieldset>
             <div class="flex items-center gap-4">
-                <button class="rounded-lg bg-sky-700 px-4 py-2 font-semibold text-white">Guardar</button>
-                <a class="underline" href="{{ route('scada.automations.index') }}">Cancelar</a>
+                <button class="definition-action definition-primary">Guardar</button>
+                <a class="definition-action" href="{{ route('scada.automations.index') }}">Cancelar</a>
             </div>
         </form>
-    </div>
+    </section>
 </x-app-layout>

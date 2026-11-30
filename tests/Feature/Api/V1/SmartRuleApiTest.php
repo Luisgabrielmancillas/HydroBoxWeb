@@ -119,8 +119,9 @@ it('shows the same smart rules in SCADA using a site member Web session', functi
         ->assertHeaderContains('Cache-Control', 'no-store')
         ->assertSee('Ventilación <ejemplo>')
         ->assertDontSee('<ejemplo>', false)
-        ->assertSee('Temperatura del aire ≥ 28.1234 °C')
-        ->assertSee('Acción · Ventilador')
+        ->assertSee('/reglas-inteligentes')
+        ->assertSee('aria-current="page"', false)
+        ->assertSeeTextInOrder(['Condición', 'Temperatura del aire', '≥ 28.1234 °C', 'Acción', 'Ventilador'])
         ->assertSee('Habilitada')
         ->assertSee('Pausada')
         ->assertDontSee('Prueba regla 20');

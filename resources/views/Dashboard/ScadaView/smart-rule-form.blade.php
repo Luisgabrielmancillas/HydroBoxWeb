@@ -3,10 +3,12 @@
     $field = 'mt-1 block w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-slate-900';
 @endphp
 <x-app-layout :title="$title . ' | HydroBox'">
-    <x-slot name="header"><h1 class="text-2xl font-bold">{{ $title }}</h1></x-slot>
-    <div class="mx-auto max-w-3xl px-4 py-6">
+    <section class="definition-page definition-smart mx-auto max-w-3xl px-4 py-6">
+        <x-definition-heading kind="smart" :title="$title"
+            description="Elige el sensor, el umbral y las acciones de la regla."
+            return-route="scada.smart-rules" />
         @include('Dashboard.ScadaView._definition-feedback')
-        <form method="post" action="{{ $rule ? route('scada.smart-rules.update', $rule['rule_uuid']) : route('scada.smart-rules.store') }}" class="space-y-5">
+        <form method="post" action="{{ $rule ? route('scada.smart-rules.update', $rule['rule_uuid']) : route('scada.smart-rules.store') }}" class="definition-card space-y-5">
             @csrf
             @if ($rule)
                 @method('PATCH')
@@ -70,9 +72,9 @@
                 </div>
             </fieldset>
             <div class="flex items-center gap-4">
-                <button class="rounded-lg bg-sky-700 px-4 py-2 font-semibold text-white">Guardar</button>
-                <a class="underline" href="{{ route('scada.smart-rules') }}">Cancelar</a>
+                <button class="definition-action definition-primary">Guardar</button>
+                <a class="definition-action" href="{{ route('scada.smart-rules') }}">Cancelar</a>
             </div>
         </form>
-    </div>
+    </section>
 </x-app-layout>

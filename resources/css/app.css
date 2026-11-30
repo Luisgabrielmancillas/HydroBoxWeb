@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "./tailwind-v3-colors.css";
 @import "./scada.css";
+@import "./definitions.css";
 @config "../../tailwind.config.js";
 @source "../views";
 @source "../js";
