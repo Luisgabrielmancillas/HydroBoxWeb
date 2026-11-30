@@ -13,7 +13,7 @@
         ['id' => 'bd3', 'key' => 'flora_grow_pump', 'legacy' => 1, 'name' => 'BD3 · FloraGrow', 'asset' => 'peristaltic-fg.svg', 'nutrient' => 'flora_grow'],
     ];
 @endphp
-<div class="hb-scada view-tone-slate" id="scadaWorkspace">
+<div class="hb-scada view-tone-blue" id="scadaWorkspace">
     <div class="scada-title"><div><p class="view-accent">HYDROBOX · SUPERVISIÓN Y CONTROL</p><h1>SCADA hidropónico</h1></div><span>{{ $canControlActuators ? 'Administrador' : 'Solo lectura' }}</span></div>
     <p id="dosingRequestStatus" role="status" aria-live="polite" class="hidden scada-feedback"></p>
     <div class="scada-status-strip" aria-label="Estado del sistema">

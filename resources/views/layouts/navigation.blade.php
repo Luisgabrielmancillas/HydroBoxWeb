@@ -5,7 +5,7 @@
         $user = auth()->user();
         $homeRoute = $user ? route('scada.index') : route('landing');
         $items = [
-            ['route' => 'scada.index', 'tone' => 'slate', 'icon' => 'ri-dashboard-3-line', 'label' => 'SCADA'],
+            ['route' => 'scada.index', 'tone' => 'blue', 'icon' => 'ri-dashboard-3-line', 'label' => 'SCADA'],
             ['route' => 'dashboard', 'tone' => 'cyan', 'icon' => 'ri-home-4-line', 'label' => 'Resumen'],
             ['route' => 'comparacion', 'tone' => 'indigo', 'icon' => 'ri-bar-chart-2-line', 'label' => 'Comparación'],
             ['route' => 'hortalizas', 'tone' => 'emerald', 'icon' => 'ri-plant-line', 'label' => 'Hortalizas'],
@@ -20,7 +20,7 @@
         }
     @endphp
 
-    <div class="mx-auto flex min-h-16 max-w-[1600px] items-center justify-between gap-2 px-4 sm:px-6 xl:justify-start">
+    <div class="mx-auto flex min-h-16 max-w-[1600px] items-center justify-center gap-2 px-4 sm:px-6">
         <a href="{{ $homeRoute }}" class="shrink-0" aria-label="Inicio de HydroBox">
             <img src="{{ asset('images/logo.png') }}" alt="" class="h-10 w-10 rounded-xl shadow-xs">
         </a>

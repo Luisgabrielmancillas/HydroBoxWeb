@@ -276,34 +276,18 @@
   border-radius:50%;
   background:#788598
 }
-.hb-scada .fan-tag {
-  left:calc(var(--core-left) + 215px);
-  top:111px
-}
-.hb-scada .lamp-tag {
-  left:calc(var(--core-left) + 599px);
-  top:87px
-}
+.hb-scada [data-diagram-anchor] { transform:translateX(-50%); }
 .hb-scada .camera-tag {
-  right:18px;
-  top:154px
+  width:max-content;
+  max-width:124px;
+  min-height:31px;
+  height:auto;
+  padding:4px 6px;
+  gap:5px;
+  font-size:11.5px;
+  white-space:normal;
 }
-.hb-scada .pump-tag {
-  left:calc(var(--core-left) + 440px);
-  top:714px
-}
-.hb-scada .bd3-tag {
-  left:170px;
-  top:227px
-}
-.hb-scada .bd2-tag {
-  left:170px;
-  top:335px
-}
-.hb-scada .bd1-tag {
-  left:170px;
-  top:443px
-}
+.hb-scada .camera-tag i { flex:0 0 8px; }
 .hb-scada .sensor-tag.amb {
   left:calc(var(--core-left) + 400px);
   top:92px
@@ -365,14 +349,6 @@
   font-weight:700;
   color:#4f5c72;
   white-space:nowrap
-}
-.hb-scada .jetson-pill {
-  right:35px;
-  top:329px
-}
-.hb-scada .arduino-pill {
-  right:33px;
-  top:480px
 }
 .hb-scada .sensor-wire {
   position:absolute;

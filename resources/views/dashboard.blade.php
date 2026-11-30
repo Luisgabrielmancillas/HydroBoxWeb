@@ -25,61 +25,42 @@
     <div class="min-h-screen bg-slate-50 px-4 py-6 dark:bg-slate-950 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl space-y-6">
 
-            {{-- Hero / Estado general --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="relative grid gap-6 p-6 lg:grid-cols-[1.2fr_0.8fr] lg:p-8">
-                    <div class="absolute inset-0 bg-gradient-to-br from-cyan-500/10 via-transparent to-emerald-500/10"></div>
-
-                    <div class="relative">
-                        <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300">
-                            <span class="h-2 w-2 animate-pulse rounded-full bg-cyan-500"></span>
-                            Monitoreo activo
-                        </div>
-
-                        <h1 class="max-w-2xl text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                            Estado ambiental e hídrico del cultivo
-                        </h1>
-
-                        <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-                            Visualiza las lecturas actuales de sensores, detecta valores fuera del rango óptimo
-                            y revisa el comportamiento reciente de las mediciones del sistema hidropónico.
-                        </p>
+            <x-workspace-hero tone="cyan" icon="ri-home-4-line" :wide-extras="true"
+                title="Estado ambiental e hídrico del cultivo"
+                description="Visualiza las lecturas actuales de sensores, detecta valores fuera del rango óptimo y revisa el comportamiento reciente de las mediciones del sistema hidropónico.">
+                <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                    <div class="rounded-2xl border border-slate-200 bg-white/80 p-2.5 text-center sm:p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <p id="summaryNormal" class="text-2xl font-black text-emerald-600 dark:text-emerald-400">0</p>
+                        <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Óptimos</p>
                     </div>
 
-                    <div class="relative grid grid-cols-3 gap-3">
-                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                            <p id="summaryNormal" class="text-2xl font-black text-emerald-600 dark:text-emerald-400">0</p>
-                            <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Óptimos</p>
-                        </div>
+                    <div class="rounded-2xl border border-slate-200 bg-white/80 p-2.5 text-center sm:p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <p id="summaryAlerts" class="text-2xl font-black text-rose-600 dark:text-rose-400">0</p>
+                        <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Alertas</p>
+                    </div>
 
-                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                            <p id="summaryAlerts" class="text-2xl font-black text-rose-600 dark:text-rose-400">0</p>
-                            <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Alertas</p>
-                        </div>
+                    <div class="rounded-2xl border border-slate-200 bg-white/80 p-2.5 text-center sm:p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <p class="text-2xl font-black text-cyan-600 dark:text-cyan-400">10s</p>
+                        <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Lectura</p>
+                    </div>
 
-                        <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 text-center shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                            <p class="text-2xl font-black text-cyan-600 dark:text-cyan-400">10s</p>
-                            <p class="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">Lectura</p>
-                        </div>
-
-                        <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                            <div class="flex items-center justify-between gap-4">
-                                <div>
-                                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                                        Última actualización
-                                    </p>
-                                    <p id="summaryUpdated" class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                        Esperando datos...
-                                    </p>
-                                </div>
-                                <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300">
-                                    ↻
-                                </div>
+                    <div class="col-span-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="flex items-center justify-between gap-4">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+                                    Última actualización
+                                </p>
+                                <p id="summaryUpdated" class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
+                                    Esperando datos...
+                                </p>
+                            </div>
+                            <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300">
+                                ↻
                             </div>
                         </div>
                     </div>
                 </div>
-            </section>
+            </x-workspace-hero>
 
             {{-- Sensores --}}
             <section>

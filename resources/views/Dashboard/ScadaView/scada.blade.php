@@ -1128,6 +1128,7 @@
 
   const stage = document.querySelector('.hb-scada .scada-canvas');
   const wiringLayer = stage?.querySelector('.control-pipes');
+  const diagramLabels = stage?.querySelectorAll('[data-diagram-anchor]') ?? [];
   const nodes = Object.fromEntries(
     ['fan', 'lamp', 'camera', 'jetson', 'arduino', 'rack', 'reservoir',
      'tank-fg', 'tank-fb', 'tank-fm', 'peri-fg', 'peri-fb', 'peri-fm']
@@ -1171,10 +1172,19 @@
     return `${path} L ${fmt(last[0])} ${fmt(last[1])}`;
   };
 
-  const drawControlWiring = () => {
+  const layoutDiagramOverlays = () => {
     if (!stage || !wiringLayer) return;
     const b = Object.fromEntries(Object.keys(nodes).map((key) => [key, getBox(key)]));
     if (Object.values(b).some((value) => !value)) return;
+    for (const label of diagramLabels) {
+      const key = label.dataset.diagramAnchor;
+      const asset = b[key];
+      if (!asset?.height) continue;
+      // Algunos SVG tienen transparencia debajo del equipo.
+      const visibleBottom = Number(nodes[key].dataset.diagramVisibleBottom ?? 1);
+      label.style.left = `${asset.x + asset.width / 2}px`;
+      label.style.top = `${asset.y + asset.height * visibleBottom + 5}px`;
+    }
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     wiringLayer.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -1285,17 +1295,16 @@
     }
   };
 
-  // Espera a que las imágenes obtengan su tamaño intrínseco; reajusta si se
-  // ensancha el panel central, si gira la pantalla o si cambian los recursos.
-  drawControlWiring();
-  window.addEventListener('load', drawControlWiring);
-  window.addEventListener('resize', () => requestAnimationFrame(drawControlWiring));
+  // Las etiquetas y el cableado comparten el tamaño real de las imágenes.
+  layoutDiagramOverlays();
+  window.addEventListener('load', layoutDiagramOverlays);
+  window.addEventListener('resize', () => requestAnimationFrame(layoutDiagramOverlays));
   if (typeof ResizeObserver !== 'undefined' && stage) {
-    const wiringObserver = new ResizeObserver(drawControlWiring);
+    const wiringObserver = new ResizeObserver(layoutDiagramOverlays);
     wiringObserver.observe(stage);
   }
   Object.values(nodes).forEach((node) => {
-    if (node && !node.complete) node.addEventListener('load', drawControlWiring, { once: true });
+    if (node && !node.complete) node.addEventListener('load', layoutDiagramOverlays, { once: true });
   });
 
 

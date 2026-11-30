@@ -1,4 +1,4 @@
-.view-tone-slate   { --view-500: var(--color-slate-500);   --view-700: var(--color-slate-700);   --view-300: var(--color-slate-300); }
+.view-tone-blue    { --view-500: var(--color-blue-500);    --view-700: var(--color-blue-700);    --view-300: var(--color-blue-300); }
 .view-tone-cyan    { --view-500: var(--color-cyan-500);    --view-700: var(--color-cyan-700);    --view-300: var(--color-cyan-300); }
 .view-tone-indigo  { --view-500: var(--color-indigo-500);  --view-700: var(--color-indigo-700);  --view-300: var(--color-indigo-300); }
 .view-tone-emerald { --view-500: var(--color-emerald-500); --view-700: var(--color-emerald-700); --view-300: var(--color-emerald-300); }
@@ -10,6 +10,42 @@
 [class*="view-tone-"] { --view-accent: var(--view-700); }
 .dark [class*="view-tone-"] { --view-accent: var(--view-300); }
 .view-accent { color: var(--view-accent); }
+
+.workspace-hero {
+  --hero-wash: color-mix(in srgb, var(--view-500) 10%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  border-radius: 1.5rem;
+  background-image: linear-gradient(135deg, var(--hero-wash), transparent 70%);
+}
+.workspace-hero-intro {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+.workspace-hero-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: clamp(2.75rem, 7vw, 4rem);
+  height: clamp(2.75rem, 7vw, 4rem);
+  border-radius: .85rem;
+  color: var(--view-accent);
+  background: var(--hero-wash);
+  font-size: clamp(1.35rem, 3vw, 2rem);
+}
+.workspace-hero-extras { min-width: 0; max-width: 100%; }
+.workspace-hero[data-wide-extras] .workspace-hero-extras { flex: 1 1 17rem; max-width: min(100%, 30rem); }
+@media (max-width: 639px) {
+  .workspace-hero-intro { align-items: flex-start; }
+  .workspace-hero[data-wide-extras] .workspace-hero-extras { flex-basis: 100%; max-width: none; }
+}
 
 .workspace-nav-link {
   display: inline-flex;

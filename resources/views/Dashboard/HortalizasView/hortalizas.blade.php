@@ -25,62 +25,41 @@
     <div class="min-h-screen bg-slate-50 px-4 py-6 text-slate-800 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-200 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl space-y-6">
 
-            {{-- Hero --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="relative p-6 lg:p-8">
-                    <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/10 via-transparent to-cyan-500/10"></div>
-
-                    <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                        <div class="max-w-3xl">
-                            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                                <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
-                                Configuración activa del cultivo
-                            </div>
-
-                            <h1 class="text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                                Gestión de cultivos hidropónicos
-                            </h1>
-
-                            <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-                                Consulta los rangos óptimos configurados para cada hortaliza y selecciona el cultivo activo
-                                que será usado por las vistas de resumen, comparación e historial del sistema.
-                            </p>
-                        </div>
-
-                        <div class="grid gap-3 sm:min-w-[360px] sm:grid-cols-2">
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                                    Cultivos
-                                </p>
-                                <p class="mt-1 text-3xl font-black text-slate-900 dark:text-white">
-                                    {{ count($hortalizas) }}
-                                </p>
-                            </div>
-
-                            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
-                                    Activo
-                                </p>
-                                <p class="mt-1 truncate text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                                    {{ $selectedCrop->nombre ?? 'Ninguno' }}
-                                </p>
-                            </div>
-
-                            @if(auth()->user()->role === 'admin')
-                                <button id="openModal"
-                                    class="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-500 hover:shadow-xl hover:shadow-emerald-600/25">
-                                    <span>Cambiar cultivo activo</span>
-                                    <span class="text-lg">→</span>
-                                </button>
-                            @else
-                                <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm font-semibold text-slate-500 shadow-xs dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-400">
-                                    Solo los administradores pueden cambiar el cultivo activo.
-                                </div>
-                            @endif
-                        </div>
+            <x-workspace-hero tone="emerald" icon="ri-plant-line" :wide-extras="true"
+                title="Gestión de cultivos hidropónicos"
+                description="Consulta los rangos óptimos configurados para cada hortaliza y selecciona el cultivo activo que será usado por las vistas de resumen, comparación e historial del sistema.">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+                            Cultivos
+                        </p>
+                        <p class="mt-1 text-3xl font-black text-slate-900 dark:text-white">
+                            {{ count($hortalizas) }}
+                        </p>
                     </div>
+
+                    <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
+                            Activo
+                        </p>
+                        <p class="mt-1 truncate text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                            {{ $selectedCrop->nombre ?? 'Ninguno' }}
+                        </p>
+                    </div>
+
+                    @if(auth()->user()->role === 'admin')
+                        <button id="openModal"
+                            class="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-500 hover:shadow-xl hover:shadow-emerald-600/25">
+                            <span>Cambiar cultivo activo</span>
+                            <span class="text-lg">→</span>
+                        </button>
+                    @else
+                        <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm font-semibold text-slate-500 shadow-xs dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-400">
+                            Solo los administradores pueden cambiar el cultivo activo.
+                        </div>
+                    @endif
                 </div>
-            </section>
+            </x-workspace-hero>
 
             {{-- Lista de hortalizas --}}
             <section class="space-y-4">

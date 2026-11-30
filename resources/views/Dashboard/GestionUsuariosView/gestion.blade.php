@@ -34,67 +34,28 @@
     <div class="min-h-screen bg-slate-50 px-4 py-6 text-slate-800 dark:bg-slate-950 dark:text-slate-200 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl space-y-6">
 
-            {{-- Hero --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="relative p-6 lg:p-8">
-                    <div class="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-500/10"></div>
-
-                    <div class="relative grid gap-6 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
-                        <div>
-                            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300">
-                                <span class="h-2 w-2 animate-pulse rounded-full bg-violet-500"></span>
-                                Administración de accesos
+            <x-workspace-hero tone="violet" icon="ri-team-line" :wide-extras="true"
+                title="Control de usuarios del sistema"
+                description="Revisa usuarios registrados, solicitudes pendientes y cuentas suspendidas. Desde esta vista puedes aceptar, rechazar, suspender o reactivar usuarios según su estado actual.">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="flex items-center justify-between gap-4">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+                                    Acciones disponibles
+                                </p>
+                                <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
+                                    Las acciones cambian según el estado del usuario.
+                                </p>
                             </div>
 
-                            <h1 class="text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                                Control de usuarios del sistema
-                            </h1>
-
-                            <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-                                Revisa usuarios registrados, solicitudes pendientes y cuentas suspendidas. Desde esta vista
-                                puedes aceptar, rechazar, suspender o reactivar usuarios según su estado actual.
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {{-- <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                                    Usuarios
-                                </p>
-                                <p class="mt-1 text-3xl font-black text-slate-900 dark:text-white">
-                                    {{ $totalUsuarios }}
-                                </p>
-                            </div> --}}
-
-                            {{-- <div class="rounded-2xl border border-violet-200 bg-violet-50 p-4 shadow-xs dark:border-violet-500/30 dark:bg-violet-500/10">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">
-                                    Filtro
-                                </p>
-                                <p class="mt-1 truncate text-2xl font-black text-violet-700 dark:text-violet-300">
-                                    {{ $estadoActual === 'all' ? 'Todos' : $estadoActual }}
-                                </p>
-                            </div> --}}
-
-                            <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <div class="flex items-center justify-between gap-4">
-                                    <div>
-                                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                                            Acciones disponibles
-                                        </p>
-                                        <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                            Las acciones cambian según el estado del usuario.
-                                        </p>
-                                    </div>
-
-                                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                                        👥
-                                    </div>
-                                </div>
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                                👥
                             </div>
                         </div>
                     </div>
                 </div>
-            </section>
+            </x-workspace-hero>
 
             {{-- Tabla usuarios --}}
             <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">

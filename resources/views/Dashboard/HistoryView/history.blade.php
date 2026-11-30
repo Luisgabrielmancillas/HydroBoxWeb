@@ -40,68 +40,28 @@
     <div class="min-h-screen bg-slate-50 px-4 py-6 text-slate-800 dark:bg-slate-950 dark:text-slate-200 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl space-y-6">
 
-            {{-- Hero --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div class="relative p-6 lg:p-8">
-                    <div class="absolute inset-0 bg-gradient-to-br from-sky-500/10 via-transparent to-emerald-500/10"></div>
-
-                    <div class="relative grid gap-6 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
-                        <div>
-                            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
-                                <span class="h-2 w-2 animate-pulse rounded-full bg-sky-500"></span>
-                                Análisis histórico activo
-                            </div>
-
-                            <h1 class="text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                                Consulta histórica de sensores
-                            </h1>
-
-                            <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-                                Revisa el comportamiento de las mediciones registradas por el sistema hidropónico,
-                                filtra por sensor y periodo, consulta la tabla histórica y genera reportes PDF para
-                                análisis o respaldo.
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            {{-- <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+            <x-workspace-hero tone="sky" icon="ri-history-line" :wide-extras="true"
+                title="Consulta histórica de sensores"
+                description="Revisa el comportamiento de las mediciones registradas por el sistema hidropónico, filtra por sensor y periodo, consulta la tabla histórica y genera reportes PDF para análisis o respaldo.">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <div class="flex items-center justify-between gap-4">
+                            <div>
                                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                                    Vista
+                                    Actualización
                                 </p>
-                                <p class="mt-1 text-2xl font-black text-sky-600 dark:text-sky-300">
-                                    Historial
+                                <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
+                                    Gráficas y tabla se refrescan automáticamente cada 10 segundos.
                                 </p>
                             </div>
 
-                            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
-                                    Cultivo
-                                </p>
-                                <p class="mt-1 truncate text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                                    {{ $selectedCrop->nombre ?? 'Ninguno' }}
-                                </p>
-                            </div> --}}
-
-                            <div class="col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
-                                <div class="flex items-center justify-between gap-4">
-                                    <div>
-                                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                                            Actualización
-                                        </p>
-                                        <p class="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                            Gráficas y tabla se refrescan automáticamente cada 10 segundos.
-                                        </p>
-                                    </div>
-
-                                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                                        ↻
-                                    </div>
-                                </div>
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                                ↻
                             </div>
                         </div>
                     </div>
                 </div>
-            </section>
+            </x-workspace-hero>
 
             {{-- Gráficas --}}
             <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
