@@ -101,35 +101,52 @@ class AlertRepository
                 throw $this->lifecycleConflict('The alert was already acknowledged with another identity.');
             }
 
-            $now = now('UTC')->format('Y-m-d H:i:s.u');
-            $connection->table('alert_acknowledgements')->insert([
-                'acknowledgement_uuid' => (string) Str::uuid(),
-                'alert_id' => $alert->alert_id,
-                'idempotency_key' => $idempotencyKey,
-                'actor_type' => 'api_user',
-                'actor_key' => $actorUuid,
-                'acknowledged_by_user_id' => null,
-                'acknowledged_at' => $now,
-            ]);
-            $connection->table('alerts')->where('alert_id', $alert->alert_id)->update([
-                'status_key' => 'acknowledged',
-                'acknowledged_at' => $now,
-            ]);
-            $connection->table('alert_events')->insert([
-                'event_uuid' => (string) Str::uuid(),
-                'alert_id' => $alert->alert_id,
-                'event_key' => 'acknowledged',
-                'severity_key' => $alert->severity_key,
-                'reason_code' => 'USER_ACKNOWLEDGED',
-                'actor_type' => 'api_user',
-                'actor_key' => $actorUuid,
-                'actor_user_id' => null,
-                'correlation_uuid' => $alert->correlation_uuid,
-                'occurred_at' => $now,
-            ]);
+            $this->recordAcknowledgement($connection, $alert, $actorUuid, $idempotencyKey, now('UTC')->format('Y-m-d H:i:s.u'));
 
             return ['alert' => $this->find($alertUuid), 'idempotent_replay' => false];
         }, 3);
+    }
+
+    public function acknowledgeOpen(string $actorUuid): int
+    {
+        return $this->connection()->transaction(function (ConnectionInterface $connection) use ($actorUuid): int {
+            $open = $connection->table('alerts')->where('status_key', 'open')->orderBy('alert_id')->lockForUpdate()->get();
+            $at = now('UTC')->format('Y-m-d H:i:s.u');
+            foreach ($open as $alert) {
+                $this->recordAcknowledgement($connection, $alert, $actorUuid, (string) Str::uuid(), $at);
+            }
+
+            return $open->count();
+        });
+    }
+
+    private function recordAcknowledgement(ConnectionInterface $connection, object $alert, string $actorUuid, string $idempotencyKey, string $now): void
+    {
+        $connection->table('alert_acknowledgements')->insert([
+            'acknowledgement_uuid' => (string) Str::uuid(),
+            'alert_id' => $alert->alert_id,
+            'idempotency_key' => $idempotencyKey,
+            'actor_type' => 'api_user',
+            'actor_key' => $actorUuid,
+            'acknowledged_by_user_id' => null,
+            'acknowledged_at' => $now,
+        ]);
+        $connection->table('alerts')->where('alert_id', $alert->alert_id)->update([
+            'status_key' => 'acknowledged',
+            'acknowledged_at' => $now,
+        ]);
+        $connection->table('alert_events')->insert([
+            'event_uuid' => (string) Str::uuid(),
+            'alert_id' => $alert->alert_id,
+            'event_key' => 'acknowledged',
+            'severity_key' => $alert->severity_key,
+            'reason_code' => 'USER_ACKNOWLEDGED',
+            'actor_type' => 'api_user',
+            'actor_key' => $actorUuid,
+            'actor_user_id' => null,
+            'correlation_uuid' => $alert->correlation_uuid,
+            'occurred_at' => $now,
+        ]);
     }
 
     public function find(string $alertUuid): ?array

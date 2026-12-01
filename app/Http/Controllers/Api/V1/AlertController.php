@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiV1Response;
 use App\Models\User;
 use App\Repositories\Core\AlertRepository;
+use App\Services\AcknowledgeOpenAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -72,5 +73,19 @@ class AlertController extends Controller
         );
 
         return ApiV1Response::success($request, $result['alert'], 201);
+    }
+
+    public function acknowledgeOpen(Request $request, string $site_key, AcknowledgeOpenAlerts $action): JsonResponse
+    {
+        $key = (string) $request->header('Idempotency-Key');
+        if (! Str::isUuid($key)) {
+            return ApiV1Response::problem($request, 422, 'request.validation_failed', 'Validation failed', 'Idempotency-Key must be a UUID.');
+        }
+        $principal = $request->user();
+        if (! $principal instanceof User || ! Str::isUuid($principal->api_uuid)) {
+            return ApiV1Response::problem($request, 403, 'authorization.scope_denied', 'Scope denied', 'The authenticated principal has no portable API identity.');
+        }
+
+        return $action->execute($request, $site_key, $key);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\ApiV1Exception;
 use App\Repositories\Core\AlertRepository;
+use App\Services\AcknowledgeOpenAlerts;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,9 +29,11 @@ final class AlertViewController extends Controller
         $cursor = $query['cursor'] ?? null;
         $filters = array_filter(array_intersect_key($query, self::FILTERS));
         $unavailable = false;
+        $openCount = null;
 
         try {
             $page = $this->alerts->page(20, $cursor, $filters['status_key'] ?? null, $filters['severity'] ?? null);
+            $openCount = $this->alerts->openCount();
         } catch (ApiV1Exception $exception) {
             abort($exception->status, 'El enlace de paginación de alertas ya no es válido.');
         } catch (QueryException $exception) {
@@ -45,6 +48,7 @@ final class AlertViewController extends Controller
             'firstPage' => $cursor === null,
             'filters' => $filters,
             'unavailable' => $unavailable,
+            'openCount' => $openCount,
         ], $unavailable ? 503 : 200)->header('Cache-Control', 'private, no-store');
     }
 
@@ -71,6 +75,20 @@ final class AlertViewController extends Controller
         }
 
         return $redirect->with('success', 'Alerta confirmada.');
+    }
+
+    public function acknowledgeOpen(Request $request, AcknowledgeOpenAlerts $action): RedirectResponse
+    {
+        $filters = array_filter($this->validatedQuery($request));
+        $key = $request->validate(['idempotency_key' => ['required', 'uuid']])['idempotency_key'];
+        $count = $action->execute($request, config('hydrobox.core_site_key'), $key)->getData()->data->acknowledged_count;
+        $message = match ($count) {
+            0 => 'No quedan alertas abiertas por marcar.',
+            1 => 'Se marcó una alerta como leída.',
+            default => "Se marcaron {$count} alertas como leídas.",
+        };
+
+        return redirect()->route('alerts.index', $filters)->with('success', $message);
     }
 
     private function validatedQuery(Request $request, array $extra = []): array

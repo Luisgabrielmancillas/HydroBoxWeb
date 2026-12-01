@@ -140,6 +140,8 @@ Route::prefix('v1/sites/{site_key}')
 
         Route::get('/alerts', [AlertController::class, 'index'])
             ->middleware(['throttle:api-read', 'api.v1.access:alert:read']);
+        Route::post('/alerts/acknowledgements', [AlertController::class, 'acknowledgeOpen'])
+            ->middleware(['throttle:api-write', 'api.v1.access:alert:acknowledge']);
         Route::post('/alerts/{alert_uuid}/acknowledgements', [AlertController::class, 'acknowledge'])
             ->middleware(['throttle:api-write', 'api.v1.access:alert:acknowledge']);
 

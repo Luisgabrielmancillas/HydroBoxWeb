@@ -9,7 +9,24 @@
         <div class="mx-auto max-w-7xl space-y-5">
             <x-workspace-hero title="Alertas del sistema" icon="ri-notification-3-line" tone="rose"
                 description="Consulta los incidentes del cultivo y confirma los que ya revisaste. El sistema conserva el historial y registra cuándo se resuelve cada alerta.">
-                <a href="{{ route('alerts.index', $filters) }}" class="{{ $action }}"><i class="ri-refresh-line" aria-hidden="true"></i> Actualizar</a>
+                <div class="flex flex-wrap items-center gap-2">
+                    @if (!$unavailable)
+                        <span class="rounded-full bg-rose-100 px-3 py-1.5 text-sm font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+                            {{ $openCount }} {{ $openCount === 1 ? 'abierta' : 'abiertas' }}
+                        </span>
+                    @endif
+                    <a href="{{ route('alerts.index', $filters) }}" class="{{ $action }}"><i class="ri-refresh-line" aria-hidden="true"></i> Actualizar</a>
+                    @if ($openCount > 0)
+                        @can('acknowledge-alerts')
+                            <form method="post" action="{{ route('alerts.acknowledge-open', $filters) }}"
+                                onsubmit="return confirm('¿Marcar todas las alertas abiertas como leídas, incluidas las que quedan fuera de los filtros actuales?')">
+                                @csrf
+                                <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
+                                <button type="submit" class="{{ $action }}"><i class="ri-check-double-line" aria-hidden="true"></i> Marcar todas como leídas</button>
+                            </form>
+                        @endcan
+                    @endif
+                </div>
             </x-workspace-hero>
 
             @if ($unavailable)

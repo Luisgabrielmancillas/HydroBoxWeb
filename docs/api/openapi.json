@@ -943,6 +943,41 @@
         }
       }
     },
+    "/api/v1/sites/{site_key}/alerts/acknowledgements": {
+      "post": {
+        "tags": ["Alerts"],
+        "operationId": "acknowledgeOpenAlerts",
+        "x-required-scopes": ["alert:acknowledge"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledges the site's currently open alerts and replays the result for the same key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["acknowledged_count"],
+                      "properties": { "acknowledged_count": { "type": "integer", "minimum": 0 } }
+                    },
+                    "meta": { "$ref": "#/components/schemas/Meta" }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
     "/api/v1/sites/{site_key}/alerts/{alert_uuid}/acknowledgements": {
       "post": {
         "tags": ["Alerts"],

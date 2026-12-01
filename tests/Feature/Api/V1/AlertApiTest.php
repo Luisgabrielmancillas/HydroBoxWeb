@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function () {
@@ -224,5 +225,52 @@ it('requires an authenticated site member for the Web alert list, badge and ackn
     $this->get('/alertas')->assertForbidden();
     $this->getJson('/alertas/abiertas')->assertForbidden();
     $this->postJson($url, $payload)->assertForbidden();
+    expect(DB::table('alert_acknowledgements')->count())->toBe(0);
+});
+
+it('marks 37 open alerts in one operation across Web and API and does not consume future alerts on replay', function () {
+    $user = authorizeAlertApi();
+    $seed = (array) DB::table('alerts')->where('alert_id', 1)->first();
+    unset($seed['alert_id']);
+    $copy = function (int $index) use ($seed): void {
+        DB::table('alerts')->insert([
+            'alert_uuid' => (string) Str::uuid(),
+            'dedupe_key' => 'batch:'.$index,
+            'active_dedupe_key' => 'batch:'.$index,
+        ] + $seed);
+    };
+    for ($index = 1; $index <= 36; $index++) {
+        $copy($index);
+    }
+
+    $this->actingAs($user, 'web');
+    $this->get('/alertas?status_key=resolved')->assertOk()->assertSee('37 abiertas')->assertSee('Marcar todas como leídas');
+    $key = '97777777-7777-4777-8777-777777777777';
+    $this->post('/alertas/confirmar?status_key=resolved', ['idempotency_key' => $key])
+        ->assertRedirect('/alertas?status_key=resolved')
+        ->assertSessionHas('success', 'Se marcaron 37 alertas como leídas.');
+    $this->getJson('/alertas/abiertas')->assertExactJson(['open' => 0]);
+    expect(DB::table('alerts')->where('status_key', 'resolved')->count())->toBe(1)
+        ->and(DB::table('alert_acknowledgements')->where('actor_key', $user->api_uuid)->count())->toBe(37)
+        ->and(DB::table('alert_events')->where('event_key', 'acknowledged')->count())->toBe(37);
+
+    $copy(37);
+    Sanctum::actingAs($user, ['alert:read', 'alert:acknowledge']);
+    $site = '/api/v1/sites/university-lab/alerts';
+    $this->postJson($site.'/acknowledgements', [], ['Idempotency-Key' => $key])
+        ->assertOk()->assertJsonPath('data.acknowledged_count', 37);
+    $this->getJson($site.'?status_key=open')->assertOk()->assertJsonCount(1, 'data');
+    $this->postJson($site.'/acknowledgements', [], ['Idempotency-Key' => '98888888-8888-4888-8888-888888888888'])
+        ->assertOk()->assertJsonPath('data.acknowledged_count', 1);
+    $this->getJson($site.'?status_key=open')->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('protects acknowledgement in bulk with the same membership and scope rules', function () {
+    $key = '99999999-9999-4999-8999-999999999999';
+    $this->actingAs(User::factory()->create(), 'web');
+    $this->post('/alertas/confirmar', ['idempotency_key' => $key])->assertForbidden();
+
+    authorizeAlertApi(['alert:read']);
+    $this->postJson('/api/v1/sites/university-lab/alerts/acknowledgements', [], ['Idempotency-Key' => $key])->assertForbidden();
     expect(DB::table('alert_acknowledgements')->count())->toBe(0);
 });

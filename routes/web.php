@@ -56,6 +56,8 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
         Route::get('/', [AlertViewController::class, 'index'])->middleware('can:view-alerts')->name('index');
         Route::get('/abiertas', [AlertViewController::class, 'openCount'])
             ->middleware(['can:view-alerts', 'throttle:web-utility'])->name('open-count');
+        Route::post('/confirmar', [AlertViewController::class, 'acknowledgeOpen'])
+            ->middleware(['can:acknowledge-alerts', 'throttle:api-write'])->name('acknowledge-open');
         Route::post('/{uuid}/confirmar', [AlertViewController::class, 'acknowledge'])->whereUuid('uuid')
             ->middleware(['can:acknowledge-alerts', 'throttle:api-write'])->name('acknowledge');
     });
