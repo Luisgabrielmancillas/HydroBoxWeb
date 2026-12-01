@@ -6,6 +6,7 @@
 .view-tone-teal    { --view-500: var(--color-teal-500);    --view-700: var(--color-teal-700);    --view-300: var(--color-teal-300); }
 .view-tone-orange  { --view-500: var(--color-orange-500);  --view-700: var(--color-orange-700);  --view-300: var(--color-orange-300); }
 .view-tone-violet  { --view-500: var(--color-violet-500);  --view-700: var(--color-violet-700);  --view-300: var(--color-violet-300); }
+.view-tone-rose    { --view-500: var(--color-rose-500);    --view-700: var(--color-rose-700);    --view-300: var(--color-rose-300); }
 
 [class*="view-tone-"] { --view-accent: var(--view-700); }
 .dark [class*="view-tone-"] { --view-accent: var(--view-300); }

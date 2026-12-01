@@ -15,6 +15,11 @@ class AlertRepository
         return DB::connection(config('hydrobox.core_connection'));
     }
 
+    public function openCount(): int
+    {
+        return $this->connection()->table('alerts')->where('status_key', 'open')->count();
+    }
+
     public function page(int $limit, ?string $cursor, ?string $status, ?string $severity): array
     {
         $decoded = CursorCodec::decode($cursor);

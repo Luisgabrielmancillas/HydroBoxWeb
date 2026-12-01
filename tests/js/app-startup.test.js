@@ -13,11 +13,13 @@ for (const readyState of ['loading', 'complete']) {
     test(`native ESM camera exports do not abort menus and theme at ${readyState}`, () => {
         let alpineStarted = false;
         let themeStarted = false;
+        let alertsStarted = false;
         const handlers = new Map();
         const context = {
             window: {}, cameraMediaSecurity,
             Alpine: { start() { alpineStarted = true; } },
             initializeThemeToggle() { themeStarted = true; },
+            initializeAlertBadge() { alertsStarted = true; },
             document: {
                 readyState, getElementById() { return null; }, querySelectorAll() { return []; },
                 addEventListener(name, handler) { handlers.set(name, handler); },
@@ -27,6 +29,7 @@ for (const readyState of ['loading', 'complete']) {
         if (readyState === 'loading') handlers.get('DOMContentLoaded')();
         assert.equal(alpineStarted, true);
         assert.equal(themeStarted, true);
+        assert.equal(alertsStarted, true);
         assert.equal(Object.isFrozen(context.window.HydroBoxCameraMedia), true);
         for (const [key, value] of Object.entries(cameraMediaSecurity)) {
             assert.equal(context.window.HydroBoxCameraMedia[key], value);

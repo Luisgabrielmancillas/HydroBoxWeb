@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -110,7 +111,7 @@ class AppServiceProvider extends ServiceProvider
     {
         User::observe(UserSecurityObserver::class);
 
-        Gate::define('view-smart-rules', function (User $user): bool {
+        $canAccessCoreSite = function (User $user): bool {
             $site = config('hydrobox.core_site_key');
 
             return config('hydrobox.web_domain_source') === 'core'
@@ -121,7 +122,11 @@ class AppServiceProvider extends ServiceProvider
                     ->where('site_key', $site)
                     ->where('is_active', true)
                     ->exists();
-        });
+        };
+        Gate::define('view-smart-rules', $canAccessCoreSite);
+        Gate::define('view-alerts', $canAccessCoreSite);
+        Gate::define('acknowledge-alerts', fn (User $user): bool => Gate::forUser($user)->allows('view-alerts')
+            && is_string($user->api_uuid) && Str::isUuid($user->api_uuid));
         Gate::define('manage-automation-definitions', fn (User $user): bool => $user->isAdmin() && Gate::forUser($user)->allows('view-smart-rules'));
 
         RateLimiter::for('api-auth', function (Request $request): Limit {

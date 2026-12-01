@@ -3,6 +3,7 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import * as cameraMediaSecurity from './camera-media-security';
 import { initializeThemeToggle } from './theme-toggle';
+import { initializeAlertBadge } from './alert-badge';
 import './scada-definitions';
 
 // A native ES module namespace cannot be frozen (Vite dev serves native ESM).
@@ -17,10 +18,14 @@ Alpine.start();
 // Año en footer (opcional)
 document.getElementById('y') && (document.getElementById('y').textContent = new Date().getFullYear());
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initializeThemeToggle, { once: true });
-} else {
+function initializeLayout() {
     initializeThemeToggle();
+    initializeAlertBadge();
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeLayout, { once: true });
+} else {
+    initializeLayout();
 }
 
 (function () {

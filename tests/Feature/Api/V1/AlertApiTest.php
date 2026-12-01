@@ -166,3 +166,63 @@ it('enforces alert scopes and validates acknowledgement identity', function () {
     $this->getJson('/api/v1/sites/university-lab/alerts?severity=urgent')
         ->assertUnprocessable()->assertJsonPath('code', 'request.validation_failed');
 });
+
+it('shows durable alerts in Web and filters by state and severity', function () {
+    $user = authorizeAlertApi();
+    $this->actingAs($user, 'web');
+
+    $this->get('/alertas')
+        ->assertOk()
+        ->assertSee('Alertas del sistema')
+        ->assertSee('El equipo principal dejó de responder')
+        ->assertSee('Lectura sin actualizar')
+        ->assertSee('Confirmar alerta')
+        ->assertDontSee('btn-notificaciones');
+    $this->get('/alertas?status_key=resolved&severity=warning')
+        ->assertOk()
+        ->assertSee('pH del agua')
+        ->assertDontSee('Confirmar alerta')
+        ->assertDontSee('El equipo principal dejó de responder');
+    $this->get('/alertas?cursor=invalid')->assertUnprocessable();
+    $this->get('/alertas?severity=urgent')->assertUnprocessable();
+});
+
+it('confirms an alert in Web and exposes the same durable state to API clients', function (string $role) {
+    $user = authorizeAlertApi(role: $role);
+    $this->actingAs($user, 'web');
+    $this->getJson('/alertas/abiertas')->assertOk()->assertExactJson(['open' => 1]);
+
+    $uuid = '11111111-1111-4111-8111-111111111111';
+    $payload = ['idempotency_key' => 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'];
+    $url = "/alertas/{$uuid}/confirmar?severity=critical";
+    for ($attempt = 0; $attempt < 2; $attempt++) {
+        $this->post($url, $payload)
+            ->assertRedirect('/alertas?severity=critical')
+            ->assertSessionHas('success', 'Alerta confirmada.');
+    }
+
+    $this->getJson('/alertas/abiertas')->assertOk()->assertExactJson(['open' => 0]);
+    $this->get('/alertas?status_key=acknowledged')->assertOk()->assertSee('Confirmada')->assertDontSee('Confirmar alerta');
+    $this->post('/alertas/22222222-2222-4222-8222-222222222222/confirmar', $payload)->assertSessionHas('error');
+
+    Sanctum::actingAs($user, ['alert:read']);
+    $this->getJson('/api/v1/sites/university-lab/alerts?status_key=acknowledged')
+        ->assertOk()->assertJsonPath('data.0.alert_uuid', $uuid);
+    expect(DB::table('alert_acknowledgements')->count())->toBe(1)
+        ->and(DB::table('alert_acknowledgements')->value('actor_key'))->toBe($user->api_uuid)
+        ->and(DB::table('alert_events')->count())->toBe(1);
+})->with(['admin', 'usuario']);
+
+it('requires an authenticated site member for the Web alert list, badge and acknowledgement', function () {
+    $url = '/alertas/11111111-1111-4111-8111-111111111111/confirmar';
+    $payload = ['idempotency_key' => 'ffffffff-ffff-4fff-8fff-ffffffffffff'];
+    $this->get('/alertas')->assertRedirect(route('login'));
+    $this->getJson('/alertas/abiertas')->assertUnauthorized();
+    $this->postJson($url, $payload)->assertUnauthorized();
+
+    $this->actingAs(User::factory()->create(['role' => 'admin']), 'web');
+    $this->get('/alertas')->assertForbidden();
+    $this->getJson('/alertas/abiertas')->assertForbidden();
+    $this->postJson($url, $payload)->assertForbidden();
+    expect(DB::table('alert_acknowledgements')->count())->toBe(0);
+});

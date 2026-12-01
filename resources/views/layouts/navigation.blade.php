@@ -4,6 +4,7 @@
     @php
         $user = auth()->user();
         $homeRoute = $user ? route('scada.index') : route('landing');
+        $canViewAlerts = $user?->can('view-alerts');
         $items = [
             ['route' => 'scada.index', 'tone' => 'blue', 'icon' => 'ri-dashboard-3-line', 'label' => 'SCADA'],
             ['route' => 'dashboard', 'tone' => 'cyan', 'icon' => 'ri-home-4-line', 'label' => 'Resumen'],
@@ -36,24 +37,9 @@
         <!-- Acciones de escritorio -->
         <div class="relative hidden shrink-0 items-center gap-2 xl:flex">
             @auth
-            <!-- Notificaciones -->
-            <div class="relative" id="noti-container">
-                <button id="btn-notificaciones" type="button" aria-label="Notificaciones"
-                        class="relative flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700
-                               text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
-                    <i class="ri-notification-3-line text-lg"></i>
-                    <span id="noti-count"
-                          class="hidden absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">0</span>
-                </button>
-
-                <!-- Menú desplegable de notificaciones -->
-                <div id="noti-menu"
-                     class="hidden absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-2 z-50">
-                    <p class="text-sm text-gray-500 dark:text-gray-400 text-center py-2">No hay notificaciones</p>
-                </div>
-            </div>
-
-
+            @if ($canViewAlerts)
+                <x-alerts-nav-link />
+            @endif
             <x-theme-toggle />
             <x-dropdown align="right" width="48">
                 <x-slot name="trigger">
@@ -85,6 +71,9 @@
 
         <!-- Botón menú móvil -->
         <div class="flex shrink-0 items-center gap-2 xl:hidden">
+            @if ($canViewAlerts)
+                <x-alerts-nav-link />
+            @endif
             <x-theme-toggle />
             <button type="button" @click="open = !open" aria-label="Abrir menú de navegación"
                     :aria-expanded="open.toString()" aria-controls="responsive-navigation"
