@@ -2,6 +2,26 @@
 
 use Illuminate\Support\Str;
 
+$coreConnection = [
+    'driver' => 'mariadb',
+    'host' => env('HYDROBOX_CORE_DB_HOST', '127.0.0.1'),
+    'port' => env('HYDROBOX_CORE_DB_PORT', '3306'),
+    'database' => env('HYDROBOX_CORE_DB_DATABASE', 'hydrobox'),
+    'username' => env('HYDROBOX_CORE_DB_USERNAME', 'hydro'),
+    'password' => env('HYDROBOX_CORE_DB_PASSWORD', ''),
+    'unix_socket' => env('HYDROBOX_CORE_DB_SOCKET', ''),
+    'charset' => 'utf8mb4',
+    'collation' => 'utf8mb4_unicode_ci',
+    'prefix' => '',
+    'prefix_indexes' => true,
+    'strict' => true,
+    'engine' => null,
+    'ssl_ca' => env('HYDROBOX_CORE_DB_SSL_CA'),
+    'options' => extension_loaded('pdo_mysql') ? array_filter([
+        PDO::MYSQL_ATTR_SSL_CA => env('HYDROBOX_CORE_DB_SSL_CA'),
+    ]) : [],
+];
+
 return [
 
     /*
@@ -66,6 +86,7 @@ return [
                 'NO_ENGINE_SUBSTITUTION',
             ],
             'engine' => null,
+            'ssl_ca' => env('MYSQL_ATTR_SSL_CA'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
@@ -86,10 +107,19 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            'ssl_ca' => env('MYSQL_ATTR_SSL_CA'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
+
+        // HydroBox Core v10 is owned by Desktop/database and installed through
+        // its SQL scripts. Laravel consumes it; it does not migrate a copy.
+        'hydrobox_core' => $coreConnection,
+
+        // Opt-in: Laravel and Core share one MariaDB database. Keep Laravel's
+        // users/relations distinct from Core's existing users and foreign keys.
+        'hydrobox_web' => [...$coreConnection, 'prefix' => 'web_'],
 
         'pgsql' => [
             'driver' => 'pgsql',

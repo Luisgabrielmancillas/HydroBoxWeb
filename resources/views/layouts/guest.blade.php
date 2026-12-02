@@ -43,7 +43,7 @@
         <div class="fixed left-4 top-4 z-50">
             <a href="/"
                class="inline-flex items-center gap-2 rounded-xl border border-gray-300/60 dark:border-gray-700/60
-                      bg-white/80 dark:bg-gray-800/80 backdrop-blur px-3 py-2 text-xs font-medium
+                      bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm px-3 py-2 text-xs font-medium
                       text-gray-700 dark:text-gray-200 hover:bg-white/90 dark:hover:bg-gray-800 transition"
                aria-label="Volver al inicio">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -65,7 +65,7 @@
             </a>
 
             <!-- Card -->
-            <div class="mb-10 w-full sm:max-w-md bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm shadow-xl sm:rounded-2xl p-6 sm:p-8 border border-gray-200/60 dark:border-gray-700/60">
+            <div class="mb-10 w-full sm:max-w-md bg-white/90 dark:bg-gray-800/90 backdrop-blur-xs shadow-xl sm:rounded-2xl p-6 sm:p-8 border border-gray-200/60 dark:border-gray-700/60">
                 {{ $slot }}
             </div>
         </div>

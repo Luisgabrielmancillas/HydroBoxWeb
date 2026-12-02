@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-600 dark:text-emerald-400">
+                <p class="text-xs font-semibold uppercase tracking-[0.25em] view-tone-emerald view-accent">
                     HydroBox
                 </p>
                 <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -10,7 +10,7 @@
                 </h2>
             </div>
 
-            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <span class="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                 Hortaliza seleccionada:
                 @if(!empty($selectedCrop))
@@ -25,62 +25,41 @@
     <div class="min-h-screen bg-slate-50 px-4 py-6 text-slate-800 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-200 sm:px-6 lg:px-8">
         <div class="mx-auto max-w-7xl space-y-6">
 
-            {{-- Hero --}}
-            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                <div class="relative p-6 lg:p-8">
-                    <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/10 via-transparent to-cyan-500/10"></div>
-
-                    <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                        <div class="max-w-3xl">
-                            <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                                <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
-                                Configuración activa del cultivo
-                            </div>
-
-                            <h1 class="text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl">
-                                Gestión de cultivos hidropónicos
-                            </h1>
-
-                            <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
-                                Consulta los rangos óptimos configurados para cada hortaliza y selecciona el cultivo activo
-                                que será usado por las vistas de resumen, comparación e historial del sistema.
-                            </p>
-                        </div>
-
-                        <div class="grid gap-3 sm:min-w-[360px] sm:grid-cols-2">
-                            <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/80">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                                    Cultivos
-                                </p>
-                                <p class="mt-1 text-3xl font-black text-slate-900 dark:text-white">
-                                    {{ count($hortalizas) }}
-                                </p>
-                            </div>
-
-                            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                                <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
-                                    Activo
-                                </p>
-                                <p class="mt-1 truncate text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                                    {{ $selectedCrop->nombre ?? 'Ninguno' }}
-                                </p>
-                            </div>
-
-                            @if(auth()->user()->role === 'admin')
-                                <button id="openModal"
-                                    class="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-500 hover:shadow-xl hover:shadow-emerald-600/25">
-                                    <span>Cambiar cultivo activo</span>
-                                    <span class="text-lg">→</span>
-                                </button>
-                            @else
-                                <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm font-semibold text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-400">
-                                    Solo los administradores pueden cambiar el cultivo activo.
-                                </div>
-                            @endif
-                        </div>
+            <x-workspace-hero tone="emerald" icon="ri-plant-line" :wide-extras="true"
+                title="Gestión de cultivos hidropónicos"
+                description="Consulta los rangos óptimos configurados para cada hortaliza y selecciona el cultivo activo que será usado por las vistas de resumen, comparación e historial del sistema.">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/80">
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
+                            Cultivos
+                        </p>
+                        <p class="mt-1 text-3xl font-black text-slate-900 dark:text-white">
+                            {{ count($hortalizas) }}
+                        </p>
                     </div>
+
+                    <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
+                            Activo
+                        </p>
+                        <p class="mt-1 truncate text-2xl font-black text-emerald-700 dark:text-emerald-300">
+                            {{ $selectedCrop->nombre ?? 'Ninguno' }}
+                        </p>
+                    </div>
+
+                    @if(auth()->user()->role === 'admin')
+                        <button id="openModal"
+                            class="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-500 hover:shadow-xl hover:shadow-emerald-600/25">
+                            <span>Cambiar cultivo activo</span>
+                            <span class="text-lg">→</span>
+                        </button>
+                    @else
+                        <div class="sm:col-span-2 rounded-2xl border border-slate-200 bg-white/80 p-4 text-sm font-semibold text-slate-500 shadow-xs dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-400">
+                            Solo los administradores pueden cambiar el cultivo activo.
+                        </div>
+                    @endif
                 </div>
-            </section>
+            </x-workspace-hero>
 
             {{-- Lista de hortalizas --}}
             <section class="space-y-4">
@@ -102,7 +81,7 @@
                             $iconPath = asset('images/' . ($icons[$nombre] ?? 'lechuga.png'));
                         @endphp
 
-                        <article class="overflow-hidden rounded-3xl border bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900
+                        <article class="overflow-hidden rounded-3xl border bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900
                             {{ $hortaliza->seleccion
                                 ? 'border-emerald-300 ring-1 ring-emerald-200 dark:border-emerald-500/40 dark:ring-emerald-500/20'
                                 : 'border-slate-200 dark:border-slate-800' }}">
@@ -140,8 +119,8 @@
 
                                 <button
                                     type="button"
-                                    onclick="toggleRangos({{ $hortaliza->id_hortaliza }})"
-                                    id="icono-{{ $hortaliza->id_hortaliza }}"
+                                    onclick="toggleRangos(@js($hortaliza->value))"
+                                    id="icono-{{ $hortaliza->value }}"
                                     class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-500 transition duration-300 hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-emerald-500/50 dark:hover:text-emerald-300"
                                     aria-label="Mostrar rangos de {{ $hortaliza->nombre }}">
                                     <svg xmlns="http://www.w3.org/2000/svg"
@@ -155,7 +134,7 @@
                                 </button>
                             </div>
 
-                            <div id="rangos-{{ $hortaliza->id_hortaliza }}" class="hidden border-t border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-950/40 sm:p-6">
+                            <div id="rangos-{{ $hortaliza->value }}" class="hidden border-t border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-950/40 sm:p-6">
                                 <div class="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                                     <div>
                                         <h5 class="text-base font-black text-slate-900 dark:text-white">
@@ -177,8 +156,8 @@
                                             @php
                                                 $nombreSensor = strtolower(trim($config->sensore->nombre));
 
-                                                $unidad = '';
-                                                if (str_contains($nombreSensor, 'temperatura')) $unidad = '°C';
+                                                $unidad = $config->unit_symbol ?? '';
+                                                if (!$unidad && str_contains($nombreSensor, 'temperatura')) $unidad = '°C';
                                                 elseif (str_contains($nombreSensor, 'ph')) $unidad = 'pH';
                                                 elseif (str_contains($nombreSensor, 'orp')) $unidad = 'mV';
                                                 elseif (str_contains($nombreSensor, 'conductividad')) $unidad = 'µS/cm';
@@ -189,7 +168,7 @@
                                                 elseif (str_contains($nombreSensor, 'luminosidad')) $unidad = 'lux';
                                             @endphp
 
-                                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                                            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                                                 <div class="flex items-start justify-between gap-3">
                                                     <div>
                                                         <p class="text-sm font-black text-slate-900 dark:text-white">
@@ -241,7 +220,7 @@
     @if(auth()->user()->role === 'admin')
         {{-- Modal cambio de cultivo --}}
         <div id="modal"
-             class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+             class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
 
             <div class="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
                 <div class="border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
@@ -254,7 +233,7 @@
                                 Selecciona una hortaliza
                             </h4>
                             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                El cultivo seleccionado actualizará los rangos usados por el sistema.
+                                Cambiar de cultivo cerrará el ciclo activo e iniciará uno nuevo. Elegir el cultivo actual no crea otro ciclo.
                             </p>
                         </div>
 
@@ -276,8 +255,8 @@
                                 $iconPath = asset('images/' . ($icons[$nombre] ?? 'lechuga.png'));
                             @endphp
 
-                            <button name="id_hortaliza"
-                                    value="{{ $hortaliza->id_hortaliza }}"
+                            <button name="crop"
+                                    value="{{ $hortaliza->value }}"
                                     class="group flex items-center gap-3 rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-md
                                     {{ $hortaliza->seleccion
                                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20'
@@ -352,14 +331,14 @@
     </script>
 
     <script>
-        let currentSelected = {{ $selectedCrop->id_hortaliza ?? 0 }};
+        let currentSelected = @js($selectedCrop->value ?? null);
 
         setInterval(async () => {
             try {
-                const response = await fetch("/hortalizas/seleccion-actual");
+                const response = await fetch(@js(route('hortalizas.current')));
                 const data = await response.json();
 
-                const newSelected = data?.id_hortaliza ?? 0;
+                const newSelected = data?.value ?? null;
 
                 if (newSelected !== currentSelected) {
                     location.reload();

@@ -1,0 +1,2971 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "HydroBox Central API",
+    "version": "1.0.0-draft",
+    "description": "Accepted additive API contract. It does not describe the unversioned legacy routes or imply that v1 endpoints are implemented."
+  },
+  "x-hydrobox-status": "ACCEPTED_DESIGN_ONLY",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same-origin server; deployment host remains environment-specific"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    { "name": "Health" },
+    { "name": "Auth" },
+    { "name": "Profile" },
+    { "name": "Users" },
+    { "name": "Catalogs" },
+    { "name": "Cycles" },
+    { "name": "Telemetry" },
+    { "name": "Commands" },
+    { "name": "Dosing" },
+    { "name": "Automation" },
+    { "name": "Alerts" },
+    { "name": "Camera" },
+    { "name": "Sync" }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": ["Health"],
+        "operationId": "getHealth",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Process is alive; no dependency or secret details are exposed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthEnvelope" }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/auth/token": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "issueToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TokenRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Short-lived access token and rotating refresh token",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "refreshToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RefreshTokenRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Both tokens are rotated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TokenEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "operationId": "revokeCurrentTokenFamily",
+        "x-required-scopes": ["profile:read"],
+        "responses": {
+          "204": { "description": "Current token family revoked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": ["Auth"],
+        "operationId": "getCurrentPrincipal",
+        "x-required-scopes": ["profile:read"],
+        "responses": {
+          "200": {
+            "description": "Authenticated principal",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PrincipalEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/users": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }],
+      "get": {
+        "tags": ["Users"], "operationId": "listSiteAccounts", "x-required-scopes": ["user:read"],
+        "description": "Administrator only. Excludes the actor and all accounts with any foreign-site membership, including inactive membership. Includes local accounts and unprovisioned requested accounts. Ordered by UUID, keyset pages are not a frozen snapshot. Signed cursors are bound to actor, site and filters; responses are no-store.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/Cursor" },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 100 }, "description": "Name or email substring search; SQL LIKE wildcards are supported." },
+          { "name": "role_key", "in": "query", "schema": { "type": "string", "enum": ["administrator", "operator"] } },
+          { "name": "status_key", "in": "query", "schema": { "type": "string", "enum": ["active", "inactive", "requested"] } }
+        ],
+        "responses": {
+          "200": { "description": "Bounded account page", "content": { "application/json": { "schema": { "type": "object", "required": ["data", "meta"], "properties": { "data": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/ManagedAccount" } }, "meta": { "$ref": "#/components/schemas/Meta" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["Users"], "operationId": "createSiteAccount", "x-required-scopes": ["user:write"],
+        "description": "Administrator creates an active operator or administrator plus explicit site membership atomically on the authentication DB. Existing emails are never linked, activated or adopted. Supply legacy name OR explicit first_name/surnames. Password uses the same server-side rules as own profile; no credential in receipts/logs. Operation key is scoped to actor+site. ANY resubmission of an already completed key returns 409 account.creation_already_completed and Location (subject to current visibility), never validates/applies a replacement password, replays a success body or creates another account. Read Location to reconcile; it cannot prove which password is current. No automatic write retry. This deliberately does not use the Core request-body fingerprint journal.",
+        "parameters": [{ "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" }, "description": "One creation operation UUID. A completed key always returns 409 and Location; not a success-body replay." }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountCreate" } } } },
+        "responses": {
+          "201": { "description": "Account and grant created", "headers": { "Location": { "schema": { "type": "string" } }, "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
+          "409": { "description": "Creation already completed. Location identifies the currently visible account; no credential replay.", "headers": { "Location": { "schema": { "type": "string" } } }, "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/users/{user_uuid}": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "name": "user_uuid", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+      "get": {
+        "tags": ["Users"], "operationId": "getSiteAccount", "x-required-scopes": ["user:read"],
+        "description": "Administrator reads another visible account. Same site boundary as list, no-store. ETag is resource-bound and required by administrative writes.",
+        "responses": {
+          "200": { "description": "Visible account", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "patch": {
+        "tags": ["Users"], "operationId": "updateSiteAccount", "x-required-scopes": ["user:write"],
+        "description": "Administrator edits another visible account's personal data and/or active/inactive status. Strong UUID/version precondition checked under lock before payload validation. No role, UUID, password or membership selector edits. Partial data retain omitted fields; shared own-profile rules preserve structured names and clear email verification when changed. Activation/approval explicitly grants the configured site in the same auth transaction; requested cannot be assigned as a new status. Logical deactivation preserves identity/history and revokes target API families/camera grants. One save, including composed profile/status changes; access-only activation also advances version. Self/foreign accounts are not found. No automatic write retry.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountPatch" } } } },
+        "responses": {
+          "200": { "description": "Account changes committed", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedAccountEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "delete": {
+        "tags": ["Users"], "operationId": "deactivateSiteAccount", "x-required-scopes": ["user:write"],
+        "description": "Logical deactivation, NEVER physical deletion. Same configured-site, administrator, other-account and ordered last-admin guards as PATCH/Blade lifecycle. Requires current resource-bound ETag, accepts no body/query fields, revokes target API families and camera grants without removing identity/history. Stale repeated writes return412; a new request with the current inactive account ETag is a no-op204. No automatic write retry.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "responses": {
+          "204": { "description": "Account deactivated or already inactive at the supplied current version" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/users/{user_uuid}/password": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "name": "user_uuid", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+      "put": {
+        "tags": ["Users"], "operationId": "resetSiteAccountPassword", "x-required-scopes": ["user:write"],
+        "description": "Administrator resets ONLY another visible account, with current UUID/version ETag and confirmed new password. Self is404: use own profile/current password instead. Same Laravel hasher and validation, no password fingerprints/logs or automatic retry. Rechecks actor/token/site and target under ordered locks; revokes every target API family/camera grant and rotates remember token in the auth transaction. Does not activate or provision an inactive/requested target. Administrator session remains unchanged. Lost response is uncertain: GET version cannot prove the credential. No guarantee of immediate logout of every Blade browser cookie.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ManagedPasswordReset" } } } },
+        "responses": {
+          "204": { "description": "Other account password reset and API access revoked" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/profile": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }],
+      "get": {
+        "tags": ["Profile"], "operationId": "getOwnProfile", "x-required-scopes": ["profile:read"],
+        "description": "Own authenticated identity only, on the authentication DB. Does not alter the existing me DTO. Responses are no-store.",
+        "responses": {
+          "200": { "description": "Current personal profile", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnProfileEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "patch": {
+        "tags": ["Profile"], "operationId": "updateOwnProfile", "x-required-scopes": ["profile:write"],
+        "description": "Both human roles edit only their own profile. Requires the UUID/version ETag from GET. Partial writes preserve omitted fields. Legacy name is editable only until first_name is explicitly supplied; structured names are composed without inference. Do not combine name with structured fields. No automatic write retry.",
+        "parameters": [{ "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnProfilePatch" } } } },
+        "responses": {
+          "200": { "description": "Saved own profile", "headers": { "ETag": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnProfileEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/profile/password": {
+      "put": {
+        "tags": ["Profile"], "operationId": "changeOwnPassword", "x-required-scopes": ["profile:write"],
+        "description": "Current password plus confirmed new password. Locks the authenticated account, checks the ETag and current password, hashes on server, revokes all API families and camera grants. The client must log in normally afterwards. No automatic retry or credential persistence. Laravel default password policy applies; bcrypt rejects more than 72 bytes rather than truncating Unicode.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/ProfileIfMatch" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnPasswordChange" } } } },
+        "responses": {
+          "204": { "description": "Password changed and API sessions revoked; log in again" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/sensors": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listSensors",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical sensor catalog",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SensorListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/actuators": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listActuators",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical actuator catalog and separately reported state",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ActuatorListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/nutrients": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listNutrients",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical nutrient catalog",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NutrientListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/crops": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listCrops",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Canonical crop catalog; no numeric identity is exposed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CropListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/catalogs/crops/{crop_key}/sensor-ranges": {
+      "get": {
+        "tags": ["Catalogs"],
+        "operationId": "listCropSensorRanges",
+        "x-required-scopes": ["catalog:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CropKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Configured ranges; absent sensor means no configured range",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SensorRangeListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/cycles": {
+      "get": {
+        "tags": ["Cycles"],
+        "operationId": "listCropCycles",
+        "x-required-scopes": ["cycle:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "description": "Filter the globally active cycle when true",
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page ordered by creation and UUID; active=true returns zero or one item",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Cycles"],
+        "operationId": "createCropCycle",
+        "x-required-scopes": ["cycle:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CycleCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cycle created idempotently",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/crop-selection": {
+      "post": {
+        "tags": ["Cycles"],
+        "operationId": "selectActiveCrop",
+        "description": "Administrator only. Atomically close the previous cycle and start the selected enabled crop; selecting the current crop is a no-op. Reuses the Web transaction. Replaying an Idempotency-Key returns the original response, not necessarily the current active cycle; reconcile with GET cycles?active=true. No physical command is issued.",
+        "x-required-scopes": ["cycle:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CropSelection" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Selected cycle, or the original idempotent response; not a physical acknowledgement",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/cycles/{cycle_uuid}": {
+      "get": {
+        "tags": ["Cycles"],
+        "operationId": "getCropCycle",
+        "x-required-scopes": ["cycle:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CycleUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cycle by stable UUID",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Cycles"],
+        "operationId": "updateCropCycle",
+        "x-required-scopes": ["cycle:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CycleUuid" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": { "$ref": "#/components/schemas/CyclePatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cycle updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CycleEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/telemetry/measurements": {
+      "get": {
+        "tags": ["Telemetry"],
+        "operationId": "listMeasurements",
+        "x-required-scopes": ["telemetry:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "captured_from",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/UtcTimestamp" }
+          },
+          {
+            "name": "captured_before",
+            "in": "query",
+            "schema": { "$ref": "#/components/schemas/UtcTimestamp" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page ordered by captured_at and event_uuid",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MeasurementListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/telemetry/summary": {
+      "get": {
+        "tags": ["Telemetry"],
+        "operationId": "telemetrySummary",
+        "x-required-scopes": ["telemetry:read"],
+        "description": "Site-wide read projection: latest non-missing value per canonical sensor, all-history SQL averages, and ten recent snapshots. No query fields, crop filter, pagination, writes or freshness inferred from response time. Queries are not a cross-client atomic snapshot. Equal capture times use event_uuid descending, as the measurement feed does.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }],
+        "responses": {
+          "200": {
+            "description": "Bounded monitoring projection (not a full history export)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TelemetrySummaryEnvelope" } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/telemetry/batches": {
+      "post": {
+        "tags": ["Telemetry"],
+        "operationId": "ingestMeasurementBatch",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["telemetry:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MeasurementBatchCreate" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Events durably accepted; duplicates report their original receipt",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IngestReceiptEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/commands": {
+      "get": {
+        "tags": ["Commands"],
+        "operationId": "listCommands",
+        "x-required-scopes": ["command:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "status_key", "in": "query", "schema": { "type": "string", "enum": ["open", "acknowledged", "resolved"] } },
+          { "name": "severity", "in": "query", "schema": { "type": "string", "enum": ["info", "warning", "critical"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cursor page of command projections",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Commands"],
+        "operationId": "createCommand",
+        "x-required-scopes": ["command:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CommandCreate" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Command recorded as pending; this is not sent or physical ACK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/commands/{command_uuid}": {
+      "get": {
+        "tags": ["Commands"],
+        "operationId": "getCommand",
+        "x-required-scopes": ["command:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/CommandUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Command lifecycle and physical evidence projection",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CommandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/dosing-requests": {
+      "post": {
+        "tags": ["Dosing"],
+        "operationId": "createManualDosingRequest",
+        "x-required-scopes": ["dosing:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/DosingRequestCreate" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Durable ml intent recorded; Edge has not calibrated or created a physical command yet",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DosingRequestEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/dosing-requests/{request_uuid}": {
+      "get": {
+        "tags": ["Dosing"],
+        "operationId": "getManualDosingRequest",
+        "x-required-scopes": ["dosing:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/DosingRequestUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Durable dosing intent and any later physical correlations",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DosingRequestEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/nutrient-applications": {
+      "get": {
+        "tags": ["Dosing"],
+        "operationId": "listNutrientApplications",
+        "x-required-scopes": ["dosing:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Only physically confirmed nutrient applications",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NutrientApplicationListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/automations": {
+      "get": {
+        "tags": ["Automation"],
+        "operationId": "listAutomations",
+        "x-required-scopes": ["automation:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned central rule definitions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "tags": ["Automation"],
+        "operationId": "createAutomation",
+        "x-required-scopes": ["automation:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AutomationCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Disabled-by-default rule created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/automations/{rule_uuid}": {
+      "get": {
+        "tags": ["Automation"],
+        "operationId": "getAutomation",
+        "x-required-scopes": ["automation:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/RuleUuid" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rule and current schedule",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Automation"],
+        "operationId": "updateAutomation",
+        "x-required-scopes": ["automation:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/RuleUuid" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": { "$ref": "#/components/schemas/AutomationPatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rule updated with a new resource version",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      },
+      "delete": {
+        "tags": ["Automation"],
+        "operationId": "deleteAutomation",
+        "x-required-scopes": ["automation:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/RuleUuid" },
+          { "$ref": "#/components/parameters/IfMatch" }
+        ],
+        "responses": {
+          "204": { "description": "Rule disabled and logically deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "412": { "$ref": "#/components/responses/PreconditionFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/automation-executions": {
+      "get": {
+        "tags": ["Automation"],
+        "operationId": "listAutomationExecutions",
+        "x-required-scopes": ["automation:read"],
+        "description": "Default lean projection is unchanged. Opt into projection=history for the action stored in each occurrence, not the current rule definition. No historical rule name/version is available. Dispatched is not physical ACK. Restart pagination when changing rule_uuid or projection; filtered/history cursors are bound to that query and configured Core site. Existing unfiltered lean cursors are unchanged.",
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "rule_uuid", "in": "query", "required": false,
+            "description": "Filter before pagination, including soft-deleted rules. A known rule with no executions returns an empty page; an unknown rule returns 404.",
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          },
+          {
+            "name": "projection", "in": "query", "required": false,
+            "description": "Explicitly request stored occurrence actions. Omit for the original lean response without action.",
+            "schema": { "type": "string", "enum": ["history"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Immutable execution history; dispatched is not physical ACK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AutomationExecutionListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/alerts": {
+      "get": {
+        "tags": ["Alerts"],
+        "operationId": "listAlerts",
+        "x-required-scopes": ["alert:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alert projections; rule generation is outside WB-002",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AlertListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/alerts/acknowledgements": {
+      "post": {
+        "tags": ["Alerts"],
+        "operationId": "acknowledgeOpenAlerts",
+        "x-required-scopes": ["alert:acknowledge"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledges the site's currently open alerts and replays the result for the same key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "meta"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["acknowledged_count"],
+                      "properties": { "acknowledged_count": { "type": "integer", "minimum": 0 } }
+                    },
+                    "meta": { "$ref": "#/components/schemas/Meta" }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/alerts/{alert_uuid}/acknowledgements": {
+      "post": {
+        "tags": ["Alerts"],
+        "operationId": "acknowledgeAlert",
+        "x-required-scopes": ["alert:acknowledge"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/AlertUuid" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "201": {
+            "description": "User acknowledgement recorded idempotently",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AlertEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/camera-sessions": {
+      "post": {
+        "tags": ["Camera"],
+        "operationId": "createCameraSession",
+        "x-required-scopes": ["camera:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "responses": {
+          "201": {
+            "description": "Short-lived WHEP grant returned once and never cached",
+            "headers": {
+              "Cache-Control": { "schema": { "type": "string", "const": "no-store" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CameraSessionEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/camera-sessions/{session_uuid}": {
+      "delete": {
+        "tags": ["Camera"],
+        "operationId": "closeCameraSession",
+        "x-required-scopes": ["camera:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          {
+            "name": "session_uuid",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/Uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Session closed idempotently" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/camera/demand": {
+      "get": {
+        "tags": ["Camera"],
+        "operationId": "getCameraDemand",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["camera:publish"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current demand and an ephemeral WHIP grant only when sessions exist",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CameraDemandEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/events": {
+      "post": {
+        "tags": ["Sync"],
+        "operationId": "ingestEdgeEvents",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["sync:write"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "oneOf": [
+                  { "$ref": "#/components/schemas/SyncEventBatch" },
+                  { "$ref": "../sync/v2/contract.schema.json" }
+                ] }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Per-event receipts; partial durable acceptance is explicit",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IngestReceiptEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/local-commands": {
+      "post": {
+        "tags": ["Sync"], "operationId": "registerLocalCommand",
+        "x-hydrobox-implementation": "IMPLEMENTED",
+        "security": [{ "edgeBearer": [] }], "x-required-scopes": ["sync:write"],
+        "description": "Register one previously admitted local SET_STATE fact, never execute it. Requires Core v8 and the configured Core Edge device. Idempotency-Key must equal command_uuid. Same authenticated site/device and canonical body return the original registration receipt; a collision with any central command or different local identity/body is409. Import never publishes MQTT, enters catch-up, updates desired_state or fabricates sent/ACK. Local actor is device-attested provenance, not a central user. 409/422 are not successful registration; persist the conflict and withhold dependent results. The existing automatic30-day sync window is not extended; identical successful retries return the original receipt before checking age, after authentication. Canonical UTC milliseconds and integer wire values, no coercion. Maximum request4096 bytes. No Edge producer, offline WRITE or hardware activation is implied. Calendar v2 is accepted on this same endpoint with the original automatic authority change and rule/occurrence/command identities. Requires Core v10. Intent, immutable registration and occurrence snapshot are imported atomically; the occurrence logical dispatched status is not physical ACK. Historical authority need not be the current head. Paused, edited or soft-deleted rules can still own history; its original action is never read from the current definition. V2 fact timestamps have six UTC decimals; receipts keep three. V1 validation and payload shape remain unchanged.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "../sync/local-command/v1/contract.schema.json#/$defs/registration" }, { "$ref": "../sync/local-command/v2/contract.schema.json#/$defs/registration" }, { "$ref": "../sync/local-command/v3/contract.schema.json#/$defs/registration" }] } } } },
+        "responses": {
+          "200": { "description": "Duplicate successful registration, original registered_at and intent_hash unchanged; not physical ACK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LocalCommandRegistrationEnvelope" } } } },
+          "201": { "description": "Intent fact registered, not queued for execution", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LocalCommandRegistrationEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "413": { "description": "Registration body exceeds4096 bytes; no changes persisted" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/control-authority": {
+      "post": {
+        "tags": ["Sync"], "operationId": "registerControlAuthorityChange",
+        "x-hydrobox-implementation": "IMPLEMENTED",
+        "security": [{ "edgeBearer": [] }], "x-required-scopes": ["sync:write"],
+        "description": "Register device-attested authority metadata on Core v9, never execute control. Edge only: human administrators cannot publish generations. Configured site/device and active Edge scope are checked before parsing or duplicate lookup. Maximum4096 UTF-8 bytes; closed flat JSON, duplicate decoded keys and non-integer hold_ms rejected. Idempotency-Key must equal change_uuid. Exact duplicate returns its original receipt before comparing the current head, never restores an old head. New change and head commit atomically against the exact predecessor; conflicts never rebase. local_command requires an already registered local_recovery fact for the same site/device/actuator, unique across history. Never publishes MQTT, changes desired/reported state, creates executable commands or fabricates ACK. This receipt proves durable metadata only, not the current head, elapsed hold time or physical action. Does not activate Edge producers, v2 writers or offline human WRITE.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "../sync/control-authority/v1/contract.schema.json#/$defs/change" } } } },
+        "responses": {
+          "200": { "description": "Exact duplicate, original hash and registration time; current head unchanged", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlAuthorityEnvelope" } } } },
+          "201": { "description": "Authority metadata and head committed, not physical ACK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ControlAuthorityEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "413": { "description": "Raw request exceeds4096 bytes; no persistence" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/commands": {
+      "get": {
+        "tags": ["Sync"],
+        "operationId": "pullEdgeCommands",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["sync:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stable original-intent feed: v1 rows remain v1; versioned rows carry their original v2 authority precondition, never the current head. Reading is not sent or physical ACK. V2 human creation remains unactivated.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CatchUpIntentListEnvelope" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/smart-rules": {
+      "get": {
+        "tags": ["Smart Rules"], "operationId": "listHumanSmartRules",
+        "x-required-scopes": ["automation:read"],
+        "description": "Human list of active and paused non-deleted Core v7 definitions. UUID-ascending keyset pages, not an atomic snapshot or Edge feed. No physical side effects.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/Cursor" }, { "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": { "description": "Human definitions page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleListEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["Smart Rules"], "operationId": "createHumanSmartRule",
+        "x-required-scopes": ["automation:write"],
+        "description": "Administrator only. Always paused, version 1. Exact decimal strings, no dosing or enable. Replay returns original response, not necessarily current state; UUID collisions including deleted rules conflict. Does not send commands.",
+        "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleCreate" } } } },
+        "responses": {
+          "201": { "description": "Paused definition created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }, "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/smart-rules/{rule_uuid}": {
+      "parameters": [{ "$ref": "#/components/parameters/SiteKey" }, { "$ref": "#/components/parameters/RuleUuid" }],
+      "get": {
+        "tags": ["Smart Rules"], "operationId": "getHumanSmartRule", "x-required-scopes": ["automation:read"],
+        "responses": {
+          "200": { "description": "Current human definition, including inactive catalog targets", "headers": { "ETag": { "schema": { "type": "string" }, "description": "Strong integer resource version" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "patch": {
+        "tags": ["Smart Rules"], "operationId": "updateHumanSmartRule", "x-required-scopes": ["automation:write"],
+        "description": "Administrator only; paused definitions only. Merge and validate under lock, increment version. Active mutation returns 409 smart_rule.active_mutation_blocked, stale version 412 first. No implicit pause/enable or physical command.",
+        "parameters": [{ "$ref": "#/components/parameters/IfMatch" }],
+        "requestBody": { "required": true, "content": { "application/merge-patch+json": { "schema": { "$ref": "#/components/schemas/HumanSmartRulePatch" } } } },
+        "responses": {
+          "200": { "description": "Updated definition", "headers": { "ETag": { "schema": { "type": "string" }, "description": "Incremented integer resource version" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HumanSmartRuleEnvelope" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }, "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      },
+      "delete": {
+        "tags": ["Smart Rules"], "operationId": "deleteHumanSmartRule", "x-required-scopes": ["automation:write"],
+        "description": "Administrator only; paused definitions only. Versioned logical deletion, not physical OFF/cancellation. Active mutation 409, stale version 412 first. No request body.",
+        "parameters": [{ "$ref": "#/components/parameters/IfMatch" }],
+        "responses": {
+          "204": { "description": "Paused definition logically deleted; empty body" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }, "412": { "$ref": "#/components/responses/PreconditionFailed" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" }, "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/smart-rules": {
+      "get": {
+        "tags": ["Sync", "Smart Rules"],
+        "operationId": "pullEdgeSmartRules",
+        "security": [
+          { "edgeBearer": [] }
+        ],
+        "x-required-scopes": ["sync:read"],
+        "parameters": [
+          { "$ref": "#/components/parameters/SiteKey" },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Strong snapshot revision from a previous first-page response",
+            "schema": { "type": "string", "pattern": "^\\\"[0-9a-f]{64}\\\"$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only enabled Smart Rule snapshot; reading it never executes a command",
+            "headers": {
+              "ETag": {
+                "description": "Strong revision for the complete enabled snapshot",
+                "schema": { "type": "string" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SmartRuleSnapshotEnvelope" }
+              }
+            }
+          },
+          "304": { "description": "First page snapshot has not changed" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/ValidationFailed" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/api/v1/sites/{site_key}/sync/automations": {
+      "get": {
+        "tags": [
+          "Sync",
+          "Automation"
+        ],
+        "operationId": "pullEdgeAutomations",
+        "security": [
+          {
+            "edgeBearer": []
+          }
+        ],
+        "x-required-scopes": [
+          "sync:read"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SiteKey"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Strong snapshot revision from a previous first-page response",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\\"[0-9a-f]{64}\\\"$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read-only enabled calendar definitions; downloading never executes an occurrence",
+            "headers": {
+              "ETag": {
+                "description": "Strong revision for the complete enabled snapshot",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationSnapshotEnvelope"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "First page snapshot has not changed"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "Short-lived opaque user access token; never accepted in query strings"
+      },
+      "edgeBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "Rotatable service credential bound to one site/device identity"
+      }
+    },
+    "parameters": {
+      "SiteKey": {
+        "name": "site_key",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/LogicalKey" }
+      },
+      "CropKey": {
+        "name": "crop_key",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/LogicalKey" }
+      },
+      "CycleUuid": {
+        "name": "cycle_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "CommandUuid": {
+        "name": "command_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "RuleUuid": {
+        "name": "rule_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "DosingRequestUuid": {
+        "name": "request_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "AlertUuid": {
+        "name": "alert_uuid",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque, endpoint-specific continuation cursor",
+        "schema": { "type": "string", "minLength": 1, "maxLength": 512 }
+      },
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "UUID for the HTTP operation. Reuse with a different canonical body returns 409.",
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "ProfileIfMatch": {
+        "name": "If-Match", "in": "header", "required": true,
+        "description": "Strong ETag from GET profile or managed account: quoted user UUID, colon and integer version (maximum 4294967295). It is a precondition, never an editable actor selector. Missing or malformed gives 422; stale version or different identity gives 412.",
+        "schema": { "type": "string", "pattern": "^\"[0-9a-f-]{36}:[1-9][0-9]{0,9}\"$" }
+      },
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "Strong ETag containing the last observed resource version",
+        "schema": { "type": "string", "pattern": "^\\\"[1-9][0-9]*\\\"$" }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing, invalid, expired or revoked credential",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "Forbidden": {
+        "description": "Principal lacks site membership or required scope",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "NotFound": {
+        "description": "Resource not found within the authorized site",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "Conflict": {
+        "description": "Idempotency conflict, lifecycle conflict or single-active-cycle conflict",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "PreconditionFailed": {
+        "description": "ETag/resource version is stale",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "ValidationFailed": {
+        "description": "Request validation failed",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded",
+        "headers": {
+          "Retry-After": { "schema": { "type": "integer", "minimum": 1 } }
+        },
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      },
+      "ServiceUnavailable": {
+        "description": "Required dependency is unavailable",
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      }
+    },
+    "schemas": {
+      "ManagedAccountEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/ManagedAccount" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "ManagedAccount": {
+        "type": "object", "additionalProperties": false,
+        "required": ["user_uuid", "name", "first_name", "paternal_last_name", "maternal_last_name", "phone", "email", "email_verified_at", "role_key", "status_key", "version"],
+        "properties": {
+          "user_uuid": { "$ref": "#/components/schemas/Uuid" }, "name": { "type": "string", "maxLength": 255 },
+          "first_name": { "type": ["string", "null"], "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "email_verified_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "role_key": { "type": "string", "enum": ["administrator", "operator"] }, "status_key": { "type": "string", "enum": ["active", "inactive", "requested"] },
+          "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+        }
+      },
+      "ManagedAccountPatch": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 }, "first_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "status_key": { "type": "string", "enum": ["active", "inactive"] }
+        },
+        "not": { "allOf": [{ "required": ["name"] }, { "anyOf": [{ "required": ["first_name"] }, { "required": ["paternal_last_name"] }, { "required": ["maternal_last_name"] }] }] }
+      },
+      "ManagedPasswordReset": {
+        "type": "object", "additionalProperties": false, "required": ["password", "password_confirmation"],
+        "properties": { "password": { "type": "string", "minLength": 8, "writeOnly": true }, "password_confirmation": { "type": "string", "minLength": 1, "writeOnly": true } }
+      },
+      "ManagedAccountCreate": {
+        "type": "object", "additionalProperties": false, "required": ["email", "role_key", "password", "password_confirmation"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 }, "first_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "role_key": { "type": "string", "enum": ["administrator", "operator"] },
+          "password": { "type": "string", "minLength": 8, "writeOnly": true }, "password_confirmation": { "type": "string", "minLength": 1, "writeOnly": true }
+        },
+        "oneOf": [{ "required": ["name"], "not": { "anyOf": [{ "required": ["first_name"] }, { "required": ["paternal_last_name"] }, { "required": ["maternal_last_name"] }] } }, { "required": ["first_name"], "not": { "required": ["name"] } }]
+      },
+      "OwnProfileEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/OwnProfile" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "OwnProfile": {
+        "type": "object", "additionalProperties": false,
+        "required": ["user_uuid", "name", "first_name", "paternal_last_name", "maternal_last_name", "phone", "email", "email_verified_at", "role_key", "status_key", "version"],
+        "properties": {
+          "user_uuid": { "$ref": "#/components/schemas/Uuid" }, "name": { "type": "string", "maxLength": 255 },
+          "first_name": { "type": ["string", "null"], "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "email_verified_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "role_key": { "type": "string", "enum": ["administrator", "operator"] }, "status_key": { "type": "string", "const": "active" },
+          "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+        }
+      },
+      "OwnProfilePatch": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255 }, "first_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "paternal_last_name": { "type": ["string", "null"], "maxLength": 80 }, "maternal_last_name": { "type": ["string", "null"], "maxLength": 80 },
+          "phone": { "type": ["string", "null"], "maxLength": 20 }, "email": { "type": "string", "format": "email", "maxLength": 255 }
+        },
+        "not": { "allOf": [{ "required": ["name"] }, { "anyOf": [{ "required": ["first_name"] }, { "required": ["paternal_last_name"] }, { "required": ["maternal_last_name"] }] }] }
+      },
+      "OwnPasswordChange": {
+        "type": "object", "additionalProperties": false, "required": ["current_password", "password", "password_confirmation"],
+        "properties": {
+          "current_password": { "type": "string", "minLength": 1, "writeOnly": true },
+          "password": { "type": "string", "minLength": 8, "writeOnly": true },
+          "password_confirmation": { "type": "string", "minLength": 1, "writeOnly": true }
+        }
+      },
+      "Uuid": {
+        "type": "string",
+        "format": "uuid",
+        "example": "d65b6df8-cfca-4ed4-8175-4f9f1f01e875"
+      },
+      "LogicalKey": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+        "example": "greenhouse_a"
+      },
+      "UtcTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "Z$",
+        "example": "2026-09-06T18:30:00.123456Z"
+      },
+      "Meta": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["api_version", "request_id"],
+        "properties": {
+          "api_version": { "type": "string", "const": "1" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" }
+        }
+      },
+      "PageMeta": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["api_version", "request_id", "has_more", "next_cursor"],
+        "properties": {
+          "api_version": { "type": "string", "const": "1" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" },
+          "has_more": { "type": "boolean" },
+          "next_cursor": { "type": ["string", "null"] }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "title", "status", "code", "detail", "request_id"],
+        "properties": {
+          "type": { "type": "string", "format": "uri-reference" },
+          "title": { "type": "string" },
+          "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]+$",
+            "example": "command.idempotency_conflict"
+          },
+          "detail": { "type": "string" },
+          "instance": { "type": ["string", "null"], "format": "uri-reference" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      },
+      "LocalCommandRegistrationEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": {
+          "data": { "$ref": "../sync/local-command/v1/contract.schema.json#/$defs/receipt" },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "ControlAuthorityEnvelope": {
+        "type": "object", "additionalProperties": false, "required": ["data", "meta"],
+        "properties": {
+          "data": { "$ref": "../sync/control-authority/v1/contract.schema.json#/$defs/receipt" },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "HealthEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "time"],
+            "properties": {
+              "status": { "type": "string", "enum": ["ok", "degraded"] },
+              "time": { "$ref": "#/components/schemas/UtcTimestamp" }
+            }
+          },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "TokenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email", "password", "device_name"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 255 },
+          "password": { "type": "string", "format": "password", "minLength": 1, "maxLength": 1024 },
+          "device_name": { "type": "string", "minLength": 1, "maxLength": 100 }
+        }
+      },
+      "RefreshTokenRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["refresh_token"],
+        "properties": {
+          "refresh_token": { "type": "string", "minLength": 32, "maxLength": 2048 }
+        }
+      },
+      "TokenEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["token_type", "access_token", "access_expires_at", "refresh_token", "refresh_expires_at"],
+            "properties": {
+              "token_type": { "type": "string", "const": "Bearer" },
+              "access_token": { "type": "string", "minLength": 32 },
+              "access_expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+              "refresh_token": { "type": "string", "minLength": 32 },
+              "refresh_expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+            }
+          },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "Principal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["principal_uuid", "principal_type", "name", "role_key", "status_key", "site_keys", "scopes"],
+        "properties": {
+          "principal_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "principal_type": { "type": "string", "enum": ["user", "edge_service"] },
+          "name": { "type": "string" },
+          "email": { "type": ["string", "null"], "format": "email" },
+          "role_key": { "type": ["string", "null"], "enum": ["administrator", "operator", null] },
+          "status_key": { "type": "string", "enum": ["requested", "active", "inactive"] },
+          "site_keys": { "type": "array", "items": { "$ref": "#/components/schemas/LogicalKey" }, "uniqueItems": true },
+          "scopes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        }
+      },
+      "PrincipalEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["data", "meta"],
+        "properties": {
+          "data": { "$ref": "#/components/schemas/Principal" },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "Sensor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "name", "unit_symbol", "display_order", "is_active"],
+        "properties": {
+          "sensor_key": {
+            "type": "string",
+            "enum": ["ph", "water_temperature", "orp", "water_level", "air_temperature", "air_humidity"]
+          },
+          "name": { "type": "string" },
+          "unit_symbol": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "display_order": { "type": "integer", "minimum": 1 },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "ActuatorState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["desired_state", "reported_state", "availability_key"],
+        "properties": {
+          "desired_state": { "type": "integer", "enum": [0, 1] },
+          "reported_state": { "type": ["integer", "null"], "enum": [0, 1, null] },
+          "availability_key": { "type": "string", "enum": ["unknown", "online", "offline"] },
+          "desired_changed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "reported_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "last_seen_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+        }
+      },
+      "Actuator": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actuator_key", "name", "actuator_type", "safe_state", "is_active", "state"],
+        "properties": {
+          "actuator_key": {
+            "type": "string",
+            "enum": ["flora_grow_pump", "flora_micro_pump", "flora_bloom_pump", "water_pump", "led_lamp", "fan"]
+          },
+          "name": { "type": "string" },
+          "actuator_type": { "type": "string" },
+          "safe_state": { "type": "integer", "enum": [0, 1] },
+          "is_active": { "type": "boolean" },
+          "state": { "$ref": "#/components/schemas/ActuatorState" }
+        }
+      },
+      "Nutrient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nutrient_key", "name", "dosing_actuator_key", "is_active"],
+        "properties": {
+          "nutrient_key": { "type": "string", "enum": ["flora_grow", "flora_micro", "flora_bloom"] },
+          "name": { "type": "string" },
+          "dosing_actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "description": { "type": ["string", "null"] },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "Crop": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["crop_key", "name", "default_cycle_days", "is_active"],
+        "properties": {
+          "crop_key": { "type": "string", "enum": ["lettuce", "spinach", "chard", "arugula", "basil", "mustard"] },
+          "name": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "default_cycle_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "SensorRange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "unit_symbol", "min_value", "max_value"],
+        "properties": {
+          "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "unit_symbol": { "type": "string" },
+          "min_value": { "type": "number" },
+          "max_value": { "type": "number" }
+        }
+      },
+      "Cycle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cycle_uuid", "crop_key", "started_at", "ended_at", "planned_duration_days", "is_active", "source", "created_at"],
+        "properties": {
+          "cycle_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "crop_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "started_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "ended_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "planned_duration_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" },
+          "source": { "type": "string" },
+          "notes": { "type": ["string", "null"], "maxLength": 500 },
+          "created_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "updated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+        }
+      },
+      "CropSelection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["crop_key"],
+        "properties": {
+          "crop_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,49}$" }
+        }
+      },
+      "CycleCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cycle_uuid", "crop_key", "is_active"],
+        "properties": {
+          "cycle_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "crop_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "started_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "planned_duration_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" },
+          "notes": { "type": ["string", "null"], "maxLength": 500 }
+        }
+      },
+      "CyclePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "ended_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "planned_duration_days": { "type": ["integer", "null"], "minimum": 1 },
+          "is_active": { "type": "boolean" },
+          "notes": { "type": ["string", "null"], "maxLength": 500 }
+        }
+      },
+      "Measurement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "device_key", "source_record_key", "captured_at", "ingested_at", "crop_key", "cycle_uuid", "readings"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_record_key": { "type": ["string", "null"], "maxLength": 100 },
+          "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "ingested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
+          "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "readings": { "$ref": "#/components/schemas/SnapshotReadings" }
+        }
+      },
+      "SummaryMeasurement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "device_key", "source_record_key", "captured_at", "ingested_at", "crop_key", "cycle_uuid", "readings"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_record_key": { "type": ["string", "null"], "maxLength": 100 },
+          "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "ingested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
+          "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "readings": { "$ref": "#/components/schemas/SnapshotReadings" }
+        }
+      },
+      "TelemetrySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["latest", "averages", "recent"],
+        "properties": {
+          "latest": {
+            "type": "array", "maxItems": 6,
+            "description": "One entry per available canonical sensor; omitted means no non-missing reading in site history.",
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["sensor_key", "event_uuid", "captured_at", "value"],
+              "properties": {
+                "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+                "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+                "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+                "value": { "type": "number" }
+              }
+            }
+          },
+          "averages": {
+            "type": "array", "minItems": 6, "maxItems": 6,
+            "description": "All six canonical sensors, once each; value null iff sample_count is zero. Numeric zero participates in AVG and COUNT.",
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["sensor_key", "value", "sample_count"],
+              "properties": {
+                "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+                "value": { "type": ["number", "null"] },
+                "sample_count": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "recent": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/SummaryMeasurement" } }
+        }
+      },
+      "MeasurementCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "device_key", "captured_at", "readings"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_record_key": { "type": ["string", "null"], "maxLength": 100 },
+          "captured_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "crop_key": { "oneOf": [{ "$ref": "#/components/schemas/LogicalKey" }, { "type": "null" }] },
+          "cycle_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "readings": { "$ref": "#/components/schemas/Readings" }
+        }
+      },
+      "SnapshotReadings": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Read-only snapshot: an empty object means all readings are missing, not zero. Ingestion still requires at least one reading.",
+        "properties": {
+          "ph": { "type": "number" },
+          "water_temperature": { "type": "number" },
+          "orp": { "type": "number" },
+          "water_level": { "type": "number" },
+          "air_temperature": { "type": "number" },
+          "air_humidity": { "type": "number" }
+        }
+      },
+      "Readings": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "ph": { "type": "number" },
+          "water_temperature": { "type": "number" },
+          "orp": { "type": "number" },
+          "water_level": { "type": "number" },
+          "air_temperature": { "type": "number" },
+          "air_humidity": { "type": "number" }
+        },
+        "description": "Missing property means no valid reading; numeric zero is a real reading"
+      },
+      "MeasurementBatchCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batch_uuid", "payload_version", "measurements"],
+        "properties": {
+          "batch_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "payload_version": { "type": "integer", "const": 1 },
+          "measurements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "x-hydrobox-unique-by": "event_uuid",
+            "items": { "$ref": "#/components/schemas/MeasurementCreate" }
+          }
+        }
+      },
+      "SetStateCommandCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "target_state", "expires_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "const": "set_state" },
+          "target_state": { "type": "integer", "enum": [0, 1] },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "RunForCommandCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "duration_ms", "expires_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "const": "run_for" },
+          "duration_ms": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CommandCreate": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/SetStateCommandCreate" },
+          { "$ref": "#/components/schemas/RunForCommandCreate" }
+        ],
+        "discriminator": { "propertyName": "command_key" }
+      },
+      "Command": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "status_key", "requested_at", "expires_at", "physical_evidence"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "enum": ["set_state", "run_for"] },
+          "target_state": { "type": ["integer", "null"], "enum": [0, 1, null] },
+          "duration_ms": { "type": ["integer", "null"], "minimum": 1 },
+          "status_key": { "type": "string", "enum": ["pending", "sent", "acknowledged", "failed", "expired"] },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "sent_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "acknowledged_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "failed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "error_code": { "type": ["string", "null"] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 },
+          "physical_evidence": { "$ref": "#/components/schemas/PhysicalEvidence" }
+        }
+      },
+      "PhysicalEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["accepted_at", "completed_at", "completion_basis", "reported_state"],
+        "properties": {
+          "accepted_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "completed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "completion_basis": { "type": ["string", "null"], "enum": ["output_applied", "feedback_verified", "safe_state_applied", null] },
+          "reported_state": { "type": ["integer", "null"], "enum": [0, 1, null] }
+        },
+        "description": "accepted does not acknowledge Core; completed and STATE remain separate evidence"
+      },
+      "DosingRequestCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_uuid", "nutrient_key", "amount_ml", "expires_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "DosingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Logical ml intent. command_uuid and application_uuid remain null until Edge calibration and physical evidence exist.",
+        "required": ["request_uuid", "nutrient_key", "actuator_key", "amount_ml", "status_key", "command_uuid", "application_uuid", "requested_at", "expires_at", "correlated_at", "completed_at", "failed_at", "error_message", "updated_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
+          "status_key": { "type": "string", "enum": ["pending", "command_created", "completed", "failed", "expired"] },
+          "command_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "application_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "correlated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "completed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "failed_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 },
+          "updated_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CatchUpCommandPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "command_key", "target_state", "duration_ms", "requested_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "command_key": { "type": "string", "enum": ["set_state", "run_for"] },
+          "target_state": { "type": ["integer", "null"], "enum": [0, 1, null] },
+          "duration_ms": { "type": ["integer", "null"], "minimum": 1, "maximum": 86400000 },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CatchUpDosingPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["request_uuid", "nutrient_key", "actuator_key", "amount_ml", "requested_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "string", "pattern": "^(?:0\\.(?!000)\\d{3}|[1-9]\\d{0,6}\\.\\d{3})$" },
+          "requested_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CatchUpCommandIntent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema", "message_id", "site_key", "device_key", "source_key", "occurred_at", "correlation_id", "causation_id", "expires_at", "payload"],
+        "properties": {
+          "schema": { "type": "string", "const": "hydrobox.command-request.v1" },
+          "message_id": { "$ref": "#/components/schemas/Uuid" },
+          "site_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_key": { "type": "string", "const": "api" },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "correlation_id": { "$ref": "#/components/schemas/Uuid" },
+          "causation_id": { "type": "null" },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "payload": { "$ref": "#/components/schemas/CatchUpCommandPayload" }
+        }
+      },
+      "CatchUpDosingIntent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema", "message_id", "site_key", "device_key", "source_key", "occurred_at", "correlation_id", "causation_id", "expires_at", "payload"],
+        "properties": {
+          "schema": { "type": "string", "const": "hydrobox.dosing-request.v1" },
+          "message_id": { "$ref": "#/components/schemas/Uuid" },
+          "site_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "device_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "source_key": { "type": "string", "const": "api" },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "correlation_id": { "$ref": "#/components/schemas/Uuid" },
+          "causation_id": { "type": "null" },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "payload": { "$ref": "#/components/schemas/CatchUpDosingPayload" }
+        }
+      },
+      "CatchUpIntent": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/CatchUpCommandIntent" },
+          { "$ref": "#/components/schemas/CatchUpDosingIntent" },
+          { "$ref": "../sync/control-authority/v1/contract.schema.json#/$defs/commandEnvelope" }
+        ],
+        "discriminator": { "propertyName": "schema" },
+        "description": "Same original immutable intent as MQTT: command v1, dosing v1, or fenced command v2 from a persisted original precondition. No upgrading old v1 rows or rebasing on the current head. Feed delivery is not sent, accepted or physical ACK."
+      },
+      "SmartRuleDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_uuid", "version", "sensor_key", "direction", "threshold", "hysteresis", "debounce_seconds", "cooldown_seconds", "freshness_seconds", "priority", "actuator_key", "actuator_type", "active_state", "inactive_state", "is_enabled"],
+        "properties": {
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "direction": { "type": "string", "enum": ["above", "below"] },
+          "threshold": { "type": "number" },
+          "hysteresis": { "type": "number", "minimum": 0 },
+          "debounce_seconds": { "type": "integer", "minimum": 0, "maximum": 3600 },
+          "cooldown_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+          "freshness_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+          "priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_type": { "type": "string", "enum": ["water_pump", "light", "fan"] },
+          "active_state": { "type": "integer", "enum": [0, 1] },
+          "inactive_state": { "type": "integer", "enum": [0, 1] },
+          "is_enabled": { "type": "boolean", "const": true }
+        },
+        "description": "Deterministic reversible threshold definition. Dosing, run_for, scripts and ML are not part of v1."
+      },
+      "NutrientApplication": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Confirmed physical application. Core correlates the physical Edge command UUID; Web must not fabricate command parameters.",
+        "required": ["application_uuid", "nutrient_key", "actuator_key", "amount_ml", "applied_at", "evidence_basis"],
+        "properties": {
+          "application_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "amount_ml": { "type": "number", "exclusiveMinimum": 0 },
+          "applied_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "evidence_basis": { "type": ["string", "null"], "enum": ["output_applied", "feedback_verified", null] }
+        }
+      },
+      "Schedule": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/OnceSchedule" },
+          { "$ref": "#/components/schemas/DailySchedule" },
+          { "$ref": "#/components/schemas/WeekdaysSchedule" }
+        ],
+        "discriminator": { "propertyName": "schedule_type" }
+      },
+      "OnceSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule_type", "once_at", "misfire_grace_seconds"],
+        "properties": {
+          "schedule_type": { "type": "string", "const": "once" },
+          "once_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "misfire_grace_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "DailySchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule_type", "time_of_day", "timezone_name", "misfire_grace_seconds"],
+        "properties": {
+          "schedule_type": { "type": "string", "const": "daily" },
+          "time_of_day": { "type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$" },
+          "timezone_name": { "type": "string", "example": "America/Mexico_City" },
+          "misfire_grace_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "WeekdaysSchedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schedule_type", "time_of_day", "timezone_name", "iso_weekdays", "misfire_grace_seconds"],
+        "properties": {
+          "schedule_type": { "type": "string", "const": "weekdays" },
+          "time_of_day": { "type": "string", "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$" },
+          "timezone_name": { "type": "string", "example": "America/Mexico_City" },
+          "iso_weekdays": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "integer", "minimum": 1, "maximum": 7 }
+          },
+          "misfire_grace_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        }
+      },
+      "AutomationSetStateAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actuator_key", "action_key", "target_state"],
+        "properties": {
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "action_key": { "type": "string", "const": "set_state" },
+          "target_state": { "type": "integer", "enum": [0, 1] }
+        }
+      },
+      "AutomationRunForAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actuator_key", "action_key", "duration_seconds"],
+        "properties": {
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "action_key": { "type": "string", "const": "run_for" },
+          "duration_seconds": { "type": "integer", "minimum": 1 }
+        }
+      },
+      "AutomationAction": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/AutomationSetStateAction" },
+          { "$ref": "#/components/schemas/AutomationRunForAction" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["actuator_key", "action_key", "nutrient_key", "amount_ml"],
+            "properties": {
+              "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+              "action_key": { "type": "string", "const": "nutrient_dose" },
+              "nutrient_key": { "$ref": "#/components/schemas/LogicalKey" },
+              "amount_ml": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        ]
+      },
+      "HumanSmartRuleFields": {
+        "type": "object",
+        "description": "Human API only. Decimal strings preserve DECIMAL(12,4) exactly; no rounding or exponent notation. Active/inactive states must differ. Catalog targets must be active for create/edit; only reversible set_state, no dosing.",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "sensor_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "direction": { "type": "string", "enum": ["above", "below"] },
+          "threshold": { "type": "string", "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,4})?$" },
+          "hysteresis": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,4})?$" },
+          "debounce_seconds": { "type": "integer", "minimum": 0, "maximum": 3600 },
+          "cooldown_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+          "freshness_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+          "priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "actuator_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "active_state": { "type": "integer", "enum": [0, 1] },
+          "inactive_state": { "type": "integer", "enum": [0, 1] }
+        }
+      },
+      "HumanSmartRuleCreate": {
+        "allOf": [
+          { "$ref": "#/components/schemas/HumanSmartRuleFields" },
+          { "type": "object", "required": ["rule_uuid", "name", "sensor_key", "direction", "threshold", "hysteresis", "debounce_seconds", "cooldown_seconds", "freshness_seconds", "priority", "actuator_key", "active_state", "inactive_state"], "properties": { "rule_uuid": { "$ref": "#/components/schemas/Uuid" } } }
+        ],
+        "unevaluatedProperties": false
+      },
+      "HumanSmartRulePatch": {
+        "allOf": [{ "$ref": "#/components/schemas/HumanSmartRuleFields" }],
+        "minProperties": 1, "unevaluatedProperties": false,
+        "description": "Partial definition only; no UUID, is_enabled, IDs or actor. Null is not a reset. Only paused resources are mutable."
+      },
+      "HumanSmartRule": {
+        "allOf": [
+          { "$ref": "#/components/schemas/HumanSmartRuleFields" },
+          { "type": "object", "required": ["rule_uuid", "version", "name", "sensor_key", "direction", "threshold", "hysteresis", "debounce_seconds", "cooldown_seconds", "freshness_seconds", "priority", "actuator_key", "actuator_type", "active_state", "inactive_state", "is_enabled", "deleted_at", "created_at", "updated_at"], "properties": {
+            "rule_uuid": { "$ref": "#/components/schemas/Uuid" }, "version": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            "actuator_type": { "type": "string", "enum": ["water_pump", "light", "fan"] }, "is_enabled": { "type": "boolean" },
+            "deleted_at": { "type": "null" }, "created_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+            "updated_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] }
+          } }
+        ],
+        "unevaluatedProperties": false,
+        "description": "Human definition; decimal strings returned with four fractional digits. Active state is configuration, not evidence of execution. No historical rule/command status is inferred."
+      },
+      "HumanSmartRuleEnvelope": {
+        "type": "object", "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/HumanSmartRule" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "HumanSmartRuleListEnvelope": {
+        "type": "object", "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/HumanSmartRule" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AutomationCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_uuid", "name", "action", "schedule"],
+        "properties": {
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "action": { "$ref": "#/components/schemas/AutomationAction" },
+          "schedule": { "$ref": "#/components/schemas/Schedule" }
+        },
+        "description": "Creation is always disabled; enabling requires a versioned PATCH"
+      },
+      "AutomationPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "action": { "$ref": "#/components/schemas/AutomationAction" },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "is_enabled": { "type": "boolean" }
+        }
+      },
+      "Automation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_uuid", "version", "name", "action", "schedule", "is_enabled", "deleted_at", "updated_at"],
+        "properties": {
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string" },
+          "action": { "$ref": "#/components/schemas/AutomationAction" },
+          "schedule": { "$ref": "#/components/schemas/Schedule" },
+          "is_enabled": { "type": "boolean" },
+          "deleted_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "next_run_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "updated_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "AutomationExecution": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["execution_uuid", "rule_uuid", "scheduled_for", "status_key", "command_uuid"],
+        "properties": {
+          "execution_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "scheduled_for": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "status_key": { "type": "string", "enum": ["running", "dispatched", "skipped", "failed"] },
+          "command_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 }
+        }
+      },
+      "AutomationExecutionHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Only returned with projection=history. Action values come from the immutable execution snapshot, even if its rule was edited/deleted or its catalog entries were deactivated. No rule name/version or physical ACK is inferred.",
+        "required": ["execution_uuid", "rule_uuid", "scheduled_for", "status_key", "command_uuid", "action"],
+        "properties": {
+          "execution_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "rule_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "scheduled_for": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "status_key": { "type": "string", "enum": ["running", "dispatched", "skipped", "failed"] },
+          "command_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "error_message": { "type": ["string", "null"], "maxLength": 500 },
+          "action": { "$ref": "#/components/schemas/AutomationAction" }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alert_uuid", "alert_key", "severity", "subject_type", "subject_key", "status_key", "summary", "detail", "occurrence_count", "occurred_at", "first_occurred_at", "last_occurred_at", "acknowledged_at", "resolved_at", "correlation_uuid"],
+        "properties": {
+          "alert_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "alert_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+          "subject_type": { "type": "string", "enum": ["sensor", "device", "actuator", "command", "dosing", "automation"] },
+          "subject_key": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "status_key": { "type": "string", "enum": ["open", "acknowledged", "resolved"] },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "detail": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "occurrence_count": { "type": "integer", "minimum": 1 },
+          "occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "first_occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "last_occurred_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "acknowledged_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "resolved_at": { "oneOf": [{ "$ref": "#/components/schemas/UtcTimestamp" }, { "type": "null" }] },
+          "correlation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
+        }
+      },
+      "CameraSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["session_uuid", "site_key", "transport", "status", "playback_url", "access_token", "expires_at"],
+        "properties": {
+          "session_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "site_key": { "$ref": "#/components/schemas/LogicalKey" },
+          "transport": { "type": "string", "const": "webrtc-whep" },
+          "status": { "type": "string", "enum": ["requested", "closed", "expired"] },
+          "playback_url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "access_token": { "type": "string", "minLength": 32, "writeOnly": true },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        }
+      },
+      "CameraDemand": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["active_sessions", "transport"],
+        "properties": {
+          "active_sessions": { "type": "integer", "minimum": 0 },
+          "transport": { "type": "string", "const": "webrtc-whip" },
+          "publish_url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "access_token": { "type": "string", "minLength": 32, "writeOnly": true },
+          "expires_at": { "$ref": "#/components/schemas/UtcTimestamp" }
+        },
+        "description": "publish_url, access_token and expires_at are absent when active_sessions is zero"
+      },
+      "SyncEventBatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["batch_uuid", "payload_version", "device_key", "events"],
+        "properties": {
+          "batch_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "payload_version": { "type": "integer", "const": 1 },
+          "device_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "x-hydrobox-unique-by": "event_uuid",
+            "items": { "$ref": "#/components/schemas/SyncEvent" }
+          }
+        }
+      },
+      "SyncEvent": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/SyncTelemetryEvent" },
+          { "$ref": "#/components/schemas/SyncCommandReceivedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandAcceptedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandCompletedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandFailedEvent" },
+          { "$ref": "#/components/schemas/SyncCommandRejectedEvent" },
+          { "$ref": "#/components/schemas/SyncReportedStateEvent" },
+          { "$ref": "#/components/schemas/SyncDosingReceivedEvent" },
+          { "$ref": "#/components/schemas/SyncNutrientAppliedEvent" },
+          { "$ref": "#/components/schemas/SyncHealthEvent" }
+        ],
+        "discriminator": { "propertyName": "event_type" }
+      },
+      "SyncEventBase": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_uuid", "event_type", "payload_version", "source_key",
+          "source_sequence", "occurred_at", "aggregate_type", "aggregate_key",
+          "correlation_uuid", "causation_uuid", "payload"
+        ],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "event_type": { "type": "string" },
+          "payload_version": { "type": "integer", "const": 1 },
+          "source_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "source_sequence": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
+          "occurred_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" },
+          "aggregate_type": { "type": "string" },
+          "aggregate_key": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "correlation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/SyncUuid" }, { "type": "null" }] },
+          "causation_uuid": { "oneOf": [{ "$ref": "#/components/schemas/SyncUuid" }, { "type": "null" }] },
+          "payload": { "type": "object" }
+        }
+      },
+      "SyncUuid": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "SyncLogicalKey": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+      },
+      "SyncUtcTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$"
+      },
+      "SyncTelemetryEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "telemetry.measurement_captured" },
+            "aggregate_type": { "const": "measurement" },
+            "payload": { "$ref": "#/components/schemas/SyncTelemetryPayload" }
+          } }
+        ]
+      },
+      "SyncCommandReceivedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.received" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandReceivedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandAcceptedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.accepted" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandAcceptedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandCompletedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.completed" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandCompletedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandFailedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.failed" },
+            "aggregate_type": { "const": "command" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandFailedPayload" }
+          } }
+        ]
+      },
+      "SyncCommandRejectedEvent": {
+        "description": "Core 10 required. Pre-dispatch decision without physical ACK; correlation_uuid equals command_uuid, causation_uuid is null and rejected_at equals occurred_at.",
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "command.rejected" },
+            "aggregate_type": { "const": "command" },
+            "aggregate_key": { "$ref": "#/components/schemas/SyncUuid" },
+            "correlation_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+            "causation_uuid": { "type": "null" },
+            "payload": { "$ref": "#/components/schemas/SyncCommandRejectedPayload" }
+          } }
+        ]
+      },
+      "SyncReportedStateEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "actuator.state_reported" },
+            "aggregate_type": { "const": "actuator" },
+            "payload": { "$ref": "#/components/schemas/SyncReportedStatePayload" }
+          } }
+        ]
+      },
+      "SyncDosingReceivedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "dosing_request.received" },
+            "aggregate_type": { "const": "dosing_request" },
+            "payload": { "$ref": "#/components/schemas/SyncDosingReceivedPayload" }
+          } }
+        ]
+      },
+      "SyncNutrientAppliedEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "nutrient.applied" },
+            "aggregate_type": { "const": "nutrient_application" },
+            "payload": { "$ref": "#/components/schemas/SyncNutrientAppliedPayload" }
+          } }
+        ]
+      },
+      "SyncHealthEvent": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SyncEventBase" },
+          { "properties": {
+            "event_type": { "const": "device.health_reported" },
+            "aggregate_type": { "const": "device" },
+            "payload": { "$ref": "#/components/schemas/SyncHealthPayload" }
+          } }
+        ]
+      },
+      "SyncReadingOk": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "unit", "status", "uptime_ms", "value"],
+        "properties": {
+          "sensor_key": { "$ref": "#/components/schemas/SyncSensorKey" },
+          "unit": { "type": "string", "enum": ["percent", "degC", "mV", "pH", "cm"] },
+          "status": { "const": "ok" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "value": { "type": "number" }
+        }
+      },
+      "SyncReadingUnavailable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sensor_key", "unit", "status", "uptime_ms", "error_code"],
+        "properties": {
+          "sensor_key": { "$ref": "#/components/schemas/SyncSensorKey" },
+          "unit": { "type": "string", "enum": ["percent", "degC", "mV", "pH", "cm"] },
+          "status": { "type": "string", "enum": ["missing", "error"] },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "error_code": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "SyncTelemetryPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measurement_uuid", "boot_id", "edge_session", "batch_seq", "batch_status", "readings"],
+        "properties": {
+          "measurement_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "batch_seq": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "batch_status": { "type": "string", "enum": ["complete", "partial"] },
+          "readings": {
+            "type": "array", "minItems": 1, "maxItems": 6,
+            "items": { "oneOf": [{ "$ref": "#/components/schemas/SyncReadingOk" }, { "$ref": "#/components/schemas/SyncReadingUnavailable" }] }
+          }
+        }
+      },
+      "SyncSensorKey": {
+        "type": "string",
+        "enum": ["air_humidity", "air_temperature", "orp", "ph", "water_level", "water_temperature"]
+      },
+      "SyncCommandReceivedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "transport", "received_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "transport": { "type": "string", "enum": ["mqtt", "https"] },
+          "received_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncCommandAcceptedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "boot_id", "edge_session", "uptime_ms"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "basis": { "type": "string", "enum": ["output_applied", "feedback_verified", "safe_state_applied"] }
+        }
+      },
+      "SyncCommandCompletedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "boot_id", "edge_session", "uptime_ms", "basis"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "basis": { "type": "string", "enum": ["output_applied", "feedback_verified", "safe_state_applied"] }
+        }
+      },
+      "SyncCommandFailedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "outcome", "code", "uptime_ms"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "outcome": { "type": "string", "enum": ["failed", "expired"] },
+          "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+        }
+      },
+      "SyncCommandRejectedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["command_uuid", "actuator_key", "authority_change_uuid", "reason", "rejected_at"],
+        "properties": {
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "actuator_key": { "enum": ["water_pump", "led_lamp", "fan"] },
+          "authority_change_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "reason": { "enum": ["authority_conflict", "message_expired"] },
+          "rejected_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncReportedStatePayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["actuator_key", "state", "basis", "boot_id", "edge_session", "uptime_ms"],
+        "properties": {
+          "actuator_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "state": { "type": "integer", "enum": [0, 1] },
+          "basis": { "type": "string", "enum": ["output_applied", "feedback_verified", "safe_state_applied"] },
+          "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "edge_session": { "$ref": "#/components/schemas/SyncUuid" },
+          "uptime_ms": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" }
+        }
+      },
+      "SyncDosingReceivedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["request_uuid", "transport", "received_at"],
+        "properties": {
+          "request_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "transport": { "type": "string", "enum": ["mqtt", "https"] },
+          "received_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncNutrientAppliedPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["application_uuid", "request_uuid", "command_uuid", "nutrient_key", "actuator_key", "amount_ml", "evidence_basis", "applied_at"],
+        "properties": {
+          "application_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "request_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "command_uuid": { "$ref": "#/components/schemas/SyncUuid" },
+          "nutrient_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "actuator_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "amount_ml": { "type": "string", "pattern": "^(?:0\\.(?!000)\\d{3}|[1-9]\\d{0,6}\\.\\d{3})$" },
+          "evidence_basis": { "type": "string", "enum": ["output_applied", "feedback_verified"] },
+          "applied_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncHealthComponent": {
+        "type": "object", "additionalProperties": false,
+        "required": ["component_key", "state", "detail_code", "updated_at"],
+        "properties": {
+          "component_key": { "$ref": "#/components/schemas/SyncLogicalKey" },
+          "state": { "type": "string", "enum": ["starting", "online", "offline", "degraded", "failed", "stopped"] },
+          "detail_code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_.-]{1,95}$" },
+          "updated_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" }
+        }
+      },
+      "SyncHealthPayload": {
+        "type": "object", "additionalProperties": false,
+        "required": ["status", "observed_at", "components"],
+        "properties": {
+          "status": { "type": "string", "enum": ["starting", "ready", "degraded_remote", "degraded_hardware", "degraded_storage", "stopping"] },
+          "observed_at": { "$ref": "#/components/schemas/SyncUtcTimestamp" },
+          "components": {
+            "type": "array", "minItems": 1, "maxItems": 16,
+            "items": { "$ref": "#/components/schemas/SyncHealthComponent" }
+          }
+        }
+      },
+      "IngestReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event_uuid", "status", "received_at", "error"],
+        "properties": {
+          "event_uuid": { "$ref": "#/components/schemas/Uuid" },
+          "status": { "type": "string", "enum": ["accepted", "duplicate", "rejected"] },
+          "received_at": { "$ref": "#/components/schemas/UtcTimestamp" },
+          "error": { "oneOf": [{ "$ref": "#/components/schemas/Problem" }, { "type": "null" }] }
+        }
+      },
+      "SensorListEnvelope": { "$ref": "#/components/schemas/GenericSensorListEnvelope" },
+      "GenericSensorListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Sensor" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "ActuatorListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Actuator" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "NutrientListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Nutrient" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CropListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Crop" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "SensorRangeListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/SensorRange" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CycleEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Cycle" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CycleListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Cycle" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "MeasurementListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Measurement" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "TelemetrySummaryEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/TelemetrySummary" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CommandEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Command" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CommandListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Command" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "CatchUpIntentListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/CatchUpIntent" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "SmartRuleSnapshotMeta": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["api_version", "request_id", "has_more", "next_cursor", "revision"],
+        "properties": {
+          "api_version": { "type": "string", "const": "1" },
+          "request_id": { "$ref": "#/components/schemas/Uuid" },
+          "has_more": { "type": "boolean" },
+          "next_cursor": { "type": ["string", "null"] },
+          "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      },
+      "AutomationFeedDefinition": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_uuid",
+          "version",
+          "name",
+          "action",
+          "schedule",
+          "is_enabled",
+          "updated_at"
+        ],
+        "properties": {
+          "rule_uuid": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "action": {
+            "$ref": "#/components/schemas/AutomationAction"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "is_enabled": {
+            "type": "boolean",
+            "const": true
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/UtcTimestamp"
+          }
+        }
+      },
+      "AutomationSnapshotEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/AutomationFeedDefinition"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SmartRuleSnapshotMeta"
+          }
+        }
+      },
+      "SmartRuleSnapshotEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": {
+          "data": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/SmartRuleDefinition" } },
+          "meta": { "$ref": "#/components/schemas/SmartRuleSnapshotMeta" }
+        }
+      },
+      "DosingRequestEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/DosingRequest" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "NutrientApplicationListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/NutrientApplication" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AutomationEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Automation" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "AutomationListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Automation" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AutomationExecutionListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "oneOf": [{ "$ref": "#/components/schemas/AutomationExecution" }, { "$ref": "#/components/schemas/AutomationExecutionHistory" }] } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "AlertEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/Alert" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "AlertListEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Alert" } }, "meta": { "$ref": "#/components/schemas/PageMeta" } }
+      },
+      "CameraSessionEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/CameraSession" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "CameraDemandEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "$ref": "#/components/schemas/CameraDemand" }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      },
+      "IngestReceiptEnvelope": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/IngestReceipt" } }, "meta": { "$ref": "#/components/schemas/Meta" } }
+      }
+    }
+  }
+}

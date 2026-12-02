@@ -1,0 +1,17 @@
+{
+  "batch_uuid": "f17807f1-5553-4bfa-90a9-07ca20519ada",
+  "payload_version": 1,
+  "measurements": [
+    {
+      "event_uuid": "b85c86a2-4b6f-4bf8-886d-8b39dbed26d1",
+      "device_key": "edge_greenhouse_a",
+      "captured_at": "2026-09-06T18:00:00.125Z",
+      "crop_key": "lettuce",
+      "cycle_uuid": "181a650f-b39d-47db-83f9-bc1d239b114e",
+      "readings": {
+        "water_level": 0,
+        "air_temperature": 24.75
+      }
+    }
+  ]
+}

@@ -1,6 +1,14 @@
 import './bootstrap';
 
 import Alpine from 'alpinejs';
+import * as cameraMediaSecurity from './camera-media-security';
+import { initializeThemeToggle } from './theme-toggle';
+import { initializeAlertBadge } from './alert-badge';
+import './scada-definitions';
+
+// A native ES module namespace cannot be frozen (Vite dev serves native ESM).
+// Freeze a plain copy so camera helpers stay immutable without aborting the UI.
+window.HydroBoxCameraMedia = Object.freeze({ ...cameraMediaSecurity });
 
 window.Alpine = Alpine;
 
@@ -10,26 +18,15 @@ Alpine.start();
 // Año en footer (opcional)
 document.getElementById('y') && (document.getElementById('y').textContent = new Date().getFullYear());
 
-// Conector del theme-toggle (si usas botones con data-theme-toggle)
-(function () {
-function syncIcon(btn) {
-    const isDark = document.documentElement.classList.contains('dark');
-    btn.querySelector('[data-theme-sun]')?.classList.toggle('hidden', isDark);
-    btn.querySelector('[data-theme-moon]')?.classList.toggle('hidden', !isDark);
+function initializeLayout() {
+    initializeThemeToggle();
+    initializeAlertBadge();
 }
-function bindToggle(btn) {
-    syncIcon(btn);
-    btn.addEventListener('click', () => {
-    const el = document.documentElement;
-    const nowDark = el.classList.toggle('dark');
-    localStorage.setItem('theme', nowDark ? 'dark' : 'light');
-    document.querySelectorAll('[data-theme-toggle]').forEach(syncIcon);
-    });
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeLayout, { once: true });
+} else {
+    initializeLayout();
 }
-document.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('[data-theme-toggle]').forEach(bindToggle);
-});
-})();
 
 (function () {
 const btn = document.getElementById('scrollTopBtn');
@@ -58,4 +55,3 @@ links.forEach(link => {
     });
 });
 })();
-

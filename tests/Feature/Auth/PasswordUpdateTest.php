@@ -13,11 +13,14 @@ test('password can be updated', function () {
             'current_password' => 'password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
+            'profile_uuid' => $user->api_uuid,
+            'account_version' => 1,
         ]);
 
     $response
         ->assertSessionHasNoErrors()
-        ->assertRedirect('/profile');
+        ->assertRedirect('/login');
+    $this->assertGuest();
 
     $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
 });
@@ -32,6 +35,8 @@ test('correct password must be provided to update password', function () {
             'current_password' => 'wrong-password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
+            'profile_uuid' => $user->api_uuid,
+            'account_version' => 1,
         ]);
 
     $response

@@ -2,29 +2,27 @@
 
 namespace App\Http\Requests;
 
-use App\Models\User;
+use App\Support\Auth\ProfileInput;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge(ProfileInput::normalize($this->only(ProfileInput::FIELDS)));
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique(User::class)->ignore($this->user()->id),
-            ],
+        return ProfileInput::rules($this->user()->id) + [
+            'profile_uuid' => ['required', 'uuid'],
+            'account_version' => ['required', 'integer', 'between:1,4294967295'],
         ];
     }
 }

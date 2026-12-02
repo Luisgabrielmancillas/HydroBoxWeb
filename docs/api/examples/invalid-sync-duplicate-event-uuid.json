@@ -1,0 +1,30 @@
+{
+  "batch_uuid": "bd021eb6-2988-4603-ac6a-1e1dd9ba77df",
+  "payload_version": 1,
+  "device_key": "edge_greenhouse_a",
+  "events": [
+    {
+      "event_uuid": "6ef32d84-f8a6-4ce8-89a2-d755f5b2bdbd",
+      "event_type": "command.accepted",
+      "payload_version": 1,
+      "occurred_at": "2026-09-06T18:01:00Z",
+      "aggregate_type": "command",
+      "aggregate_key": "6d225f7f-690f-4dfa-b699-d25f2286cbba",
+      "payload": {
+        "stage": "accepted"
+      }
+    },
+    {
+      "event_uuid": "6ef32d84-f8a6-4ce8-89a2-d755f5b2bdbd",
+      "event_type": "command.completed",
+      "payload_version": 1,
+      "occurred_at": "2026-09-06T18:01:02Z",
+      "aggregate_type": "command",
+      "aggregate_key": "6d225f7f-690f-4dfa-b699-d25f2286cbba",
+      "payload": {
+        "stage": "completed",
+        "basis": "output_applied"
+      }
+    }
+  ]
+}

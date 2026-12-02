@@ -13,7 +13,7 @@
 
         <!-- Name -->
         <div>
-            <x-input-label for="name" :value="__('Name')" />
+            <x-input-label for="name" :value="__('Nombre')" />
             <div class="mt-1">
                 <x-text-input id="name" class="block w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" placeholder="Tu nombre" />
             </div>
@@ -22,7 +22,7 @@
 
         <!-- Email -->
         <div>
-            <x-input-label for="email" :value="__('Email')" />
+            <x-input-label for="email" :value="__('Correo electrónico')" />
             <div class="mt-1">
                 <x-text-input id="email" class="block w-full" type="email" name="email" :value="old('email')" required autocomplete="username" placeholder="tu@correo.com" />
             </div>
@@ -31,7 +31,7 @@
 
         <!-- Password -->
         <div>
-            <x-input-label for="password" :value="__('Password')" />
+            <x-input-label for="password" :value="__('Contraseña')" />
             <div class="relative mt-1">
                 <x-text-input
                     id="password"
@@ -61,7 +61,7 @@
 
         <!-- Confirm Password -->
         <div>
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
+            <x-input-label for="password_confirmation" :value="__('Confirmar contraseña')" />
             <div class="relative mt-1">
                 <x-text-input
                     id="password_confirmation"
@@ -94,7 +94,7 @@
             <!-- Aceptar todo -->
             <label class="flex items-start gap-2 select-none">
                 <input type="checkbox"
-                       class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm
+                       class="mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 text-indigo-600 shadow-xs
                               focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                        data-accept-all>
                 <span class="leading-snug">
@@ -109,7 +109,7 @@
                     <input type="checkbox"
                         name="accept_terms"
                         required
-                        class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm
+                        class="mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 text-indigo-600 shadow-xs
                                 focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                         data-accept-terms>
                     <button type="button"
@@ -125,7 +125,7 @@
                     <input type="checkbox"
                         name="accept_privacy"
                         required
-                        class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 shadow-sm
+                        class="mt-0.5 rounded-sm border-gray-300 dark:border-gray-700 text-indigo-600 shadow-xs
                                 focus:ring-indigo-500 dark:focus:ring-indigo-600 dark:focus:ring-offset-gray-800"
                         data-accept-privacy>
                     <button type="button"

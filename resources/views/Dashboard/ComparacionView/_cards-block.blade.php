@@ -88,7 +88,7 @@
                 'dot' => 'bg-amber-600 ring-4 ring-amber-100 dark:bg-amber-300 dark:ring-amber-500/20',
             ],
             'ok' => [
-                'card' => 'border-emerald-200 bg-white shadow-sm dark:border-emerald-500/25 dark:bg-slate-900',
+                'card' => 'border-emerald-200 bg-white shadow-xs dark:border-emerald-500/25 dark:bg-slate-900',
                 'iconBox' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
                 'badge' => 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30',
                 'value' => 'text-emerald-700 dark:text-emerald-300',
@@ -96,7 +96,7 @@
                 'dot' => 'bg-emerald-600 ring-4 ring-emerald-100 dark:bg-emerald-300 dark:ring-emerald-500/20',
             ],
             default => [
-                'card' => 'border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900',
+                'card' => 'border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900',
                 'iconBox' => 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300',
                 'badge' => 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
                 'value' => 'text-slate-700 dark:text-slate-200',
@@ -187,7 +187,7 @@
 @endphp
 
 @if(empty($ranges))
-    <div class="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <div class="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs dark:border-slate-700 dark:bg-slate-900">
         <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
             <i class="ri-seedling-line text-3xl"></i>
         </div>
@@ -205,9 +205,9 @@
 
         {{-- Resumen dinámico --}}
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <article class="rounded-3xl border p-5 shadow-sm lg:col-span-5 {{ $overallCopy['class'] }}">
+            <article class="rounded-3xl border p-5 shadow-xs lg:col-span-5 {{ $overallCopy['class'] }}">
                 <div class="flex items-start gap-4">
-                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-xl shadow-sm dark:bg-slate-950/30">
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/70 text-xl shadow-xs dark:bg-slate-950/30">
                         @if($overallState === 'bad')
                             <i class="ri-error-warning-line"></i>
                         @elseif($overallState === 'warn')
@@ -232,7 +232,7 @@
                             @if($when)
                                 Última lectura: <b>{{ $when }}</b>
                             @else
-                                No hay registros recientes en <code>registro_mediciones</code>.
+                                No hay telemetría reciente disponible.
                             @endif
                         </p>
                     </div>
@@ -240,7 +240,7 @@
             </article>
 
             <div class="grid grid-cols-2 gap-4 lg:col-span-7 xl:grid-cols-4">
-                <article class="rounded-3xl border border-emerald-200 bg-white p-5 text-center shadow-sm dark:border-emerald-500/25 dark:bg-slate-900">
+                <article class="rounded-3xl border border-emerald-200 bg-white p-5 text-center shadow-xs dark:border-emerald-500/25 dark:bg-slate-900">
                     <p class="text-3xl font-black text-emerald-600 dark:text-emerald-300">
                         {{ $stateCounts['ok'] }}
                     </p>
@@ -249,7 +249,7 @@
                     </p>
                 </article>
 
-                <article class="rounded-3xl border border-amber-200 bg-white p-5 text-center shadow-sm dark:border-amber-500/25 dark:bg-slate-900">
+                <article class="rounded-3xl border border-amber-200 bg-white p-5 text-center shadow-xs dark:border-amber-500/25 dark:bg-slate-900">
                     <p class="text-3xl font-black text-amber-600 dark:text-amber-300">
                         {{ $stateCounts['warn'] }}
                     </p>
@@ -258,7 +258,7 @@
                     </p>
                 </article>
 
-                <article class="rounded-3xl border border-rose-200 bg-white p-5 text-center shadow-sm dark:border-rose-500/25 dark:bg-slate-900">
+                <article class="rounded-3xl border border-rose-200 bg-white p-5 text-center shadow-xs dark:border-rose-500/25 dark:bg-slate-900">
                     <p class="text-3xl font-black text-rose-600 dark:text-rose-300">
                         {{ $stateCounts['bad'] }}
                     </p>
@@ -267,7 +267,7 @@
                     </p>
                 </article>
 
-                <article class="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <article class="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
                     <p class="text-3xl font-black text-slate-700 dark:text-slate-200">
                         {{ $stateCounts['na'] }}
                     </p>
@@ -295,7 +295,7 @@
                     $max = $r['max'] ?? null;
                 @endphp
 
-                <article class="group overflow-hidden rounded-3xl border p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md {{ $styles['card'] }}">
+                <article class="group overflow-hidden rounded-3xl border p-5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:shadow-md {{ $styles['card'] }}">
                     <header class="flex items-start justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <div class="flex h-12 w-12 items-center justify-center rounded-2xl {{ $styles['iconBox'] }}">
@@ -362,7 +362,7 @@
                         </div>
                     </div>
 
-                    <div class="mt-5 rounded-2xl border border-white/60 bg-white/55 p-4 text-sm font-semibold leading-6 text-slate-700 backdrop-blur dark:border-white/10 dark:bg-slate-950/25 dark:text-slate-300">
+                    <div class="mt-5 rounded-2xl border border-white/60 bg-white/55 p-4 text-sm font-semibold leading-6 text-slate-700 backdrop-blur-sm dark:border-white/10 dark:bg-slate-950/25 dark:text-slate-300">
                         {{ $state['msg'] }}
                     </div>
                 </article>
@@ -370,7 +370,7 @@
         </div>
 
         {{-- Leyenda --}}
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h4 class="font-black text-slate-900 dark:text-white">

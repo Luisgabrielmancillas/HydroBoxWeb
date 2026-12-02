@@ -1,6 +1,28 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@import "./tailwind-v3-colors.css";
+@import "./scada.css";
+@import "./workspace.css";
+@import "./definitions.css";
+@config "../../tailwind.config.js";
+@source "../views";
+@source "../js";
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --default-ring-width: 3px;
+  --default-ring-color: rgb(59 130 246 / 0.5);
+}
+
+/* Preserve accepted v3 defaults instead of changing every uncoloured control. */
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); }
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+  dialog { margin: auto; }
+}
 
 @layer components {
   /* Tarjeta neutra y accesible en ambos temas */
@@ -46,13 +68,13 @@
     @apply dark:text-slate-400;
   }
 
-  /* Sección clara/oscura con bordes suaves */
-  .section-alt {
-    @apply bg-gradient-to-b from-slate-50 to-slate-100 border-y border-slate-200;
-    @apply dark:from-slate-950 dark:to-slate-900 dark:border-white/5;
+  /* Degradados suaves alternados, con límites visibles en ambos temas. */
+  .landing-section {
+    @apply border-t border-slate-300/80 bg-gradient-to-br from-white via-slate-50 to-emerald-50/70;
+    @apply dark:border-white/15 dark:from-slate-950 dark:via-slate-950 dark:to-emerald-950/35;
   }
-  .section-dark {
-    @apply bg-gradient-to-b from-slate-100 to-white border-y border-slate-200;
-    @apply dark:from-slate-900 dark:to-slate-950 dark:border-white/5;
+  .landing-section-muted {
+    @apply from-sky-50 via-slate-50 to-emerald-50;
+    @apply dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/50;
   }
 }

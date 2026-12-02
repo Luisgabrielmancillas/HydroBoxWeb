@@ -1,5 +1,5 @@
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
   const sensorSelect = document.getElementById('sensorSelect');
   const rangeSelect  = document.getElementById('rangeSelect');
   const host         = document.getElementById('chartsHost');
@@ -57,7 +57,7 @@
   }
   function makeCard() {
     const wrap = document.createElement('div');
-    wrap.className = 'rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6';
+    wrap.className = 'rounded-3xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6';
     host.appendChild(wrap);
     return wrap;
   }
@@ -238,5 +238,5 @@
   setInterval(() => {
     loadData();
   }, CHARTS_REFRESH_MS);
-})();
+}, { once: true });
 </script>

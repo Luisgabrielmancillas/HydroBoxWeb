@@ -2,244 +2,188 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\ScadaControlGateway;
+use App\Contracts\ScadaDataSource;
+use App\Models\User;
+use App\Repositories\Core\ControlRepository;
+use App\Services\ApiV1Idempotency;
+use App\Services\Camera\CameraRelayOrigin;
+use App\Services\Camera\CameraSessionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Models\SeleccionHortalizas;
-use App\Models\RegistroMediciones;
-use App\Models\Actuadores;
-use App\Models\RegistroActuador;
-use App\Services\MqttActuatorsClient;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class ScadaController extends Controller
 {
-    /**
-     * Mapa id_actuador -> deviceId MQTT
-     */
-    protected array $deviceMap = [
-        1 => 'doser_b', // Bomba FloraGro
-        2 => 'doser_a', // Bomba FloraMicro
-        3 => 'doser_c', // Bomba FloraBloom
-        4 => 'pump',    // Bomba de agua
-        5 => 'light',   // Lámpara LED
-        6 => 'fan',     // Ventilador
-    ];
+    public function __construct(
+        private readonly ScadaDataSource $dataSource,
+        private readonly ScadaControlGateway $control,
+        private readonly CameraSessionService $cameraSessions,
+    ) {}
 
-    public function index()
+    public function index(): View
     {
-        $selectedCrop = SeleccionHortalizas::where('seleccion', 1)
-            ->orderByDesc('fecha')
-            ->first();
-
-        $latest = RegistroMediciones::orderByDesc('fecha')->first()
-                 ?? RegistroMediciones::orderByDesc('created_at')->first();
-
-        // Estados actuales de actuadores
-        $actuators = Actuadores::orderBy('id_actuador')->get();
-
-        $statesById     = [];
-        $statesByDevice = [];
-
-        foreach ($actuators as $act) {
-            $stateRow = RegistroActuador::where('id_actuador', $act->id_actuador)
-                ->orderByDesc('fecha_cambio')
-                ->first();
-
-            $current = $stateRow ? (int) $stateRow->estado_actual : 0;
-
-            $statesById[$act->id_actuador] = $current;
-
-            if (isset($this->deviceMap[$act->id_actuador])) {
-                $statesByDevice[$this->deviceMap[$act->id_actuador]] = $current;
-            }
-        }
+        $snapshot = $this->dataSource->snapshot();
+        $controlMode = $this->control->mode();
 
         return view('Dashboard.ScadaView.scada', [
-            'selectedCrop'        => $selectedCrop,
-            'latest'              => $latest,
-            'actuatorStatesById'  => $statesById,
-            'actuatorStatesDevice'=> $statesByDevice,
+            'selectedCrop' => $snapshot['selected_crop'],
+            'scadaSnapshot' => $snapshot,
+            'actuatorStates' => $snapshot['actuators'],
+            'controlMode' => $controlMode,
+            'legacyControlEnabled' => $controlMode === 'legacy',
+            'canControlActuators' => auth()->check()
+                && auth()->user()->role === 'admin',
+            'canRequestDose' => auth()->check() && auth()->user()->role === 'admin'
+                && ($controlMode === 'legacy' || auth()->user()->can('view-smart-rules')),
+            'canViewCamera' => auth()->user() instanceof User
+                && $this->canUseCamera(auth()->user()),
+            'cameraRelayOrigin' => CameraRelayOrigin::configured(),
         ]);
     }
 
-    public function toggleActuator(Request $request)
+    public function toggleActuator(Request $request): JsonResponse
     {
-        // 1) Solo validamos lo que realmente llega desde JS
-        $data = $request->validate([
-            'id_actuador' => 'required|integer',
-            'on'          => 'required|boolean',
-        ]);
-
-        $idActuador = (int) $data['id_actuador'];
-        $isOn       = (bool) $data['on'];
-
-        // 2) Mapeo id_actuador -> deviceId que entiende tu gateway MQTT
-        $map = $this->deviceMap;
-
-        $deviceId = $map[$idActuador] ?? null;
-
-        // 3) Enviar comando por MQTT SOLO si sabemos el deviceId
-        if ($deviceId !== null) {
-            MqttActuatorsClient::sendSwitch($deviceId, $isOn);
-        }
-
-        // 4) Actualizar (o crear) la fila de registro_actuador
-        $registro = RegistroActuador::where('id_actuador', $idActuador)->first();
-
-        if ($registro) {
-            $registro->estado_anterior = $registro->estado_actual;
-            $registro->estado_actual   = $isOn ? 1 : 0;
-            $registro->fecha_cambio    = now();
-            $registro->save();
+        if ($this->control->mode() === 'core') {
+            $data = $request->validate([
+                'command_uuid' => ['required', 'uuid'],
+                'actuator_key' => ['required', 'string', 'regex:/^[a-z][a-z0-9_]{1,49}$/'],
+                'on' => ['required', 'boolean'],
+            ]);
         } else {
-            RegistroActuador::create([
-                'id_actuador'     => $idActuador,
-                'estado_anterior' => 0,
-                'estado_actual'   => $isOn ? 1 : 0,
-                'fecha_cambio'    => now(),
+            $data = $request->validate([
+                'id_actuador' => ['required', 'integer', 'between:1,6'],
+                'on' => ['required', 'boolean'],
             ]);
         }
 
-        // 5) Respuesta para el JS (por si luego quieres usarla)
-        return response()->json([
-            'ok'            => true,
-            'id_actuador'   => $idActuador,
-            'device_id'     => $deviceId,
-            'estado_actual' => $isOn ? 1 : 0,
-        ]);
+        return response()->json($this->control->setState($data), $this->acceptedStatus());
     }
 
-    /** Ajax: devuelve estados actuales (por id_actuador) para refrescar desde web */
-    public function actuatorStates()
+    /** Ajax: devuelve estados actuales por actuator_key para refrescar la vista. */
+    public function actuatorStates(): JsonResponse
     {
-        $actuators = Actuadores::orderBy('id_actuador')->get();
-        $data = [];
+        return response()->json($this->dataSource->actuatorStates());
+    }
 
-        foreach ($actuators as $act) {
-            $stateRow = RegistroActuador::where('id_actuador', $act->id_actuador)
-                ->orderByDesc('fecha_cambio')
-                ->first();
+    public function createCameraSession(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User || ! $this->canUseCamera($user)) {
+            abort(403);
+        }
+        $key = (string) $request->header('Idempotency-Key');
+        if (! Str::isUuid($key)) {
+            return response()->json(['message' => 'Idempotency-Key must be a UUID.'], 422);
+        }
+        $data = $this->cameraSessions->create(
+            $user,
+            (string) config('hydrobox.core_site_key'),
+            $key,
+        );
 
-            $data[$act->id_actuador] = $stateRow ? (int) $stateRow->estado_actual : 0;
+        return response()->json(['data' => $data], 201)->header('Cache-Control', 'no-store');
+    }
+
+    public function closeCameraSession(
+        Request $request,
+        string $session_uuid,
+    ): Response {
+        $user = $request->user();
+        if (! $user instanceof User || ! $this->canUseCamera($user)) {
+            abort(403);
+        }
+        if (! Str::isUuid($session_uuid)
+            || ! $this->cameraSessions->close(
+                $user,
+                (string) config('hydrobox.core_site_key'),
+                $session_uuid,
+            )) {
+            abort(404);
         }
 
-        return response()->json($data);
+        return response()->noContent();
     }
 
     /**
      * Bloque parcial con los sensores (último registro).
      * Se usa para refrescar cada 10 segundos vía fetch().
      */
-    public function block()
+    public function block(): View
     {
-        $latest = $this->getLatestMeasurement();
+        $snapshot = $this->dataSource->snapshot();
 
         return view('Dashboard.ScadaView._sensors-block', [
-            'latest' => $latest,
+            'scadaSnapshot' => $snapshot,
         ]);
     }
 
-    /**
-     * Centraliza la obtención del último registro.
-     */
-    protected function getLatestMeasurement()
+    public function dosingRequest(string $uuid, ControlRepository $repository): JsonResponse
     {
-        return RegistroMediciones::orderByDesc('fecha')->first()
-            ?? RegistroMediciones::orderByDesc('created_at')->first();
+        abort_unless($this->control->mode() === 'core', 404);
+        $dose = $repository->findDosingRequest($uuid);
+        abort_if($dose === null, 404);
+
+        return response()->json(['dosing_request' => $dose])->header('Cache-Control', 'private, no-store');
     }
 
-    // ==========================================================
-    //      NUEVA LÓGICA DE DOSIFICACIÓN MANUAL PERISTÁLTICAS
-    // ==========================================================
-
-    /**
-     * Arranca una dosificación manual para las bombas peristálticas (id 1,2,3).
-     * - Envía comando MQTT con los mililitros.
-     * - Marca estado_actual = 1 en registro_actuador.
-     * - Devuelve la duración estimada (segundos) para que el front haga el timer.
-     */
-    public function manualDoseStart(Request $request)
+    public function manualDoseStart(Request $request, ApiV1Idempotency $idempotency): JsonResponse
     {
-        $data = $request->validate([
-            'id_actuador' => 'required|integer|in:1,2,3',
-            'ml'          => 'required|integer|min:1|max:2000',
-        ]);
-
-        $idActuador = (int) $data['id_actuador'];
-        $ml         = (int) $data['ml'];
-
-        $deviceId = $this->deviceMap[$idActuador] ?? null;
-        if (!$deviceId) {
-            return response()->json([
-                'ok'      => false,
-                'message' => 'Actuador no encontrado',
-            ], 404);
-        }
-
-        // 🔧 Factor de conversión ml -> segundos (ajústalo cuando calibres la bomba)
-        $secondsPerMl = (float) config('hydrobox_mqtt.dose_seconds_per_ml', 1.0);
-        $duration     = max(1, (int) ceil($ml * $secondsPerMl));
-
-        // DB: estado_actual = 1
-        $registro = RegistroActuador::where('id_actuador', $idActuador)->first();
-
-        if ($registro) {
-            $registro->estado_anterior = $registro->estado_actual;
-            $registro->estado_actual   = 1;
-            $registro->fecha_cambio    = now();
-            $registro->save();
-        } else {
-            RegistroActuador::create([
-                'id_actuador'     => $idActuador,
-                'estado_anterior' => 0,
-                'estado_actual'   => 1,
-                'fecha_cambio'    => now(),
+        if ($this->control->mode() === 'core') {
+            abort_unless($request->user()->can('view-smart-rules'), 403);
+            $data = $request->validate([
+                'request_uuid' => ['required', 'uuid'],
+                'nutrient_key' => ['required', 'string', 'regex:/^[a-z][a-z0-9_]{1,49}$/'],
+                'ml' => ['required', 'numeric', 'gt:0', 'max:10', 'decimal:0,3'],
             ]);
+            $data['ml'] = (float) $data['ml'];
+            $response = $idempotency->execute($request, config('hydrobox.core_site_key'), 'scada.dosing.create',
+                $data['request_uuid'], $data, fn () => ['data' => $this->control->requestDose($data), 'status' => 202]);
+
+            return response()->json($response->getData(true)['data'], 202)->header('Cache-Control', 'private, no-store');
         }
 
-        // MQTT: enviamos la dosis en ml (el bridge se encarga del tiempo real de encendido)
-        MqttActuatorsClient::sendDose($deviceId, $ml);
-
-        return response()->json([
-            'ok'       => true,
-            'duration' => $duration, // segundos estimados para mantener bloqueado el modal
+        $data = $request->validate([
+            'id_actuador' => ['required', 'integer', 'in:1,2,3'],
+            'ml' => ['required', 'integer', 'between:1,2000'],
         ]);
+
+        return response()->json($this->control->requestDose($data));
     }
 
-    /**
-     * Finaliza la dosificación manual:
-     * - Envía comando de apagado por MQTT.
-     * - Marca estado_actual = 0 en registro_actuador.
-     */
-    public function manualDoseStop(Request $request)
+    public function manualDoseStop(Request $request): JsonResponse
     {
+        if ($this->control->mode() === 'core') {
+            return response()->json($this->control->stopDose([]), 409);
+        }
+
         $data = $request->validate([
-            'id_actuador' => 'required|integer|in:1,2,3',
+            'id_actuador' => ['required', 'integer', 'in:1,2,3'],
         ]);
 
-        $idActuador = (int) $data['id_actuador'];
+        return response()->json($this->control->stopDose($data));
+    }
 
-        $deviceId = $this->deviceMap[$idActuador] ?? null;
+    private function acceptedStatus(): int
+    {
+        return $this->control->mode() === 'core' ? 202 : 200;
+    }
 
-        // DB: estado_actual = 0
-        $registro = RegistroActuador::where('id_actuador', $idActuador)->first();
-
-        if ($registro) {
-            $registro->estado_anterior = $registro->estado_actual;
-            $registro->estado_actual   = 0;
-            $registro->fecha_cambio    = now();
-            $registro->save();
-        } else {
-            RegistroActuador::create([
-                'id_actuador'     => $idActuador,
-                'estado_anterior' => 1,
-                'estado_actual'   => 0,
-                'fecha_cambio'    => now(),
-            ]);
+    private function canUseCamera(User $user): bool
+    {
+        if (! (bool) config('hydrobox.camera.enabled', false)
+            || ! in_array($user->role, ['admin', 'usuario'], true)) {
+            return false;
         }
+        $siteKey = (string) config('hydrobox.core_site_key');
 
-        if ($deviceId) {
-            MqttActuatorsClient::sendSwitch($deviceId, false);
-        }
-
-        return response()->json(['ok' => true]);
+        return $siteKey !== '' && DB::table('api_site_memberships')
+            ->where('user_id', $user->getKey())
+            ->where('site_key', $siteKey)
+            ->where('is_active', true)
+            ->exists();
     }
 }

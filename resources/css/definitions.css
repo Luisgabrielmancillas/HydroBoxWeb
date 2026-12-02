@@ -1,0 +1,42 @@
+.definition-page {
+  --definition-panel: var(--color-white); --definition-border: var(--color-slate-200);
+  --definition-muted: var(--color-slate-600); --definition-inset: var(--color-slate-50);
+  --definition-text: var(--color-slate-900);
+  --definition-wash: color-mix(in srgb, var(--view-500) 10%, transparent);
+  color: var(--definition-text);
+}
+.dark .definition-page {
+  --definition-panel: var(--color-slate-900); --definition-border: var(--color-slate-800);
+  --definition-muted: var(--color-slate-300); --definition-inset: var(--color-slate-950);
+  --definition-text: var(--color-slate-100);
+}
+.definition-muted { color: var(--definition-muted); }
+.definition-card-icon {
+  display: inline-grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem;
+  border-radius: .85rem; color: var(--view-accent); background: var(--definition-wash); font-size: 1.35rem;
+}
+.definition-card {
+  min-width: 0; padding: 1.15rem; border: 1px solid var(--definition-border);
+  border-radius: 1rem; background: var(--definition-panel);
+}
+.definition-inset { background: var(--definition-inset); border-radius: .75rem; padding: .8rem; }
+.definition-day {
+  min-width: 0; padding: .3rem .12rem; text-align: center; border-radius: .4rem;
+  color: var(--definition-muted); background: var(--definition-panel); font-size: .73rem;
+}
+.definition-day[data-selected] { color: var(--view-accent); background: var(--definition-wash); font-weight: 700; }
+.definition-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.4rem;
+  padding: .4rem .75rem; border: 1px solid var(--definition-border); border-radius: .6rem;
+  background: var(--definition-panel); color: var(--definition-text); font-size: .875rem;
+  font-weight: 600; text-decoration: none; list-style: none;
+}
+.definition-action:hover { color: var(--view-accent); background: var(--definition-wash); }
+.definition-danger { color: #9f1239; }
+.dark .definition-danger { color: #fda4af; }
+.definition-action::-webkit-details-marker { display: none; }
+.definition-primary { background: var(--view-700); border-color: transparent; color: #fff; }
+.definition-primary:hover { background: var(--view-700); color: #fff; filter: brightness(1.12); }
+.definition-action:focus-visible { outline: 2px solid var(--view-accent); outline-offset: 2px; }
+.definition-card-footer { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--definition-border); }
+.definition-badge { border-radius: 999px; padding: .25rem .6rem; font-size: .75rem; font-weight: 700; white-space: nowrap; }
